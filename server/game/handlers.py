@@ -355,6 +355,15 @@ def enter_scene(ctx, scene_id, label=None, target_label=None, before_push=None):
             }
     from game import extras as _ex
     _ex.add_scene(ctx, data, owner)   # moon spots, voice regions, room decor
+    # Cache all placed furniture (own garden, other player's garden, or Seasonal Plaza) so ChangeMusicalItemReq
+    # can resolve 64-bit furniture instance IDs (e.g. 3374332466170201 -> 5045002) for any player's instrument.
+    sg = data.get('sceneGardenData') or {}
+    sf = {}
+    for fmap_key in ('gardenFurnitureInfoMap', 'otherPlayerFurnitureInfoMap'):
+        for fid, fval in (sg.get(fmap_key) or {}).items():
+            if isinstance(fval, dict) and fval.get('furnitureItemId'):
+                sf[str(fid)] = int(fval['furnitureItemId'])
+    ctx.__dict__['scene_furniture'] = sf
     if before_push:
         before_push(channel_id, chan_label)
     ctx.push('SceneDataNotice', {'status': OK, 'data': data})
@@ -1458,32 +1467,41 @@ def musical_item(ctx, req):
     iid_int = int(iid) if iid.isdigit() else 0
     src = req.get('source', 'MusicalItemSource_Self')
     p = ctx.p
+    if iid_int == 0:
+        p.s['musical_item'] = {'source': src, 'id': 0}
+        return ctx.reply({'status': OK, 'source': src})
     item_id = 0
-    if iid_int > 0:
-        if src == 'MusicalItemSource_Furniture':
-            # Instrument placed in a garden, seasonal plaza, or field: resolve furniture instance -> furnitureItemId
+    if src == 'MusicalItemSource_Furniture':
+        # 1. Active scene cache (covers own garden, another player's garden, offline snapshot garden, & Seasonal Plazas)
+        item_id = int((ctx.__dict__.get('scene_furniture') or {}).get(iid, 0) or 0)
+        # 2. Live owner garden (in case furniture was placed after SceneDataNotice)
+        if not item_id:
             ch_id = p.s.get('channel_id')
             owner = p if ch_id == p.s['player_id'] else ctx.server.player_by_id(ch_id)
             f = (owner.s['garden']['furniture'] if owner else {}).get(iid) or {}
             item_id = int(f.get('furnitureItemId', 0) or 0)
-            if not item_id:
-                splazas = _packs.system('world', 'seasonal_plazas', {}) or {}
-                scfg = splazas.get(str(ch_id)) or {}
-                sf = next((x for x in (scfg.get('furniture') or []) if str(x.get('id')) == iid), None)
-                if sf:
-                    item_id = int(sf.get('item', 0) or 0)
-            if not item_id:
-                # Field / static furniture instance or direct item ID fallback so the Play UI opens
-                item_id = iid_int
-        else:
-            if p.count(iid_int) > 0:
-                item_id = iid_int
-            elif iid in p.s.get('weapons', {}):
-                item_id = int(p.s['weapons'][iid].get('weaponId', 0) or 0)
-            elif ctx.d.item(iid_int):
-                item_id = iid_int
+        # 3. Seasonal Plaza static config fallback
+        if not item_id:
+            splazas = _packs.system('world', 'seasonal_plazas', {}) or {}
+            scfg = splazas.get(str(p.s.get('channel_id'))) or {}
+            sf = next((x for x in (scfg.get('furniture') or []) if str(x.get('id')) == iid), None)
+            if sf:
+                item_id = int(sf.get('item', 0) or 0)
+        # 4. Only use iid_int directly if it fits uint32 and is a valid item ID (never a 64-bit furniture instance ID)
+        if not item_id and iid_int <= 0xFFFFFFFF and ctx.d.item(iid_int):
+            item_id = iid_int
+    else:
+        if p.count(iid_int) > 0:
+            item_id = iid_int
+        elif iid in p.s.get('weapons', {}):
+            item_id = int(p.s['weapons'][iid].get('weaponId', 0) or 0)
+        elif iid_int <= 0xFFFFFFFF and ctx.d.item(iid_int):
+            item_id = iid_int
     p.s['musical_item'] = {'source': src, 'id': item_id}
-    ctx.reply({'status': OK, 'source': src, 'musical_item_instance_id': iid, 'musical_item_id': item_id})
+    rsp = {'status': OK, 'source': src, 'musical_item_instance_id': iid}
+    if item_id:
+        rsp['musical_item_id'] = item_id
+    ctx.reply(rsp)
 
 
 @handler('GenericGameAReq')

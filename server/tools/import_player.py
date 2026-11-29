@@ -45,7 +45,13 @@ def read_rzsave_bytes(data):
             if len(raw) < 2:
                 continue
             hl = int.from_bytes(raw[:2], 'big')
-            h = Head(); h.ParseFromString(raw[2:2 + hl])
+            if 2 + hl > len(raw):
+                continue
+            h = Head()
+            try:
+                h.ParseFromString(raw[2:2 + hl])
+            except Exception:
+                continue
             body = raw[2 + hl:]
             if h.flag == 1 and body:
                 try:

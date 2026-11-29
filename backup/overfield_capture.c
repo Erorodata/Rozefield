@@ -145,14 +145,19 @@ static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32
     InterlockedIncrement(&g_msg_saved);
 }
 
-/* ---- TCP reassembly & OverField frame splitter ---- */
-struct half_stream { int inited; uint32_t next_seq; unsigned char *buf; size_t len, cap; };
+/* ---- TCP reassembly & OverField frame splitter ----
+ * OverField gate wire format: [2-byte big-endian hl][PacketHead protobuf (hl bytes, with body_len)][body (body_len bytes)].
+ * Supports mid-stream resync and out-of-order TCP segment buffering (matching Overfield Backup's proven splitter). */
+#define SEGMAX 32
+struct tcpseg { uint32_t seq; int n; unsigned char *d; };
+struct half_stream { int inited, synced; uint32_t next_seq; unsigned char *buf; size_t len, cap; struct tcpseg seg[SEGMAX]; };
 struct tcpflow { uint16_t lport; struct half_stream s[2]; };
 static struct tcpflow g_flows[16];
 
 static void reset_flows(void) {
     for (int i = 0; i < 16; i++) {
         for (int d = 0; d < 2; d++) {
+            for (int k = 0; k < SEGMAX; k++) free(g_flows[i].s[d].seg[k].d);
             free(g_flows[i].s[d].buf);
             memset(&g_flows[i].s[d], 0, sizeof(struct half_stream));
         }
@@ -160,29 +165,52 @@ static void reset_flows(void) {
     }
 }
 
-static void stream_append(struct half_stream *hs, const unsigned char *data, int n) {
+/* 1 = whole frame, 0 = need more bytes, -1 = not a valid OverField frame start */
+static int frame_ok(const unsigned char *p, size_t avail, size_t *tot, struct head *h, int synced) {
+    if (avail < 2) return 0;
+    size_t hl = ((size_t)p[0] << 8) | p[1];
+    if (hl < 2 || hl > 64) return -1;
+    if (avail < 2 + hl) return 0;
+    if (p[2] != 0x08 && p[2] != 0x10) return -1;  /* PacketHead starts with field 1 (packet_id) or 2 (msg_id) */
+    parse_head(p + 2, p + 2 + hl, h);
+    if (h->msg_id < 100 || h->msg_id > 99999 || h->body_len > (8u << 20) || h->flag > 1) return -1;
+    *tot = 2 + hl + (size_t)h->body_len;
+    if (avail < *tot) return 0;
+    if (!synced) {
+        if (avail < *tot + 3) return 0;
+        const unsigned char *q = p + *tot;
+        size_t hl2 = ((size_t)q[0] << 8) | q[1];
+        if (hl2 < 2 || hl2 > 64 || (q[2] != 0x08 && q[2] != 0x10)) return -1;
+    }
+    return 1;
+}
+
+static void stream_feed(struct half_stream *hs, int dir, uint16_t conn, const unsigned char *data, int n) {
     if (n <= 0) return;
     if (hs->len + (size_t)n > hs->cap) {
         size_t nc = hs->cap ? hs->cap * 2 : 65536;
         while (nc < hs->len + (size_t)n) nc *= 2;
-        if (nc > (32u << 20)) { hs->len = 0; return; }
+        if (nc > (32u << 20)) { hs->len = 0; hs->synced = 0; return; }
         unsigned char *nb = (unsigned char *)realloc(hs->buf, nc);
         if (!nb) return;
         hs->buf = nb; hs->cap = nc;
     }
     memcpy(hs->buf + hs->len, data, (size_t)n);
     hs->len += (size_t)n;
-}
 
-static void stream_drain_frames(struct half_stream *hs, int dir, uint16_t conn) {
     size_t off = 0;
-    while (hs->len - off >= 4) {
-        uint32_t flen = ((uint32_t)hs->buf[off] << 24) | ((uint32_t)hs->buf[off + 1] << 16) |
-                        ((uint32_t)hs->buf[off + 2] << 8) | (uint32_t)hs->buf[off + 3];
-        if (flen < 2 || flen > (16u << 20)) { off = hs->len; break; }
-        if (hs->len - off < 4 + (size_t)flen) break;
-        write_frame(dir, conn, hs->buf + off + 4, flen);
-        off += 4 + (size_t)flen;
+    for (;;) {
+        size_t tot = 0;
+        struct head h;
+        int r = frame_ok(hs->buf + off, hs->len - off, &tot, &h, hs->synced);
+        if (r < 0) { off++; hs->synced = 0; continue; }
+        if (r == 0) {
+            if (!hs->synced && hs->len - off > (1u << 20)) { off++; continue; }
+            break;
+        }
+        hs->synced = 1;
+        write_frame(dir, conn, hs->buf + off, (uint32_t)tot);
+        off += tot;
     }
     if (off > 0) {
         if (off < hs->len) memmove(hs->buf, hs->buf + off, hs->len - off);
@@ -190,22 +218,56 @@ static void stream_drain_frames(struct half_stream *hs, int dir, uint16_t conn) 
     }
 }
 
+static void stream_drain_segs(struct half_stream *hs, int dir, uint16_t conn) {
+    for (int again = 1; again;) {
+        again = 0;
+        for (int i = 0; i < SEGMAX; i++) {
+            if (!hs->seg[i].d) continue;
+            int32_t a = (int32_t)(hs->seg[i].seq - hs->next_seq);
+            if (a <= 0) {
+                if (-a < hs->seg[i].n) {
+                    stream_feed(hs, dir, conn, hs->seg[i].d + (-a), hs->seg[i].n - (-a));
+                    hs->next_seq += (uint32_t)(hs->seg[i].n - (-a));
+                }
+                free(hs->seg[i].d); hs->seg[i].d = NULL;
+                again = 1;
+            }
+        }
+    }
+}
+
 static void handle_tcp_segment(struct tcpflow *fl, int dir, uint32_t seq, int syn, const unsigned char *data, int n) {
     struct half_stream *hs = &fl->s[dir];
-    if (syn) { hs->inited = 1; hs->next_seq = seq + 1; hs->len = 0; return; }
+    if (syn) {
+        for (int k = 0; k < SEGMAX; k++) { free(hs->seg[k].d); hs->seg[k].d = NULL; }
+        hs->inited = 1; hs->synced = 1; hs->next_seq = seq + 1; hs->len = 0;
+        return;
+    }
     if (n <= 0) return;
     if (!hs->inited) { hs->inited = 1; hs->next_seq = seq; }
-    int32_t diff = (int32_t)(seq - hs->next_seq);
-    if (diff < 0) {
-        int skip = -diff;
-        if (skip >= n) return;
-        data += skip; n -= skip; seq += (uint32_t)skip;
-    } else if (diff > 0 && diff < (4 << 20)) {
-        hs->len = 0; hs->next_seq = seq;
+    int32_t ahead = (int32_t)(seq - hs->next_seq);
+    if (ahead > 0) {
+        int slot = -1;
+        for (int i = 0; i < SEGMAX; i++) if (!hs->seg[i].d) { slot = i; break; }
+        if (slot < 0) {
+            uint32_t mn = seq;
+            for (int i = 0; i < SEGMAX; i++) if ((int32_t)(hs->seg[i].seq - mn) < 0) mn = hs->seg[i].seq;
+            hs->next_seq = mn; hs->len = 0; hs->synced = 0;
+            stream_drain_segs(hs, dir, fl->lport);
+            ahead = (int32_t)(seq - hs->next_seq);
+            if (ahead > 0) { hs->next_seq = seq; hs->len = 0; hs->synced = 0; ahead = 0; }
+        } else {
+            hs->seg[slot].seq = seq; hs->seg[slot].n = n;
+            hs->seg[slot].d = (unsigned char *)malloc((size_t)n);
+            if (hs->seg[slot].d) memcpy(hs->seg[slot].d, data, (size_t)n);
+            return;
+        }
     }
-    stream_append(hs, data, n);
-    hs->next_seq = seq + (uint32_t)n;
-    stream_drain_frames(hs, dir, fl->lport);
+    if (-ahead >= n) return;
+    data += -ahead; n -= -ahead;
+    stream_feed(hs, dir, fl->lport, data, n);
+    hs->next_seq += (uint32_t)n;
+    stream_drain_segs(hs, dir, fl->lport);
 }
 
 static void watch_packet(const unsigned char *pkt, int n) {
