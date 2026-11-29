@@ -307,11 +307,32 @@ def main():
     areas = rows_of(cfg, m)
     s, overall = svg(cfg, m, areas)
     open(os.path.join(DOCS, 'progress.svg'), 'w', encoding='utf-8').write(s)
+    png_path = os.path.join(DOCS, 'progress.png')
+    svg_path = os.path.join(DOCS, 'progress.svg')
     try:  # GitHub's file viewer can refuse inline SVG; the README shows the PNG
         import cairosvg
-        cairosvg.svg2png(bytestring=s.encode('utf-8'), write_to=os.path.join(DOCS, 'progress.png'))
-    except Exception as e:
-        print('progress.png not updated (pip install cairosvg):', e.__class__.__name__)
+        cairosvg.svg2png(bytestring=s.encode('utf-8'), write_to=png_path)
+    except Exception:
+        # Fallback: render crisp PNG via headless Edge/Chrome if installed on Windows
+        import re, subprocess
+        m_wh = re.search(r'width="(\d+)" height="(\d+)"', s)
+        w, h = (int(m_wh.group(1)), int(m_wh.group(2))) if m_wh else (1370, 2200)
+        browsers = [
+            r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+            r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+            r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+        ]
+        br = next((b for b in browsers if os.path.isfile(b)), None)
+        if br:
+            uri = 'file:///' + svg_path.replace('\\', '/')
+            subprocess.run([
+                br, '--headless=new', '--disable-gpu', '--hide-scrollbars',
+                '--default-background-color=0d0e12',
+                f'--window-size={w},{h}',
+                f'--screenshot={png_path}', uri
+            ], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            print('progress.png not updated (install cairosvg or Edge/Chrome)')
     open(os.path.join(DOCS, 'PROGRESS.md'), 'w', encoding='utf-8').write(markdown(cfg, m, areas, overall))
     open(os.path.join(ROOT, 'README.md'), 'w', encoding='utf-8').write(readme(cfg, m, areas, overall))
     print(f'overall {overall * 100:.2f}% -> docs/progress.svg, docs/PROGRESS.md')
