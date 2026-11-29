@@ -317,12 +317,20 @@ def register(H, pack, scene_player):
                 ds['openedBoxes'].append(idx)
                 p.dirty = True
                 seen = box_items().get(str(box['boxId']))
+                is_secret = (p.d.row('treasurebox', 'TreasureBox', box['boxId']) or {}).get('NewTreasureBoxRewardType') == 4
+                if is_secret:
+                    ds['isOpenSecretBox'] = True   # hidden chest: the map's dungeon list shows it as found (official)
                 if seen:
                     loot = [tuple(x) for x in seen]
-                elif (p.d.row('treasurebox', 'TreasureBox', box['boxId']) or {}).get('NewTreasureBoxRewardType') == 4:
-                    loot = []
-                if (p.d.row('treasurebox', 'TreasureBox', box['boxId']) or {}).get('NewTreasureBoxRewardType') == 4:
-                    ds['isOpenSecretBox'] = True   # hidden chest: the map's dungeon list shows it as found (official)
+                elif is_secret:
+                    # Exact official 1-to-1 mapping (verified: 21110202 -> 100002102 Documents Map; 56/56 match):
+                    # 2{world}11{01..14}02 -> 100002{world}{01..14} (Crystal/Documents/Data/Tape/... Map unlocks)
+                    bs = str(box['boxId'])
+                    map_item = (100002000 + int(bs[1]) * 100 + int(bs[4:6])) if (len(bs) == 8 and bs[0] == '2' and bs.endswith('02')) else 0
+                    if map_item and p.d.row('item', 'Item', map_item):
+                        loot = [(map_item, 1)]
+                    else:
+                        loot = [(102, 20), (1102, 3)] + roll_gear(p.d, 1, p.s.get('world_level', 1))
                 else:
                     loot = [(1102, 3)] if random.random() < 0.5 else roll_gear(p.d, 1, p.s.get('world_level', 1))
                 items, changed = give(ctx, loot)
@@ -394,7 +402,19 @@ def register(H, pack, scene_player):
         tr_rate = p.drop_rate_info()['treasureDropRate']
         tmult = tr_rate / 100.0
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
-        if big:
+        is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
+        if is_hidden_field:
+            # One-time Hidden Chests ignore daily fatigue decay and award permanent cosmetics/furniture/skill stones + StarStones
+            # Verified from @25nigoch OverField Hidden Chest guides (Floral Kite 4200, Melody Skirt 4200203, Cozy Outfit 4100043, Verdant Persimmon Recipe 8041908)
+            scene_hidden_pool = {
+                1: [4200, 4200203],       # Garden Realm: Day
+                2: [4100043, 8041908],    # Garden Realm: Night
+            }.get(sid, [])
+            unowned = [iid for iid in scene_hidden_pool if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)]
+            items = [(102, 20), (1102, 3), (GOLD, int(random.randint(400, 800) * gmult))] + roll_gear(p.d, 2, wl)
+            if unowned:
+                items.insert(0, (unowned[idx % len(unowned)], 1))
+        elif big:
             n_gear = 2 if (tr_rate >= 50 or random.random() < tmult) else 1
             items = roll_gear(p.d, n_gear, wl) + [(102, max(2, int(round(20 * tmult)))), (GOLD, max(10, int(random.randint(400, 800) * gmult * tmult)))]
         else:
