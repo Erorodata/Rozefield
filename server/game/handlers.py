@@ -314,7 +314,22 @@ def enter_scene(ctx, scene_id, label=None, target_label=None, before_push=None):
         data['sceneGardenData'] = garden_data(ctx, owner)
         data['placedCharacters'] = placed_characters(owner)
     elif scene_id == PUBLIC_SCENE:
-        data['sceneGardenData'] = {}    # official: a public channel sends an empty garden, which clears the last plaza's decorations
+        # Public Channel 2+ hosts fixed Seasonal Plaza themes (data-driven in packs/official/systems/world.json)
+        splazas = _packs.system('world', 'seasonal_plazas', {}) or {}
+        scfg = splazas.get(str(channel_id))
+        if scfg:
+            if scfg.get('tod_time') is not None:
+                data['tod_time'] = int(scfg['tod_time'])
+            data['sceneGardenData'] = {
+                'furnitureList': [
+                    {'furnitureId': str(f['id']), 'furnitureItemId': int(f['item']),
+                     'pos': f.get('pos', {}), 'rotation': f.get('rot', {})}
+                    for f in (scfg.get('furniture') or [])
+                ],
+                'isPrivate': False,
+            }
+        else:
+            data['sceneGardenData'] = {}    # Channel 1 / default: clean Rota Garden Plaza
     from game import extras as _ex
     _ex.add_scene(ctx, data, owner)   # moon spots, voice regions, room decor
     if before_push:
