@@ -1568,8 +1568,19 @@ def disassemble(ctx, req):
 # ============================================================ dye
 @handler('OutfitColorantSelectReq')
 def colorant_select(ctx, req):
-    ctx.p.s.setdefault('dye_colorant', {})[str(req.get('outfitId', 0))] = req.get('colorantItemId', 0)
-    ctx.reply({'status': OK, 'param': {'pictureId': req.get('colorantItemId', 0), 'isDye': True}})
+    oid = str(req.get('outfitId', 0))
+    cid = int(req.get('colorantItemId', 0) or 0)
+    ctx.p.s.setdefault('dye_colorant', {})[oid] = cid
+    # Official (2026-11-29 capture 214912.rzcap):
+    # - Random dye (401): returns param={pictureId: 1|2, params: [64 floats in -0.9..0.99]} (no isDye)
+    # - Fixed dyes (402 White / 403 Black): returns {'status': OK} with no param
+    if cid == 401:
+        param = {
+            'pictureId': random.choice((1, 2)),
+            'params': [round(random.uniform(-0.9, 0.99), 2) for _ in range(64)],
+        }
+        return ctx.reply({'status': OK, 'param': param})
+    ctx.reply({'status': OK})
 
 
 @handler('OutfitDyeReq')
