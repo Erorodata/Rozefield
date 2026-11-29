@@ -122,7 +122,7 @@ Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). R
 | **Dye Menu (`#6`)** | Fixed in Build 102, needs in-game retest | Verify `Part to Dye (A–G)`, marble slider, `Color Preview`, `Start Dyeing` after picking `401/402/403` |
 | **Exploration & Team Exploration (`#5`)** | `IntervalRewardReq` fixed in Build 98 | Verify solo exploration collect + friend rift join (`IntervalJoinReq`) |
 | **Character lv / break / star / skill (`#7`)** | Partial | Audit break/star/skill upgrade costs & notices against captures; verify Star-Up Token (`tag 4`) consumption |
-| **Quest engine (`#9`)** | Partial | Check `Defeat few monsters` counting as `50` bug (user feedback on #10 — inspect `quests.py` kill counter increment!) |
+| **Quest engine (`#9`)** | Partial | Verify full story & side-quest chains (`STORY_CHECKLIST.md`); Issue #58 (`50/50` monster kill) was verified as already-`50/50` unclaimed official backup data (`60060061`) — live kills increment strictly `+1` |
 | **Handbook / imprint / treasure / badge / char rewards (`#12`)** | Partial | Verify `TreasureIllustrationRewardReq`, `AbilityBadgePageRewardReq`, and `reconcile.py` after re-importing a `.rzsave` |
 | **Co-op games (`#16`) / Photo wall (`#17`) / Rankings (`#18`)** | Partial | Test 2-player co-op rooms, photo wall upload/thumb serving, and challenge/abyss rankings |
 | **English UI after CN patch (`#19`) / Multiplayer (`#20`) / Online 2nd PC (`#21`)** | Partial | Verify English string coverage and 2-PC LAN/online join via `setup_client.ps1` |
