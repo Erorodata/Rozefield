@@ -94,26 +94,34 @@ static void ui_log(const char *fmt, ...) {
 
 struct check { const char *label; int msg_id; int count; int done; COLORREF tint; };
 static struct check CHECKS[] = {
-    {"Salvagers",        1006, 0, 0, RGB(120, 185, 65)},
-    {"Bag Items",        1400, 0, 0, RGB(60, 165, 220)},
-    {"Weapons",          1402, 0, 0, RGB(230, 120, 45)},
-    {"Armors",           1404, 0, 0, RGB(150, 110, 225)},
-    {"Imprints",         1406, 0, 0, RGB(235, 175, 35)},
-    {"Imprint Album",    1424, 0, 0, RGB(240, 155, 45)},
-    {"Quests",           -101, 0, 0, RGB(70, 175, 150)},
-    {"Achievements",     1762, 0, 0, RGB(245, 110, 40)},
-    {"Salvager Records", 1480, 0, 0, RGB(40, 125, 220)},
-    {"Life Skills",      1370, 0, 0, RGB(230, 75, 95)},
-    {"Life Catalog",     1366, 0, 0, RGB(80, 165, 235)},
-    {"Collectibles",     1998, 0, 0, RGB(55, 180, 130)},
-    {"Manual / Stages",  1862, 0, 0, RGB(115, 135, 225)},
-    {"Exploration",      1820, 0, 0, RGB(60, 145, 235)},
-    {"Abyss",            2112, 0, 0, RGB(165, 75, 210)},
-    {"Boss Rush",        2702, 0, 0, RGB(215, 65, 75)},
-    {"Friends",          1740, 0, 0, RGB(235, 90, 145)},
-    {"Mail",             1122, 0, 0, RGB(245, 140, 55)},
-    {"Plaza Furniture",  -102, 0, 0, RGB(55, 185, 155)},
-    {"Plaza Presets",    2620, 0, 0, RGB(145, 105, 225)},
+    /* Row 1: Salvagers & Gear */
+    {"Salvagers (Own)",  1006, 0, 0, RGB(120, 185, 65)},   /* 0 */
+    {"Star-Up Tokens",   -103, 0, 0, RGB(240, 165, 40)},   /* 1  PackNotice tag 4 (Fragment) */
+    {"Bag Items",        1400, 0, 0, RGB(60, 165, 220)},   /* 2 */
+    {"Weapons / Tools",  1402, 0, 0, RGB(230, 120, 45)},   /* 3 */
+    {"Armors",           1404, 0, 0, RGB(150, 110, 225)},  /* 4 */
+    {"Imprints / Album", 1406, 0, 0, RGB(235, 175, 35)},   /* 5 */
+    /* Row 2: Costume & Laplace Tree (Astral Key) */
+    {"Costume (4 tabs)", -104, 0, 0, RGB(235, 95, 155)},   /* 6  PackNotice tag 21 (Hat/Hair/Outfit/Acc) */
+    {"Skins (Umb/Veh)",  -105, 0, 0, RGB(205, 95, 215)},   /* 7  PackNotice tags 20,31,33,39,42,43,44,52 */
+    {"Laplace: Activate",1632, 0, 0, RGB(65, 155, 235)},   /* 8  AbilityBadgeListRsp pages */
+    {"Laplace: Sigils",  -106, 0, 0, RGB(245, 130, 65)},   /* 9  AbilityBadgeListRsp achieves */
+    {"Laplace: Ability", 1612, 0, 0, RGB(225, 70, 90)},    /* 10 PlayerAbilityListRsp (Stein Crystal) */
+    {"Quests",           -101, 0, 0, RGB(70, 175, 150)},   /* 11 */
+    /* Row 3: Life Skills (Levels, Quest, Skill, Catalog) & Progress */
+    {"Life: Levels",     1370, 0, 0, RGB(230, 75, 95)},    /* 12 GetLifeInfoRsp */
+    {"Life: Quests",     1392, 0, 0, RGB(245, 125, 50)},   /* 13 GetLifeAchieveRsp */
+    {"Life: Skills",     1396, 0, 0, RGB(50, 175, 145)},   /* 14 GetLifeSkillRsp */
+    {"Life: Catalog",    1366, 0, 0, RGB(80, 165, 235)},   /* 15 GetOneTypeLifePictorialBookCountRsp */
+    {"Achievements",     1762, 0, 0, RGB(245, 110, 40)},   /* 16 */
+    {"Salvager Records", 1480, 0, 0, RGB(40, 125, 220)},   /* 17 */
+    /* Row 4: Collectibles, Endgame & Social/Plaza */
+    {"Collectibles",     1998, 0, 0, RGB(55, 180, 130)},   /* 18 */
+    {"Manual / Explore", 1862, 0, 0, RGB(115, 135, 225)},  /* 19 */
+    {"Abyss / BossRush", 2112, 0, 0, RGB(165, 75, 210)},   /* 20 */
+    {"Friends / Mail",   1740, 0, 0, RGB(235, 90, 145)},   /* 21 */
+    {"Plaza Furniture",  -102, 0, 0, RGB(55, 185, 155)},   /* 22 */
+    {"Plaza Presets",    2620, 0, 0, RGB(145, 105, 225)},  /* 23 */
 };
 #define NCHECK (int)(sizeof CHECKS / sizeof CHECKS[0])
 #define MSG_FIELDS -2
@@ -643,8 +651,9 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
     if (!body || n == 0) return;
     /* Only decompress/parse messages we track */
     switch (msg_id) {
-        case 1006: case 1016: case 1122: case 1366: case 1370: case 1400: case 1402: case 1404:
-        case 1406: case 1424: case 1480: case 1740: case 1762: case 1820: case 1862: case 1998:
+        case 1006: case 1016: case 1122: case 1366: case 1370: case 1392: case 1396:
+        case 1400: case 1402: case 1404: case 1406: case 1424: case 1480:
+        case 1612: case 1632: case 1740: case 1762: case 1820: case 1862: case 1998:
         case 2112: case 2620: case 2702:
             break;
         default: return;
@@ -654,24 +663,20 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
     const unsigned char *e = p + len;
 
     if (msg_id == 1006) { /* PlayerMainDataRsp: field 14 = characters, field 19 = quest_detail (field 5 = quests) */
-        int chs = pb_count_field(p, e, 14);
-        set_check_count(0, chs, 0);
+        set_check_count(0, pb_count_field(p, e, 14), 0);
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
             if (wt == 0) rd_varint(&q, e);
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
-                if (f == 19) set_check_count(6, pb_count_field(q, q + l, 5), 0);
+                if (f == 19) set_check_count(11, pb_count_field(q, q + l, 5), 0);
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
-    } else if (msg_id == 1400) { set_check_count(1, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1402)   { set_check_count(2, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1404)   { set_check_count(3, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1406)   { set_check_count(4, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1424)   { set_check_count(5, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 1762) { /* GetAchieveOneGroupRsp: field 2 = AchieveGroupInfo (field 3 = achieveLst) */
+    } else if (msg_id == 1400) {
+        /* PackNotice: field 2 = repeated ItemDetail (field 1 = mainItem -> field 2 = itemTag) */
+        int tot_items = 0, tok = 0, cos = 0, skin = 0;
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
@@ -679,33 +684,85 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
                 if (f == 2) {
-                    int ac = pb_count_field(q, q + l, 3) + pb_count_packed_varints(q, q + l, 2);
-                    set_check_count(7, ac, 1);
+                    tot_items++;
+                    const unsigned char *id = q, *ide = q + l;
+                    while (id < ide) {
+                        uint64_t k2 = rd_varint(&id, ide); int f2 = (int)(k2 >> 3), w2 = (int)(k2 & 7);
+                        if (w2 == 0) rd_varint(&id, ide);
+                        else if (w2 == 2) {
+                            uint64_t l2 = rd_varint(&id, ide); if (id + l2 > ide) break;
+                            if (f2 == 1) { /* mainItem: ItemInfo (field 2 = itemTag) */
+                                const unsigned char *ii = id, *iie = id + l2;
+                                while (ii < iie) {
+                                    uint64_t k3 = rd_varint(&ii, iie); int f3 = (int)(k3 >> 3), w3 = (int)(k3 & 7);
+                                    if (w3 == 0) {
+                                        uint64_t tag = rd_varint(&ii, iie);
+                                        if (f3 == 2) {
+                                            if (tag == 4) tok++;
+                                            else if (tag == 21) cos++;
+                                            else if (tag == 20 || tag == 31 || tag == 33 || tag == 39 || tag == 42 || tag == 43 || tag == 44 || tag == 52) skin++;
+                                        }
+                                    } else if (w3 == 2) { uint64_t l3 = rd_varint(&ii, iie); if (ii + l3 > iie) break; ii += l3; }
+                                    else if (w3 == 1) ii += 8; else if (w3 == 5) ii += 4; else break;
+                                }
+                            }
+                            id += l2;
+                        } else if (w2 == 1) id += 8; else if (w2 == 5) id += 4; else break;
+                    }
                 }
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
-    } else if (msg_id == 1480) { set_check_count(8, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1370)   { if (pb_count_field(p, e, 2) > 0) set_check_count(9, 1, 1); }
-    else if (msg_id == 1366)   { set_check_count(10, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1998)   { set_check_count(11, pb_count_packed_varints(p, e, 2), 0); }
-    else if (msg_id == 1862)   { set_check_count(12, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 1820)   { set_check_count(13, pb_count_field(p, e, 2) + pb_count_field(p, e, 3), 0); }
-    else if (msg_id == 2112) { /* AbyssInfoRsp: field 2 = AbyssInfo (field 1 = seasonInfo entries) */
+        set_check_count(2, tot_items, 1);
+        if (tok > 0)  set_check_count(1, tok, 1);
+        if (cos > 0)  set_check_count(6, cos, 1);
+        if (skin > 0) set_check_count(7, skin, 1);
+    }
+    else if (msg_id == 1402) { set_check_count(3, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1404) { set_check_count(4, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1406) { set_check_count(5, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1424) { set_check_count(5, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1632) { /* AbilityBadgeListRsp: field 2 = pages (Activate), field 3+4 = achieves (Star Sigils) */
+        set_check_count(8, pb_count_field(p, e, 2), 0);
+        set_check_count(9, pb_count_field(p, e, 3) + pb_count_packed_varints(p, e, 4), 0);
+    }
+    else if (msg_id == 1612) { set_check_count(10, pb_count_field(p, e, 2), 0); } /* PlayerAbilityListRsp (Stein Crystal) */
+    else if (msg_id == 1370) { if (pb_count_field(p, e, 2) > 0) set_check_count(12, 1, 1); } /* Life: Levels */
+    else if (msg_id == 1392) { set_check_count(13, pb_count_field(p, e, 2), 1); }            /* Life: Quests */
+    else if (msg_id == 1396) { set_check_count(14, pb_count_field(p, e, 3), 1); }            /* Life: Skills */
+    else if (msg_id == 1366) { set_check_count(15, pb_count_field(p, e, 2), 1); }            /* Life: Catalog */
+    else if (msg_id == 1762) { /* GetAchieveOneGroupRsp */
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
             if (wt == 0) rd_varint(&q, e);
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
-                if (f == 2) set_check_count(14, pb_count_field(q, q + l, 1), 0);
+                if (f == 2) set_check_count(16, pb_count_field(q, q + l, 3) + pb_count_packed_varints(q, q + l, 2), 1);
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
-    } else if (msg_id == 2702) { set_check_count(15, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 1740)   { set_check_count(16, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 1122)   { set_check_count(17, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 2620)   { set_check_count(19, pb_count_field(p, e, 3), 1); }
+    }
+    else if (msg_id == 1480) { set_check_count(17, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1998) { set_check_count(18, pb_count_packed_varints(p, e, 2), 0); }
+    else if (msg_id == 1862) { set_check_count(19, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1820) { set_check_count(19, pb_count_field(p, e, 2) + pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 2112) {
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 2) set_check_count(20, pb_count_field(q, q + l, 1), 1);
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+    }
+    else if (msg_id == 2702) { set_check_count(20, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1740) { set_check_count(21, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1122) { set_check_count(21, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 2620) { set_check_count(23, pb_count_field(p, e, 3), 1); }
     else if (msg_id == 1016) { /* SceneDataNotice: field 2 = SceneData */
         const unsigned char *q = p;
         while (q < e) {
@@ -724,7 +781,7 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                             uint64_t l2 = rd_varint(&sd, sde); if (sd + l2 > sde) break;
                             if (f2 == 5) rs.areas++;
                             else if (f2 == 8) rs.boxes++;
-                            else if (f2 == 6) { /* CollectionData: field 1 = type, field 2 = itemMap entries */
+                            else if (f2 == 6) {
                                 const unsigned char *cd = sd, *cde = sd + l2;
                                 uint32_t ctype = 0; int icnt = 0;
                                 while (cd < cde) {
@@ -739,15 +796,14 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                                 else if (ctype == 5) rs.book += icnt;
                                 else if (ctype == 2) rs.coll += icnt;
                                 else if (ctype == 6) rs.file += icnt;
-                            } else if (f2 == 19) { /* SceneGardenData: field 1 = gardenFurnitureInfoMap */
+                            } else if (f2 == 19) {
                                 rs.furniture += pb_count_field(sd, sd + l2, 1);
                             }
                             sd += l2;
                         } else if (w2 == 1) sd += 8; else if (w2 == 5) sd += 4; else break;
                     }
                     rs.total = rs.crystal + rs.doc + rs.tape + rs.book + rs.coll + rs.file + rs.furniture + rs.areas + rs.boxes;
-                    if (sid == 9999 && rs.furniture > 0) set_check_count(18, rs.furniture, 0);
-                    /* Store per-realm stats (indices match TOUR[] = {9999,1,2,3,4,5,6,1001,1002,1003}) */
+                    if (sid == 9999 && rs.furniture > 0) set_check_count(22, rs.furniture, 0);
                     const uint32_t tids[10] = {9999, 1, 2, 3, 4, 5, 6, 1001, 1002, 1003};
                     for (int ti = 0; ti < 10; ti++) {
                         if (tids[ti] == sid && rs.total >= g_realms[ti].total) {
@@ -2114,7 +2170,7 @@ static void paint(HWND h) {
     txt(dc, f_h, RGB(40, 42, 54), rch, L"Account Checklist", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     wchar_t cnt[80]; swprintf(cnt, 80, L"%d of %d backed up  (0 = not counted / no tick)", done_c, NCHECK);
     txt(dc, f_small, RGB(110, 112, 126), rch, cnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    int cols = 5, gap = 8;
+    int cols = 6, gap = 6;
     int tw = (cl.right - cl.left - 32 - (cols - 1) * gap) / cols;
     int th = 44;
     for (int i = 0; i < NCHECK; i++) {
