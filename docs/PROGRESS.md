@@ -29,7 +29,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Login window with account picker
 - [x] Patch delivery through the game's own updater
 - [x] Client requests with a server handler (100.00% 303/303)
-- [x] Requests seen in real play that are handled (100.00% 157/157)
+- [x] Requests seen in real play that are handled (100.00% 171/171)
 - [~] Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script: needs a test with a second PC
 
 ## Content (Global + CN) (87.5%)
@@ -64,7 +64,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Gathering tools (net, axe, hammer, gloves, bottle): confirmed in play-test
 - [x] Dungeons (story, resource), vitality, sweep, monster drops: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
 - [x] Field treasure chests, encounters, riddles, challenges, moons: confirmed in Build 76 play-test
-- [~] Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server) [`retest / captured`]: from the 2026-11-25 capture; only 2 platform layouts + 1 balloon layout were seen; needs in-game check
+- [~] Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server) [`retest`]: all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check
 - [x] Perform (instruments, emotes)
 - [x] Events: Pass, Gashapon, 7-day sign-in (official flow): confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
 - [~] Wishing tree and Wish Stone exchange [`captured`]: from the capture; Wish Stone income is estimated
@@ -73,7 +73,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [~] Energy / vitality purchases (official prices) [`test`]: needs in-game check
 - [~] Exploration (send a team out), team exploration [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
 - [~] Handbook, imprint, treasure, badge, character achievement rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
-- [~] Field extras: coins, supply box, campfire, sitting, clap, music notes [`test / captured`]: SupplyBox, CampFire, SitChair, MusicalItem captured (2026-11-29); needs in-game check
+- [~] Field extras: coins, supply box, campfire, sitting, clap, music notes [`test`]: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
 - [-] Digging (TreasureDigReq) [`isolated`]: Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage
 - [x] Redemption codes (server owner sets them in save/codes.json)
 - [~] Boss Rush (solo), Abyss quest rewards [`test`]: needs in-game check
@@ -81,7 +81,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [~] Gift-bag bulk open, lock gear [`test`]: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
 - [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
-- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`captured`]: official Moon Points verified across 11 IDs (5 / 10 / 20 / 25); Wish Stone exchange capture pending
+- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`test`]: official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check
 - [-] Online Gomoku (2 players) [`isolated`]: Cannot access Event
 - [~] Photo wall (upload, browse, like, favourite, delete) [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
 - [~] Rankings: Abyss, Boss Rush (everyone on this server) [`test`]

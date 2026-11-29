@@ -232,8 +232,8 @@
         [
           "Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server)",
           "partial",
-          "from the 2026-11-25 capture; only 2 platform layouts + 1 balloon layout were seen; needs in-game check",
-          "retest / captured"
+          "all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check",
+          "retest"
         ],
         [
           "Perform (instruments, emotes)",
@@ -283,8 +283,8 @@
         [
           "Field extras: coins, supply box, campfire, sitting, clap, music notes",
           "partial",
-          "SupplyBox, CampFire, SitChair, MusicalItem captured (2026-11-29); needs in-game check",
-          "test / captured"
+          "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+          "test"
         ],
         [
           "Digging (TreasureDigReq)",
@@ -329,8 +329,8 @@
         [
           "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
           "partial",
-          "official Moon Points verified across 11 IDs (5 / 10 / 20 / 25); Wish Stone exchange capture pending",
-          "captured"
+          "official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check",
+          "test"
         ],
         [
           "Online Gomoku (2 players)",
