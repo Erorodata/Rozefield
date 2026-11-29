@@ -45,8 +45,8 @@
         ],
         [
           "Player backup tool Overfield Backup.exe",
-          "partial",
-          "built; first live run waits for the official server to come back"
+          "done",
+          "approved & fixed during Rozefield build (480 read-only queries)"
         ],
         [
           "Import backup from the login window",
@@ -281,10 +281,16 @@
           "retest / captured"
         ],
         [
-          "Field extras: coins, digging, supply box, campfire, sitting, clap, music notes",
+          "Field extras: coins, supply box, campfire, sitting, clap, music notes",
           "partial",
           "needs in-game check",
           "test / captured"
+        ],
+        [
+          "Digging (TreasureDigReq)",
+          "isolated",
+          "Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage",
+          "isolated"
         ],
         [
           "Redemption codes (server owner sets them in save/codes.json)",
@@ -297,10 +303,22 @@
           "test"
         ],
         [
-          "Gomoku vs AI reward, pet release, gift-bag bulk open, lock gear",
+          "Pet release",
+          "done",
+          "tested & verified",
+          "done"
+        ],
+        [
+          "Gift-bag bulk open, lock gear",
           "partial",
           "needs in-game check",
-          "test / captured"
+          "test"
+        ],
+        [
+          "Gomoku vs AI reward",
+          "isolated",
+          "Cannot access Event",
+          "isolated"
         ],
         [
           "Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting",
@@ -316,9 +334,9 @@
         ],
         [
           "Online Gomoku (2 players)",
-          "partial",
-          "reward amounts estimated",
-          "captured"
+          "isolated",
+          "Cannot access Event",
+          "isolated"
         ],
         [
           "Photo wall (upload, browse, like, favourite, delete)",
@@ -334,9 +352,9 @@
         ],
         [
           "Restaurant mini-game (buy, merge, sell, serve, quests)",
-          "partial",
-          "built from the game tables; no official capture",
-          "captured"
+          "isolated",
+          "Cannot access Event",
+          "isolated"
         ],
         [
           "Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling)",
@@ -345,8 +363,14 @@
         ],
         [
           "Overfield Backup: background start, follows a Steam restart, log file",
+          "done",
+          "approved & fixed during Rozefield build",
+          "done"
+        ],
+        [
+          "World unlock: Behaim Reverse (Scene 4) & Cake Night (Scene 6)",
           "partial",
-          "needs a live run",
+          "ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check",
           "test"
         ]
       ]

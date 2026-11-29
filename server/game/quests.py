@@ -197,9 +197,28 @@ def finish(p, q, gained=None):
         return []
     items = quest_rewards(p, q)
     q['status'] = FINISH
-    for c in q.get('conditions', []):
-        if c.get('status') in (COMPLETED, FINISH) or c.get('progress', 0) >= _need(p, c.get('conditionId', 0)):
-            c['status'] = FINISH
+    cfg = idx(p.d)['quests'].get(q['questId']) or {}
+    csg = p.d.row('quest', 'ConditionSetGroup', cfg.get('ConditionSetGroupID')) or {}
+    sets = [s.get('AchieveConditionID') or [] for s in csg.get('QuestConditionSet', []) if s.get('AchieveConditionID')]
+    if len(sets) >= 2:
+        # Multi-branch OR quest (e.g. 100053): only finalize the winning branch so the unchosen optional branch
+        # does not remain stuck IN_PROGRESS or appear as a second claimable completion in the client UI.
+        done_ids = {
+            c.get('conditionId') for c in q.get('conditions', [])
+            if c.get('status') in (COMPLETED, FINISH) or c.get('progress', 0) >= _need(p, c.get('conditionId', 0))
+        }
+        win = next((set(grp) for grp in sets if all(cid in done_ids for cid in grp)), done_ids)
+        kept = []
+        for c in q.get('conditions', []):
+            if c.get('conditionId') in win:
+                c['status'] = FINISH
+                kept.append(c)
+        if kept:
+            q['conditions'] = kept
+    else:
+        for c in q.get('conditions', []):
+            if c.get('status') in (COMPLETED, FINISH) or c.get('progress', 0) >= _need(p, c.get('conditionId', 0)):
+                c['status'] = FINISH
     q['completeCount'] = q.get('completeCount', 0) + 1
     _changed(p, q)
     got, changed = p.add_items(items) if items else ([], [])

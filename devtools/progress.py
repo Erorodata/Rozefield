@@ -16,10 +16,15 @@ DOCS = os.path.join(ROOT, 'docs')
 sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.dirname(HERE))   # devtools package
 
-GREEN, YELLOW, RED, GREY = '#4caf37', '#e8b20e', '#e5484d', '#2a2d36'
+GREEN, YELLOW, RED, GREY, SLATE = '#4caf37', '#e8b20e', '#e5484d', '#2a2d36', '#6e7681'
 BG, FG, DIM, LINE = '#0d0e12', '#eceef2', '#9aa0ab', '#2a2d36'
 STATE = {'done': (1.0, GREEN, 'done'), 'partial': (0.5, YELLOW, 'in progress'), 'blocked': (0.0, RED, 'blocked'),
-         'open': (0.0, GREY, 'not yet')}
+         'open': (0.0, GREY, 'not yet'), 'isolated': (None, SLATE, 'isolated')}
+
+
+def _area_score(rows):
+    active = [r[1] for r in rows if r[1] is not None]
+    return sum(active) / len(active) if active else 1.0
 
 
 def measure():
@@ -57,7 +62,7 @@ def measure():
                 cells.append('exact' if t in exact_types else 'none' if t in Q.UNBUILT_TYPES or not a.get('Param') else 'reported')
         m['quest_cells'] = cells
         m['main_total'] = len(x['main_order'])
-    except Exception as e:  # no game data here: use the cached numbers
+    except (Exception, SystemExit) as e:  # no game data here: use the cached numbers
         print('quest tables not available (%s): using cached quest numbers' % e.__class__.__name__)
         m['quest_cells'] = cache.get('quest_cells', [])
         m['main_total'] = cache.get('main_total', 648)
@@ -112,7 +117,7 @@ def svg(cfg, m, areas):
         for i in range(n):
             parts.append(f'<rect x="{x + i * sw:.1f}" y="{yy}" width="{sw - 2:.1f}" height="{h}" rx="1" fill="{col if i < on else GREY}"/>')
 
-    area_vals = [sum(r[1] for r in rows) / len(rows) for _, rows in areas]
+    area_vals = [_area_score(rows) for _, rows in areas]
     overall = sum(area_vals) / len(area_vals)
     y = 56
     text(pad, y, cfg['title'], 32, weight=600)
@@ -127,7 +132,7 @@ def svg(cfg, m, areas):
     text(pad, y, cfg['subtitle'] + '  Updated ' + time.strftime('%Y-%m-%d') + ' by devtools/progress.py.', 15, DIM)
     y += 34
     x = pad
-    for col, lab in ((GREEN, 'done'), (YELLOW, 'in progress / partial'), (RED, 'blocked'), (GREY, 'not yet')):
+    for col, lab in ((GREEN, 'done'), (YELLOW, 'in progress / partial'), (RED, 'blocked'), (GREY, 'not yet'), (SLATE, 'isolated')):
         parts.append(f'<rect x="{x}" y="{y - 13}" width="14" height="14" fill="{col}"/>')
         text(x + 22, y, lab, 17)
         x += 60 + len(lab) * 9
@@ -188,13 +193,14 @@ def _prev_table(cfg, areas, overall):
     lines = [f'| Area | Before ({pdate}) | Now ({ndate}) | Done / Total |', '|---|---:|---:|---:|']
     total_done = total_rows = 0
     for name, rows in areas:
-        v = round(sum(r[1] for r in rows) / len(rows) * 100, 1)
-        done_n = sum(1 for r in rows if r[1] >= 0.999)
-        total_done += done_n; total_rows += len(rows)
+        active_rows = [r for r in rows if r[1] is not None]
+        v = round(_area_score(rows) * 100, 1)
+        done_n = sum(1 for r in active_rows if r[1] >= 0.999)
+        total_done += done_n; total_rows += len(active_rows)
         pv = pareas.get(name, v)
         diff = round(v - pv, 1)
         dtxt = f' (+{diff:.1f}%)' if diff > 0 else (f' ({diff:.1f}%)' if diff < 0 else '')
-        lines.append(f'| **{name}** | {pv:.1f}% | **{v:.1f}%{dtxt}** | {done_n} / {len(rows)} |')
+        lines.append(f'| **{name}** | {pv:.1f}% | **{v:.1f}%{dtxt}** | {done_n} / {len(active_rows)} |')
     now_pct = round(overall * 100, 2)
     odiff = round(now_pct - float(prev['overall']), 2)
     odtxt = f' (+{odiff:.2f}%)' if odiff > 0 else (f' ({odiff:.2f}%)' if odiff < 0 else '')
@@ -209,9 +215,9 @@ def markdown(cfg, m, areas, overall):
     if pt:
         out += pt + ['']
     out += [f'_{cfg["subtitle"]} Updated {time.strftime("%Y-%m-%d")}; regenerate with `py devtools/progress.py`._', '']
-    mark = {'done': '[x]', 'partial': '[~]', 'blocked': '[!]', 'open': '[ ]', 'bar': '[~]'}
+    mark = {'done': '[x]', 'partial': '[~]', 'blocked': '[!]', 'open': '[ ]', 'bar': '[~]', 'isolated': '[-]'}
     for name, rows in areas:
-        v = sum(r[1] for r in rows) / len(rows)
+        v = _area_score(rows)
         out += [f'## {name} ({v * 100:.1f}%)', '']
         for label, val, col, right, note, kind, stage in rows:
             m_ = '[x]' if kind == 'bar' and val >= 0.999 else mark[kind]
@@ -219,13 +225,13 @@ def markdown(cfg, m, areas, overall):
             st_tag = f' [`{stage}`]' if name == 'Gameplay' and stage and kind != 'done' and kind != 'bar' else ''
             out.append(f'- {m_} {label}{extra}{st_tag}' + (f': {note}' if note else ''))
         out.append('')
-    out += ['Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet.', '']
+    out += ['Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet, `[-]` isolated (excluded from score).', '']
     if m['seen_missing']:
         out += ['Requests seen in play that still get an empty answer: ' + ', '.join(f'`{r}`' for r in m['seen_missing']), '']
     return '\n'.join(out)
 
 
-SQ = {'done': '🟩', 'partial': '🟨', 'blocked': '🟥', 'open': '⬛'}
+SQ = {'done': '🟩', 'partial': '🟨', 'blocked': '🟥', 'open': '⬛', 'isolated': '⬜'}
 
 
 def bar(v, n=30):
@@ -235,7 +241,7 @@ def bar(v, n=30):
 
 def readme(cfg, m, areas, overall):
     """Front page of the repo: the progress chart drawn in text (shows even where images are blocked)."""
-    area_vals = [sum(r[1] for r in rows) / len(rows) for _, rows in areas]
+    area_vals = [_area_score(rows) for _, rows in areas]
     pt = _prev_table(cfg, areas, overall)
     out = [f'# {cfg["title"]} — {overall * 100:.2f}%', '', f'`{bar(overall, 40)}` **{overall * 100:.2f}%**', '']
     if pt:
@@ -251,7 +257,7 @@ def readme(cfg, m, areas, overall):
            '| Area | Progress | |', '|---|---|---:|']
     for (name, _), v in zip(areas, area_vals):
         out.append(f'| {name} | `{bar(v)}` | **{v * 100:.1f}%** |')
-    out += ['', '🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet', '']
+    out += ['', '🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet · ⬜ isolated', '']
     for (name, rows), v in zip(areas, area_vals):
         if name == 'Gameplay':
             out += [f'## {name} — {v * 100:.1f}%', '', '| | Item | Stage | Status |', '|---|---|---|---|']

@@ -1,14 +1,14 @@
-# Rozefield progress — 86.13%
+# Rozefield progress — 88.26%
 
-`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱` **86.13%**
+`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱` **88.26%**
 
-| Area | Before (2026-11-26) | Now (2026-11-28) | Done / Total |
+| Area | Before (2026-11-26) | Now (2026-11-29) | Done / Total |
 |---|---:|---:|---:|
-| **Preservation & archive** | 93.8% | **93.8%** | 7 / 8 |
+| **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **71.6% (+11.4%)** | 19 / 44 |
-| **Overall** | **83.29%** | **86.13% (+2.84%)** | **28 items left** |
+| **Gameplay** | 60.2% | **73.9% (+13.7%)** | 21 / 44 |
+| **Overall** | **83.29%** | **88.26% (+4.97%)** | **25 items left** |
 
 OverField preservation: run the game on your own server after the official one closes.
 
@@ -22,14 +22,14 @@ OverField preservation: run the game on your own server after the official one c
 
 | Area | Progress | |
 |---|---|---:|
-| Preservation & archive | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **93.8%** |
+| Preservation & archive | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` | **100.0%** |
 | Server & connection | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **91.7%** |
 | Content (Global + CN) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
-| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` | **71.6%** |
+| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱` | **73.9%** |
 
-🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet
+🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet · ⬜ isolated
 
-## Preservation & archive — 93.8%
+## Preservation & archive — 100.0%
 
 | | Item | Status |
 |---|---|---|
@@ -39,7 +39,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Official traffic captures (redacted copies in repo) | done |
 | 🟩 | Archived account imported and playable | done |
 | 🟩 | Public snapshot of 490 other players | done |
-| 🟨 | Player backup tool Overfield Backup.exe | in progress — built; first live run waits for the official server to come back |
+| 🟩 | Player backup tool Overfield Backup.exe | done — approved & fixed during Rozefield build (480 read-only queries) |
 | 🟩 | Import backup from the login window | done |
 
 ## Server & connection — 91.7%
@@ -62,7 +62,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | CN-only text translated to English | done |
 | 🟨 | English UI after the CN patch | in progress — fix shipped, needs an in-game check |
 
-## Gameplay — 71.6%
+## Gameplay — 73.9%
 
 | | Item | Stage | Status |
 |---|---|---|---|
@@ -98,24 +98,28 @@ OverField preservation: run the game on your own server after the official one c
 | 🟨 | Energy / vitality purchases (official prices) | `test` | in progress — needs in-game check |
 | 🟨 | Exploration (send a team out), team exploration | `captured` | in progress — reward amounts estimated |
 | 🟨 | Handbook, imprint, treasure, badge, character achievement rewards | `retest / captured` | in progress — table rewards where the game has them, else estimated |
-| 🟨 | Field extras: coins, digging, supply box, campfire, sitting, clap, music notes | `test / captured` | in progress — needs in-game check |
+| 🟨 | Field extras: coins, supply box, campfire, sitting, clap, music notes | `test / captured` | in progress — needs in-game check |
+| ⬜ | Digging (TreasureDigReq) | `isolated` | isolated — Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage |
 | 🟩 | Redemption codes (server owner sets them in save/codes.json) | `done` | done |
 | 🟨 | Boss Rush (solo), Abyss quest rewards | `test` | in progress — needs in-game check |
-| 🟨 | Gomoku vs AI reward, pet release, gift-bag bulk open, lock gear | `test / captured` | in progress — needs in-game check |
+| 🟩 | Pet release | `done` | done — tested & verified |
+| 🟨 | Gift-bag bulk open, lock gear | `test` | in progress — needs in-game check |
+| ⬜ | Gomoku vs AI reward | `isolated` | isolated — Cannot access Event |
 | 🟨 | Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting | `test` | in progress — tested with 2 local clients; needs in-game check |
 | 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `captured` | in progress — Moon Points per activity: 5 / 25 as seen |
-| 🟨 | Online Gomoku (2 players) | `captured` | in progress — reward amounts estimated |
+| ⬜ | Online Gomoku (2 players) | `isolated` | isolated — Cannot access Event |
 | 🟨 | Photo wall (upload, browse, like, favourite, delete) | `retest` | in progress — pictures served back to the game (full and thumbnail); needs in-game check |
 | 🟨 | Rankings: Abyss, Boss Rush (everyone on this server) | `test` | in progress |
-| 🟨 | Restaurant mini-game (buy, merge, sell, serve, quests) | `captured` | in progress — built from the game tables; no official capture |
+| ⬜ | Restaurant mini-game (buy, merge, sell, serve, quests) | `isolated` | isolated — Cannot access Event |
 | 🟩 | Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling) | `done` | done — official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json |
-| 🟨 | Overfield Backup: background start, follows a Steam restart, log file | `test` | in progress — needs a live run |
+| 🟩 | Overfield Backup: background start, follows a Steam restart, log file | `done` | done — approved & fixed during Rozefield build |
+| 🟨 | World unlock: Behaim Reverse (Scene 4) & Cake Night (Scene 6) | `test` | in progress — ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check |
 
 **Quest steps with a rule:** 1,265 / 1,265 (`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.0%)
 
 ![Rozefield progress chart](docs/progress.png)
 
-_Updated 2026-11-28 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
+_Updated 2026-11-29 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
 
 ## About
 

@@ -79,6 +79,10 @@ def main_data(ctx, req):
     ctx.server.__dict__.setdefault('seen_players', set()).add(p.s['player_id'])
     Q.login(p)
     _life_mod().daily_energy(p)
+    # Unlock Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) in World Selection (Para1=9001)
+    fq = p.s.setdefault('finished_quests', [])
+    if 9001 not in fq:
+        fq.append(9001)
     ctx.reply(p.main_data())
     p.s['last_login'] = int(time.time())
     ctx.push('PackNotice', {'status': OK, 'items': p.pack_items()})
@@ -1237,12 +1241,12 @@ def _claim_story(ctx, sid):
     if not st or not Q.story_done(p, st):
         return ctx.reply({'status': FAIL})
     ch = p.s.setdefault('chapters', {}).setdefault(str(Q.idx(p.d)['chapter_of'].get(sid, 0)), [])
-    got = []
-    if sid not in ch:
-        ch.append(sid)
-        items = ctx.d.reward_items(st['Reward'], p.s['level']) if st.get('Reward') else []
-        got, changed = p.add_items(items) if items else ([], [])
-        pack(ctx, changed)
+    if sid in ch:
+        return ctx.reply({'status': FAIL})
+    ch.append(sid)
+    items = ctx.d.reward_items(st['Reward'], p.s['level']) if st.get('Reward') else []
+    got, changed = p.add_items(items) if items else ([], [])
+    pack(ctx, changed)
     p.dirty = True
     # the client looks quest.questId up in its quest table (a story id there throws "QuestConfigure ... 1000001"
     # and the reward popup never opens): answer with the story's last quest, finished
@@ -1598,5 +1602,6 @@ _live_records.register(H, _friends.brief)
 _live_records.register_wishlist(H, pack)
 
 # optional modular DLC packs (<server_dir>/dlc/<pack>/manifest.json + dlc.py)
+import os as _os  # noqa: E402
 from game import dlc as _dlc  # noqa: E402
-_dlc.load_all(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), H, pack, scene_player)
+_dlc.load_all(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), H, pack, scene_player)

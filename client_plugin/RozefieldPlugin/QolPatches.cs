@@ -72,4 +72,20 @@ namespace RozefieldPlugin
             return ChatLevelGatePatch.CaptainLevel >= 2;
         }
     }
+
+    /// <summary>
+    /// Unlocks Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) in World Selection
+    /// by clearing their ShowPara1=999 hide flag without exposing invalid test scenes.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class UnlockHiddenScenesPatch
+    {
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Protocol.SceneConfigure), nameof(Protocol.SceneConfigure.ShowPara1), MethodType.Getter)]
+        private static void ClearShowPara1ForUnlockedWorlds(Protocol.SceneConfigure __instance, ref int __result)
+        {
+            if (__instance != null && (__instance.ID == 4 || __instance.ID == 6))
+                __result = 0;
+        }
+    }
 }

@@ -34,6 +34,7 @@ namespace RozefieldPlugin
         private static int _activeWeaponId;
         private static GameObject _parasolPivot;
         private static GameObject _spawnedUmbrella;
+        private static WeaponController _hostWeapon;
         private static AssetHandle _umbrellaHandle;
 
         internal static void Init()
@@ -45,9 +46,32 @@ namespace RozefieldPlugin
             go.AddComponent<ParasolTickHost>();
         }
 
+        private static void SetHostBugNetVisible(bool visible)
+        {
+            if (_hostWeapon == null) return;
+            try
+            {
+                var renderers = _hostWeapon.GetComponentsInChildren<Renderer>(true);
+                if (renderers == null) return;
+                Transform pivotTr = _parasolPivot != null ? _parasolPivot.transform : null;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var r = renderers[i];
+                    if (r == null) continue;
+                    if (pivotTr != null && (r.transform == pivotTr || r.transform.IsChildOf(pivotTr)))
+                        continue;
+                    if (r.enabled != visible)
+                        r.enabled = visible;
+                }
+            }
+            catch { }
+        }
+
         private static void CleanupUmbrellaMesh()
         {
             _attachAttempted = false;
+            SetHostBugNetVisible(true);
+            _hostWeapon = null;
             if (_parasolPivot != null)
             {
                 try { UnityEngine.Object.Destroy(_parasolPivot); } catch { }
@@ -123,16 +147,10 @@ namespace RozefieldPlugin
 
                 CleanupUmbrellaMesh();
                 _attachAttempted = true;
+                _hostWeapon = targetWc;
 
                 try { targetWc.HideModel(); } catch { }
-                var renderers = targetWc.GetComponentsInChildren<Renderer>(true);
-                if (renderers != null)
-                {
-                    for (int i = 0; i < renderers.Length; i++)
-                    {
-                        if (renderers[i] != null) renderers[i].enabled = false;
-                    }
-                }
+                SetHostBugNetVisible(false);
 
                 string yooPath = assetPath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)
                     ? assetPath
@@ -175,8 +193,15 @@ namespace RozefieldPlugin
 
         internal static void Tick()
         {
-            if (_holdingParasol && !_attachAttempted && _spawnedUmbrella == null && _activeWeaponId >= PARASOL_WEAPON_MIN)
+            if (!_holdingParasol) return;
+            if (!_attachAttempted && _spawnedUmbrella == null && _activeWeaponId >= PARASOL_WEAPON_MIN)
                 TryAttachUmbrellaToMainPlayer(_activeWeaponId);
+        }
+
+        internal static void LateTick()
+        {
+            if (_holdingParasol && _hostWeapon != null)
+                SetHostBugNetVisible(false);
         }
 
         private static EquipItemModel FindParasolWeapon(out WeaponConfigure cfgOut, out int weaponIdOut)
@@ -282,6 +307,11 @@ namespace RozefieldPlugin
         private void Update()
         {
             ParasolEtiquettePatch.Tick();
+        }
+
+        private void LateUpdate()
+        {
+            ParasolEtiquettePatch.LateTick();
         }
     }
 }

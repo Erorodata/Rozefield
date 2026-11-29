@@ -13,7 +13,10 @@ from ofproto import from_dict, NAME2ID, pool  # noqa: E402
 
 
 def rows(f, s):
-    d = json.load(open(os.path.join(HERE, 'data', f), encoding='utf-8'))[s]
+    p = os.path.join(HERE, 'data', f)
+    if not os.path.isfile(p):
+        p = os.path.join(r'H:\Backup\Server\data-merged', f)
+    d = json.load(open(p, encoding='utf-8'))[s]
     return d['datas'] if isinstance(d, dict) else d
 
 
@@ -63,6 +66,16 @@ def build():
         add('BossRushInfoReq', {'season_id': r['ID']})
     for a in sorted({r['ActivityID'] for r in rows('restaurantgame.json', 'RestaurantDungeon')}):
         add('RestaurantGameInfoReq', {'activity_id': a})
+    # 5 additional read-only records (full player data coverage)
+    add('PlayerSceneRecordReq')
+    add('PhotoShareDetailReq')
+    add('PrivateChatMsgRecordReq')
+    enc_ids = [r['ID'] for r in rows('battleencounter.json', 'BattleEncounter') if r.get('ID')]
+    for i in range(0, len(enc_ids), 50):
+        add('BattleEncounterInfoReq', {'encounter_ids': enc_ids[i:i + 50]})
+    for r in rows('activityturntable.json', 'ActivityTurntable'):
+        if r.get('ID'):
+            add('ActivityTurntableRecordReq', {'activity_id': r['ID'], 'page': 1})
     keys = set(ARCHIVE_KEYS)   # tutorial / settings flags (their names live in the client's UI, not the tables)
     for a in areas:   # per-area flags built by the client as Scene<area>ChallengeType / RiddleType
         keys |= {'Scene%dChallengeType' % a, 'Scene%dRiddleType' % a}
