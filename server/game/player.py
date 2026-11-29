@@ -153,6 +153,8 @@ class Player:
                 changed |= p.migrate_furniture_bag()
                 changed |= bool(backfill_placed(p.s, log.info))
                 changed |= bool(p.sync_all_umbrella_tools())
+                from game.reconcile import reconcile_state
+                changed |= bool(reconcile_state(p.s, data, log.info))
                 if changed:
                     p.save()
             except Exception:

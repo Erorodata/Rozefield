@@ -55,6 +55,11 @@ def apply(st, msgs):
                 st.setdefault('dungeons', {})[str(dd['dungeonId'])] = dd
     from tools.import_events import apply as apply_events
     apply_events(msgs, st)
+    try:
+        from game.reconcile import reconcile_state
+        reconcile_state(st)
+    except Exception:
+        pass
     st['extras_imported'] = 1
     return st
 
