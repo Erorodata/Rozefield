@@ -300,7 +300,8 @@ def readme(cfg, m, areas, overall):
             '| **Co-op** | Minimum players reduced (3 → 2) | Pop Balloons and Aerial Adventure can start with 2 players instead of 3. |',
             '| **Shops** | All Fishing Rods on Chang\'s Store | All 10 Fishing Rods moved from Sherry to Chang\'s Lifestyle Store with official currencies (unpriced rods in Feline Tokens to encourage co-op). |',
             '| **New Players** | First recruit 100% guarantees Shiika | New accounts always receive Shiika (`102001`) on their first recruit, matching the prologue story. |',
-            '| **Hidden Chests** | Upgraded Hidden Chest rewards (no Skill Stones) | Skill Stones (`1102`) are easily farmed from regular play and less worthwhile for one-time Hidden Chests; replaced those slots with permanent orphan Costumes, Q4 Weapons, Umbrellas, Furniture, and Q4 Imprints that had no other origin in-game (ranked by rarity & release era). |', '']
+            '| **Hidden Chests** | Upgraded Hidden Chest rewards (no Skill Stones) | Skill Stones (`1102`) are easily farmed from regular play and less worthwhile for one-time Hidden Chests; replaced those slots with permanent orphan Costumes, Q4 Weapons, Umbrellas, Furniture, and Q4 Imprints that had no other origin in-game (ranked by rarity & release era). |',
+            '| **Dungeons** | Multiplier works for Quick Raid | The stage multiplier (`x1`–`x3`) now applies to **Quick Raid** (`DungeonSweepReq`) in addition to manual Start, and all 152 Resource Dungeon stages scale accurately per stage tier. |', '']
     return '\n'.join(out)
 
 

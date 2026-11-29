@@ -246,9 +246,34 @@ def roll_gear(d, n, world_level=None):
     return out
 
 
+def _resource_stage_qty(did_int, item_id, show_num):
+    """Exact stage-scaled reward quantity for Resource Dungeons when ManualShowReward omits ShowNum.
+    Calibrated to official captures: 120101=9x(191), 120104=6x(192), 120106=10x(192), 120107=13-15x(192)."""
+    if show_num:
+        return show_num
+    stage = max(1, did_int % 100)
+    fam = did_int // 100
+    if fam == 1201:  # Drills for New Records (Salvager EXP books)
+        if item_id == 191:
+            base = {1: 9, 2: 12, 3: 15}.get(stage, 9 + (stage - 1) * 3)
+        else:  # 192 Large EXP book (Stage IV..X)
+            base = {4: 6, 5: 8, 6: 10, 7: 14, 8: 17, 9: 20, 10: 24}.get(stage, max(4, stage * 2))
+        return max(1, base + random.randint(-1, 1))
+    if fam == 1202 and item_id == GOLD:  # Gold stages I..X
+        return (2000 + stage * 2400) + random.randint(-200, 200)
+    if fam in (1203, 1204, 1205, 1206):  # Ascension / Break materials I..VIII
+        return max(2, 2 + stage + random.randint(0, 2))
+    if fam == 1207:  # Ashen / Pet materials I..X
+        return max(2, 2 + stage + random.randint(0, 1))
+    if fam in (2301, 2302):  # Skill / Gear Stones I..III
+        return {1: 3, 2: 5, 3: 7}.get(stage, 3 + stage)
+    return max(1, 1 + (stage // 3) + random.randint(0, 1))
+
+
 def dungeon_chest(p, cfg, ds):
     """Contents of a dungeon's final chest."""
-    did = str(cfg['ID'])
+    did_int = int(cfg['ID'])
+    did = str(did_int)
     # (RewardID is the dungeon's task reward, paid by DungeonTaskFinishRewardReq, not chest contents)
     obs = observed().get(did)
     if obs:
@@ -259,7 +284,7 @@ def dungeon_chest(p, cfg, ds):
     out = []
     if gear:
         out += [(random.choice(gear), 1) for _ in range(random.randint(4, 6))]
-    out += [(x['ItemID'], x.get('ShowNum') or random.randint(1, 2)) for x in items
+    out += [(x['ItemID'], _resource_stage_qty(did_int, x['ItemID'], x.get('ShowNum'))) for x in items
             if not (1100000 < x['ItemID'] < 2500000) and x['ItemID'] != 1]
     if not out:   # story dungeon repeat clear (official: 500 gold, 3-6 small + 1 medium exp book)
         out = [(GOLD, 500), (190, random.randint(3, 6)), (191, 1)]
