@@ -405,14 +405,18 @@ def register(H, pack, scene_player):
         is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
         if is_hidden_field:
             # One-time Hidden Chests ignore daily fatigue decay and award authentic realm-specific permanent rewards
-            # Mapped 1-to-1 from @25nigoch's OverField Hidden Chest guides (Garden Day 12, Garden Night 12, Behaim 24):
+            # Cross-verified across @25nigoch, JP (gamerch/note/azuki-games), and CN (taptap/52pk/9game) guides:
             scene_hidden_pool = {
-                # Scene 1 (Garden Realm: Day — 12 Hidden Chests): Verdant Screen, Floral Kite, Melody set, Magic Wand, Scallion Twin Swords
-                1: [5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304],
-                # Scene 2 (Garden Realm: Night — 12 Hidden Chests): Black-and-White Cake Parasol, Verdant Persimmon, Cozy set, Green Umbrella, Sylvan Longbow, Controller Gauntlet
-                2: [4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305],
-                # Scene 3 (Behaim Realm: Regular — 24 Hidden Chests): Ornate Graceful Parasol, Black Lace Umbrella, Serene set, Reaper set, Training Dept set, 4 signature weapons
-                3: [4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303],
+                # Scene 1 (Garden - Daytime — 12 Hidden Chests)
+                1:    [5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304],
+                # Scene 2 (Behaim - Regular — 24 Hidden Chests)
+                2:    [4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303],
+                # Scene 3 (Garden - Night — 12 Hidden Chests)
+                3:    [4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305],
+                # Scene 1001 (Crystal Ball / Snowdome — 7 Hidden Chests)
+                1001: [1102306, 4317, 4100102, 4100103],
+                # Scene 1002 (Double-Flavor Hot Pot — 12 Hidden Chests)
+                1002: [1102305, 4100073, 1202307, 4153, 4100072, 4054],
             }.get(sid, [])
             unowned = [iid for iid in scene_hidden_pool if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)]
             items = [(102, 20), (1102, 3), (GOLD, int(random.randint(400, 800) * gmult))]
