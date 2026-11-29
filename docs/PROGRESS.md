@@ -29,7 +29,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Login window with account picker
 - [x] Patch delivery through the game's own updater
 - [x] Client requests with a server handler (100.00% 303/303)
-- [x] Requests seen in real play that are handled (100.00% 174/174)
+- [x] Requests seen in real play that are handled (100.00% 178/178)
 - [~] Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script: needs a test with a second PC
 
 ## Content (Global + CN) (87.5%)
