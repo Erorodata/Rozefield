@@ -1,6 +1,6 @@
-# Rozefield Fix Directions & Design Notes (Builds 50–59)
+# Rozefield Fix Directions & Design Notes (Builds 50–109)
 
-This document explains the architectural direction, reasoning, and technical choices behind the fixes and gameplay features added in **Builds 50–59**, so future maintainers and AI sessions (including Claude) have clear context on *why* each change was made this way.
+This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 109**, so future maintainers and AI sessions (including Claude) have clear context on *why* each change was made and what to inspect next.
 
 ---
 
@@ -66,7 +66,75 @@ This document explains the architectural direction, reasoning, and technical cho
 
 ---
 
-## 5. GitHub Progress Table Date-Rollover Rules (`README.md`)
+## 5. Native Client & World Unlock Direction (`overfield_native.dll`, Builds 89–101)
+- **Injection-free native vanilla client:** `launcher.exe` + `overfield_native.dll` keeps the public Rozefield repo strictly pure vanilla (no DLC hardcodes; optional DLCs load dynamically via `server/game/dlc.py` only when present).
+- **World Selection (`Scene 4` Behaim Reverse vs `Scene 6` Cake Night):**
+  - **Root cause of `UID 000000` / `AchieveConfigure[10090011]` NRE (Build 100):** Injecting a synthetic `Quest 9001` into `handlers.py` caused `ConditionSystem` to crash on login. Removed completely.
+  - **Root cause of `DLC Field` losing `1001/1002/1003`:** Globally NOPing `ShowPara1` exposed unreleased `Scene 1000` (`UNAVAILABLE`) and hid DLC Fields.
+  - **Solution (`overfield_native.dll`):** Selectively clear `Para1` / `ShowPara1` / `NewSceneUnlockType` / `NewSceneShowType` **only for `Scene 4` (Behaim Reverse)**. Confirmed **`Scene 6` (Cake Night)** is dev-unfinished (`0` dungeons, `0` flags, `0` layout) and marked `isolated` in `docs/checklist.json`.
+- **Quick Raid Multiplier QOL (`x1–x3`):** Implemented in `overfield_native.dll` (`UIMissionCardSystem.OnClickSweepButton`) alongside 152 calibrated Resource Dungeon stages (`server/game/world.py`).
+
+---
+
+## 6. Live Gameplay, Plaza, Abyss & Dye Fixes (Builds 81–102)
+- **Fixed Seasonal Plaza Channels (`Ch 1` Default Garden + `Ch 2–12` Seasonal):** `enter_scene` in `handlers.py` sends `SceneGardenData.gardenFurnitureInfoMap` (ordered `Seasonal Based > Theme World` in `packs/official/systems/world.json`, `Ch 1` clean default garden).
+- **Campfire & Musical Instruments (Build 95):** `Place/RemoveCampFireReq` broadcasts `Place/RemoveCampFireNotice`; `PlaceFurnitureReq` allows temporary placed instruments on Public Plaza Ch 1–12, caches 64-bit `scene_furniture` IDs, and returns exact stop-note `PlayMusicNoteRsp`.
+- **Abyss Fixes (Builds 93, 101):**
+  - **Dyed outfits & Team 2 switch:** `DungeonEnterReq` sends full `SceneCharacter` with saved `dyeSchemes`; `AbyssTeamSwitchReq` strips overworld `Pos`/`Rot` so Team 2 doesn't teleport under the floor.
+  - **Spawn point (`99031901`):** Moved `char1–3` onto the arena floor (`y = 897`) in `dungeon_starts.json` & `dungeon.py` (retest pending).
+  - **Abyss Rating Rewards (`17100101–17100106`):** Official client reads id-less `Quest` entries in `p.s['quests']` via `QuestNotice` (not `AchieveNotice`). `_sync_abyss_achieves()` and `AbyssQuestRewardReq` (`events.py`, `misc.py`) now update id-less `Quest` entries and push `QuestNotice` (retest pending).
+- **Part-Time Job Rare → Common Refill (Build 101):** `_new_parttime` and `refill_parttime` always draw & refill in strict rarity order: **`524` (Orange/Rare) → `523` (Blue) → `522` (Green) → `521` (Common)**.
+- **Official Dye Menu (`OutfitColorantSelectRsp`, Build 102):** Verified against `capture_20261129_214912.rzcap`:
+  - Random Dye (`401`) MUST return `param = {pictureId: 1|2, params: [64 floats in -0.9..0.99]}` with **no `isDye` field**.
+  - Pure White (`402`) & Pure Black (`403`) MUST return `{"status": "StatusCode_OK"}` with **no `param`**.
+- **2026-11-29 Official Captures (`178/178` seen C2S = 100%):**
+  - `IntervalRewardReq` (`183618.rzcap`): `150` EXP, `240` currency `109`, `2,288` Gold for 8h (`103`), scaled by duration + Captain bonus.
+  - `AreaLevelUpRsp` (`1000 Gold + 300 EXP + 10 StarStone`), `ExploreRewardReq` (`100×` currency `109`), `DailyTaskExchangeReq` (`Wish Stone 125`), `dungeon_starts.json` / `dungeon_boxes.json` for `31104` & `31108`.
+  - Upgraded **`Overfield Capture.exe` v1.2** (`172 KB`, GitHub Release `capture-v1.2`): exact `[2B hl][PacketHead][body]` wire splitter, 32 MB WinDivert kernel queue, `SEGMAX=32` TCP reassembly, `FLOWMAX=32` LRU recycling, loopback dedup, `rzcap/2` UTC header, PII redaction.
+
+---
+
+## 7. Overfield Backup Tool v2 & Standardized Save Reconciliation (Builds 103–109)
+- **Why redesigned:** Older backup versions grouped multiple systems into one box and marked `100%` even when responses returned `0`, hiding failed look-ups and causing unsynced collectibles on import.
+- **`Overfield Backup.exe` (`backup/rozefield_backup.c`, `266 KB`, Builds 103–109):**
+  - **40 completely separate checklist tiles (`8 × 5` grid, zero `/` combined labels):** Every sub-system has its own box (`Salvagers`, `Star-Up Tokens`, `Bag Items`, `Weapons`, `Life Tools`, `Armors`, `Imprints`, `Imprint Album`, `Hat`, `Hairstyle`, `Outfit`, `Accessory`, `Umbrella`, `Vehicle`, `Avatar Frame`, `Pendant`, `Phone Case`, `Wallpaper`, `Title Badge`, `Head Icon`, `Laplace Activate`, `Laplace Sigils`, `Laplace Ability`, `Quests`, `Life Levels`, `Life Quests`, `Life Skills`, `Life Catalog`, `Achievements`, `Salvager Records`, `Collectibles`, `Manual`, `Exploration`, `Abyss`, `Boss Rush`, `Friends`, `Mail`, `Plaza Furniture`, `Plaza Presets`, `Treasure Album`).
+  - **Strict zero-value rule:** If any item or realm count is `0`, it shows **no green tick** and is **not counted** toward the backup `%` pill beside `Play on Rozefield`.
+  - **Exact packet field mappings verified against `Erine_20261130_0007.rzsave`:**
+    - `Life Tools` (`1001xxx–1007xxx`, `1019xxx`) & `Vehicle` (`1009xxx`, `NewWeaponType=21`): in `PackNotice (1400)` under `EBagItemTag_Weapon (2)` (+ `EBagItemTag_Vehicle 52`), NOT `GetWeaponRsp (1402)`.
+    - `Fashion` (`EBagItemTag_Fashion 21`): split by `p3 = id // 10000`, `d = id % 10` (`p3==464 || d>=4` → Accessory, `d==2 || p3==462` → Hairstyle, `d==3 || p3==463` → Outfit, else Hat).
+    - `Plaza Furniture`: `EBagItemTag_Furniture (34)` in `1400` (+ packed `2620` field 3 fallback); `Plaza Presets`: `GardenFurnitureSchemeRsp (2624)` field 2.
+    - `Realms & Collections Detail` (10 columns): `Realm | Crystal (8) | Document (1) | Tape (4) | Book (5) | Collectible (2) | File (6) | Chests (f8) | Hidden (f17→f17 isOpenSecretBox) | Status`.
+  - **Multi-pass `Try again (P2/P3)` verification:** Re-queries all 480 look-ups & 8 realms live without disconnecting, displays `P1 -> P2 -> P3 [Match / +Δ]` on the status bar, and annotates any changed tile/realm inline.
+  - **Native Resize / Maximize / `F11` Fullscreen:** 8-edge/corner drag resize (`MIN 1020×740`), title-bar `□` Maximize/Restore, Windows Snap, `F11`/`Esc` borderless fullscreen, and responsive grid/table scaling.
+- **Standardized Save Reconciler (`server/game/reconcile.py`, Build 106):**
+  - Runs automatically on `.rzsave` import (`import_extras.py`) and player login (`player.py`).
+  - Uses the exact 8-digit collection bijection **`10{type}{scene_code}{seq}`** (`type`: `1=Doc, 2=Collectible, 3=Landmark, 4=Tape, 5=Book, 6=File, 7=Scenic, 8=Crystal`; `scene_code`: `01–05 → 1–5`, `51–53 → 1001–1003`, `99 → 9999`) to 3-way sync `items` ↔ `records['GetCollectItemIdsReq']` ↔ `world[sid]['collections']`, preventing already-claimed collectibles from respawning on maps or failing when re-claimed.
+  - Cross-checks Abyss clears ↔ id-less Rating Reward quests (`17100101–17100106`).
+
+---
+
+## 8. Inspection & Next-Step Directions for Claude (13 `partial` Items Left to 100%)
+Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). Remaining `partial` items in `docs/checklist.json`:
+
+| Checklist Item | Current Status | What Claude Should Inspect / Verify Next |
+|---|---|---|
+| **Abyss spawn (`#2`) & Rating Rewards (`#3`)** | Fixed in Build 101, needs in-game retest | Verify `99031901` spawn (`y=897`) and `QuestNotice` reward popup on `17100101–17100106` |
+| **Dye Menu (`#6`)** | Fixed in Build 102, needs in-game retest | Verify `Part to Dye (A–G)`, marble slider, `Color Preview`, `Start Dyeing` after picking `401/402/403` |
+| **Exploration & Team Exploration (`#5`)** | `IntervalRewardReq` fixed in Build 98 | Verify solo exploration collect + friend rift join (`IntervalJoinReq`) |
+| **Character lv / break / star / skill (`#7`)** | Partial | Audit break/star/skill upgrade costs & notices against captures; verify Star-Up Token (`tag 4`) consumption |
+| **Quest engine (`#9`)** | Partial | Check `Defeat few monsters` counting as `50` bug (user feedback on #10 — inspect `quests.py` kill counter increment!) |
+| **Handbook / imprint / treasure / badge / char rewards (`#12`)** | Partial | Verify `TreasureIllustrationRewardReq`, `AbilityBadgePageRewardReq`, and `reconcile.py` after re-importing a `.rzsave` |
+| **Co-op games (`#16`) / Photo wall (`#17`) / Rankings (`#18`)** | Partial | Test 2-player co-op rooms, photo wall upload/thumb serving, and challenge/abyss rankings |
+| **English UI after CN patch (`#19`) / Multiplayer (`#20`) / Online 2nd PC (`#21`)** | Partial | Verify English string coverage and 2-PC LAN/online join via `setup_client.ps1` |
+
+### Hard Constraints for Future Sessions
+- **Pure vanilla public repo:** Never push private DLCs, Studio/Builder tools, or private planning docs to `Rozefield_repo`. Keep `H:\Backup\Server` + `H:\Backup\Overfield` strictly vanilla.
+- **Always run `devtools/progress.py` before every push** so `docs/progress.png`, `docs/progress.svg`, `docs/PROGRESS.md`, and `README.md` stay in sync.
+- **Never combine unrelated items in `Overfield Backup.exe`** and always preserve the strict `0 = no tick` rule.
+
+---
+
+## 9. GitHub Progress Table Date-Rollover Rules (`README.md`)
 When updating the `Rozefield progress` table in `README.md` on a push:
 1. **Same day** (`new_date == current_date`): Keep `Before` unchanged; only update `Now` (or `On-going` if in 3-column mode).
 2. **Next day (`+1 day`)**: Show 3 date columns: **`Before` | `Latest` | `On-going`** (previous `Before` stays, yesterday's `Now` becomes `Latest`, today becomes `On-going`).

@@ -12,9 +12,9 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 | 1 | Astral Atlas: activate boxes not active yet | `AbilityBadgePageBoxActiveReq/Rsp` | What each box gives (estimate: Gold) | Partly: page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40 & page 2 boxes 1, 4 known (2026-11-26 & 11-27) |
 | 2 | Astral Atlas: claim a page reward | `AbilityBadgePageRewardReq` | Page reward | Needed |
 | 3 | Astral Atlas: claim an Atlas achievement reward | `AbilityBadgeAchieveRewardReq` | Achievement reward | **Captured**: 1 moonstone of that map per achievement |
-| 4 | Level up one field area | `AreaLevelUpReq` | Area level-up reward | Needed |
-| 5 | Exploration: send a team out, then collect it | `ExploreReq`, `ExploreRewardReq` / `ExploreCollectRewardReq` | Exploration reward amounts | Partly: send-out only |
-| 6 | Exploration break (interval): start, then claim | `IntervalStartReq`, `IntervalRewardReq` | Interval reward | Needed |
+| 4 | Level up one field area | `AreaLevelUpReq` | Area level-up reward | **Captured** (`1000 Gold + 300 EXP + 10 StarStone`, 2026-11-29) |
+| 5 | Exploration: send a team out, then collect it | `ExploreReq`, `ExploreRewardReq` / `ExploreCollectRewardReq` | Exploration reward amounts | **Captured** (`100×` currency `109`, 2026-11-29) |
+| 6 | Exploration break (interval): start, then claim | `IntervalStartReq`, `IntervalRewardReq` | Interval reward | **Captured** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103`, 2026-11-29 `183618.rzcap`) |
 | 7 | Join a friend's exploration break and collect it | `IntervalJoinReq`, `FriendIntervalInitRsp` | Friend exploration | Partly: `FriendIntervalInitRsp` captured (2026-11-27); `IntervalJoinReq` needed |
 | 8 | Handbook → Posters: claim a poster illustration reward | `PosterIllustrationRewardReq` | Poster handbook reward | **Captured**: 10 Starstones |
 | 9 | Handbook → Treasure: claim one of each kind | `TreasureIllustrationRewardReq` | Treasure handbook rewards | Needed |
@@ -55,5 +55,9 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 | capture_20261126_214953 | 12,451 | Sequence Lakeheart Isle (11106) full run, dungeon chests, coins, dye, stamina potions, achievement rewards, photo wall |
 | capture_20261123_161336 (game_only) | 8,639 | First official capture (none of the checklist rows) |
 | capture_20261127_011540 / 021531 / 132600 / 140634 / 182218 / 183022 / 195529 / 195603 / 231120 | 190,315 | 7 more Atlas boxes (`1:28/29/35/39/40`, `2:1/4`), repeat SSR imprint (`111 x20`), `ActivityRegularReward` (`4008`), `DungeonTaskFinishReward` (`11110`/`21112`/`21120`), 216 `MonsterDead` kills, 213 field chests, `FriendIntervalInitRsp`, `MPTeamDismissNotice`, `MPTeamBeaconNotice`, `GetCollectMoonInfoRsp.emotionMoons`, Abyss quests, fishing, turntable |
+| capture_20261129_134526 / 143740 | read | `ExploreRewardReq` (`100×` currency `109`), `MOON_POINTS` (`5/10/20/25`), `DailyTaskExchangeReq` (`Wish Stone 125`), `AreaLevelUpRsp` (`1000 Gold + 300 EXP + 10 StarStone`) |
+| capture_20261129_183618 (`Overfield Capture.exe v1.2`) | 2,127 | `IntervalRewardReq` (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103`) |
+| capture_20261129_185325 (`Overfield Capture.exe v1.2`, 2h) | 51,043 | `0` unhandled C2S (`178/178` = 100%); official `dungeon_starts.json` & `dungeon_boxes.json` for `31104` & `31108`, `ChangeHeadReq`, `ChangePhoneBackgroundReq`, `DungeonTaskFinishRewardReq`, `OperateMailsReq` |
+| capture_20261129_214912 (`Overfield Capture.exe v1.2`) | read | Official Dye Menu `OutfitColorantSelectRsp` (`401` → `pictureId: 1\|2` + 64 floats `-0.9..0.99`; `402`/`403` → `StatusCode_OK` only) |
 
-When a capture is done, say which rows it covers.
+When a capture is done, say which rows it covers. Use **`Overfield Capture.exe` v1.2** (standalone EXE on GitHub Releases `capture-v1.2`) for clean `rzcap/2` captures.

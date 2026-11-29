@@ -17,22 +17,29 @@ Kept up to date with every build; the capture rows that would fix each line are 
 |---|---|---|
 | Astral Atlas boxes (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40 and page 2 boxes 1, 4 are official) | 2000 Gold | 1 |
 | Astral Atlas page reward | Starstone | 2 |
-| Area level-up | Starstone | 4 |
-| Exploration reward | The area's listed items, guessed amounts | 5 |
-| Rift (exploration break) reward | Stamina: captain / member counts from the game table (`ExploreInterval`) | 6, 7 |
+| Area level-up | **Official** (`1000 Gold + 300 EXP + 10 StarStone`, Build 88) | 4 |
+| Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83) | 5 |
+| Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98) | 6, 7 |
 | Treasure handbook rewards | Starstone | 9 |
-| Sequence star / task rewards | Starstone, Gold | 10 |
+| Sequence star / task rewards | Starstone, Gold (task rewards match `RewardID`) | 10 |
 | Digging | Gold, Starstone | 11 |
 | Field chest amounts | Approximated (gold scales by official WL 0–5: +0% to +125%) | 12 |
 | Gomoku (AI and online) | Gold | 14, 15 |
 | Mini-game rewards | Starstone | 16 |
 | Recruit bonus items for R, and a repeat SSR at 5 stars | Estimate | 17 |
 | Event rewards (recall, sandbag; regular, invite and gift now read from game tables) | 20 Starstones | 18 |
-| Wish Stone income, Moon Points per activity | 5 / 25 as seen | 20, 21 |
+| Wish Stone income, Moon Points per activity | **Official** (`MOON_POINTS 5/10/20/25`, `DailyTaskExchangeReq` Wish Stone `125`, Build 83) | 20, 21 |
 
 ## Built from the game's tables / protocol, never compared with official
 
-Rifts with friends (start, quick finish, join, rewards), moon spots, voice regions, room decor, pop emoji, clap (high five), vehicle seats, event sandbag hits, wish text, restaurant mini-game, co-op invite / dismiss, beacon ready, Boss Rush, Abyss quest rewards.
+Rifts with friends (join / `IntervalJoinReq`), moon spots, voice regions, room decor, pop emoji, clap (high five), vehicle seats, event sandbag hits, wish text, restaurant mini-game, co-op invite / dismiss, beacon ready, Boss Rush. (Abyss Rating Rewards, Dye `OutfitColorantSelectRsp`, and `IntervalRewardReq` were compared & fixed against 2026-11-29 captures.)
+
+## Isolated (Dev-Unfinished in Official Client)
+
+| Feature | Reason |
+|---|---|
+| **Scene 6 (Cake Night)** | Confirmed dev-unfinished in official game tables (`0` dungeons, `0` flags, `0` layout); isolated in `docs/checklist.json` |
+| **Scene 1000** | Unreleased placeholder scene; kept hidden in `overfield_native.dll` so DLC Fields (`1001/1002/1003`) stay intact |
 
 ## Not planned
 
