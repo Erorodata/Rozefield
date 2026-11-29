@@ -621,9 +621,48 @@ static int to_server(struct gconn *g, uint64_t msg_id, const unsigned char *head
 }
 
 /* Per-realm live collection counts parsed directly from SceneDataNotice (1016):
- * ECollectionType: 8=Crystal, 1=Document, 4=Tape, 5=Book, 2=Collectible, 6=File */
-struct realm_stat { int crystal, doc, tape, book, coll, file, furniture, areas, boxes, total; };
+ * ECollectionType: 8=Crystal, 1=Document, 4=Tape, 5=Book, 2=Collectible, 6=File
+ * Plus field 8 = treasureBoxes (Field Chests), field 17 = dungeons[].isOpenSecretBox (Hidden Chests) */
+struct realm_stat { int crystal, doc, tape, book, coll, file, furniture, areas, boxes, hidden, total; };
 static struct realm_stat g_realms[10];
+
+/* Multi-pass verification (Pass 1 vs Pass 2 vs Pass 3 comparison) */
+#define MAX_PASS 3
+struct pass_snap {
+    int valid, pass_id;
+    int items_done, realms_done;
+    int sum_checks, sum_realms, sum_hidden;
+    int checks[64];
+    int realms[10];
+};
+static struct pass_snap g_passes[MAX_PASS];
+static int g_pass_count = 0;
+
+static void record_pass_snapshot(void) {
+    struct pass_snap sn; memset(&sn, 0, sizeof sn);
+    sn.valid = 1;
+    sn.pass_id = ++g_pass_count;
+    for (int i = 0; i < NCHECK && i < 64; i++) {
+        sn.checks[i] = CHECKS[i].count;
+        if (CHECKS[i].count > 0) sn.items_done++;
+        sn.sum_checks += CHECKS[i].count;
+    }
+    static const int unrl[10] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 0};
+    for (int i = 0; i < 10; i++) {
+        if (unrl[i]) continue;
+        sn.realms[i] = g_realms[i].total;
+        if (g_realms[i].total > 0) sn.realms_done++;
+        sn.sum_realms += g_realms[i].total;
+        sn.sum_hidden += g_realms[i].hidden;
+    }
+    if (g_pass_count <= MAX_PASS) {
+        g_passes[g_pass_count - 1] = sn;
+    } else {
+        g_passes[0] = g_passes[1];
+        g_passes[1] = g_passes[2];
+        g_passes[2] = sn;
+    }
+}
 
 /* Count repeated elements of target_field (supports both length-delimited messages and packed varints). */
 static int pb_count_field(const unsigned char *p, const unsigned char *e, int target_field) {
@@ -671,7 +710,7 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
         case 1006: case 1016: case 1122: case 1366: case 1370: case 1392: case 1396:
         case 1400: case 1402: case 1404: case 1406: case 1424: case 1480:
         case 1612: case 1632: case 1740: case 1762: case 1820: case 1862: case 1998:
-        case 2112: case 2620: case 2702: case 4524:
+        case 2112: case 2620: case 2624: case 2702: case 4524:
             break;
         default: return;
     }
@@ -693,8 +732,8 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
         }
     } else if (msg_id == 1400) {
         /* PackNotice: field 2 = repeated ItemDetail (field 1 = mainItem -> field 1 = itemId, field 2 = itemTag) */
-        int tot_items = 0, tok = 0, hat = 0, hair = 0, outfit = 0, acc = 0;
-        int umb = 0, veh = 0, frm = 0, pend = 0, pcase = 0, wall = 0, badge = 0, head = 0;
+        int tot_items = 0, tok = 0, ltools = 0, hat = 0, hair = 0, outfit = 0, acc = 0;
+        int umb = 0, veh = 0, frm = 0, pend = 0, pcase = 0, wall = 0, badge = 0, head = 0, furn = 0;
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
@@ -721,7 +760,12 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                                     } else if (w3 == 2) { uint64_t l3 = rd_varint(&ii, iie); if (ii + l3 > iie) break; ii += l3; }
                                     else if (w3 == 1) ii += 8; else if (w3 == 5) ii += 4; else break;
                                 }
-                                if (tag == 4) tok++;
+                                if (tag == 2) {
+                                    /* EBagItemTag_Weapon: 1009xxx = Vehicle (NewWeaponType 21); other 1000000..1099999 = Life Tools (Fishing Rod, Pickaxe, Axe, Bug Net, Water Bottle, etc.) */
+                                    if (item_id / 1000 == 1009) veh++;
+                                    else if (item_id >= 1000000 && item_id < 1100000) ltools++;
+                                }
+                                else if (tag == 4) tok++;
                                 else if (tag == 21) {
                                     /* Separate Fashion into Hat / Hairstyle / Outfit / Accessory */
                                     uint64_t p3 = item_id / 10000, d = item_id % 10;
@@ -738,6 +782,7 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                                 else if (tag == 39) wall++;
                                 else if (tag == 33) badge++;
                                 else if (tag == 20) head++;
+                                else if (tag == 34) furn++;
                             }
                             id += l2;
                         } else if (w2 == 1) id += 8; else if (w2 == 5) id += 4; else break;
@@ -747,19 +792,21 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
         set_check_count(2, tot_items, 1);
-        if (tok   > 0) set_check_count(1,  tok,   1);
-        if (hat   > 0) set_check_count(8,  hat,   1);
-        if (hair  > 0) set_check_count(9,  hair,  1);
-        if (outfit> 0) set_check_count(10, outfit,1);
-        if (acc   > 0) set_check_count(11, acc,   1);
-        if (umb   > 0) set_check_count(12, umb,   1);
-        if (veh   > 0) set_check_count(13, veh,   1);
-        if (frm   > 0) set_check_count(14, frm,   1);
-        if (pend  > 0) set_check_count(15, pend,  1);
-        if (pcase > 0) set_check_count(16, pcase, 1);
-        if (wall  > 0) set_check_count(17, wall,  1);
-        if (badge > 0) set_check_count(18, badge, 1);
-        if (head  > 0) set_check_count(19, head,  1);
+        if (tok    > 0) set_check_count(1,  tok,    1);
+        if (ltools > 0) set_check_count(4,  ltools, 1);
+        if (hat    > 0) set_check_count(8,  hat,    1);
+        if (hair   > 0) set_check_count(9,  hair,   1);
+        if (outfit > 0) set_check_count(10, outfit, 1);
+        if (acc    > 0) set_check_count(11, acc,    1);
+        if (umb    > 0) set_check_count(12, umb,    1);
+        if (veh    > 0) set_check_count(13, veh,    1);
+        if (frm    > 0) set_check_count(14, frm,    1);
+        if (pend   > 0) set_check_count(15, pend,   1);
+        if (pcase  > 0) set_check_count(16, pcase,  1);
+        if (wall   > 0) set_check_count(17, wall,   1);
+        if (badge  > 0) set_check_count(18, badge,  1);
+        if (head   > 0) set_check_count(19, head,   1);
+        if (furn   > 0) set_check_count(37, furn,   1);
     }
     else if (msg_id == 1402) {
         /* GetWeaponRsp: split Combat Weapons (>=1100000) vs Life Tools (1000000..1099999) */
@@ -830,7 +877,15 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
     else if (msg_id == 2702) { set_check_count(34, pb_count_field(p, e, 2), 0); }
     else if (msg_id == 1740) { set_check_count(35, pb_count_field(p, e, 2), 0); }
     else if (msg_id == 1122) { set_check_count(36, pb_count_field(p, e, 2), 0); }
-    else if (msg_id == 2620) { set_check_count(38, pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 2620) {
+        /* GardenSchemeFurnitureListRsp: field 3 = packed furnitureItemId; only use if Plaza Furniture (37) not yet set from Bag */
+        int fn = pb_count_packed_varints(p, e, 3);
+        if (fn > 0 && CHECKS[37].count == 0) set_check_count(37, fn, 1);
+    }
+    else if (msg_id == 2624) {
+        /* GardenFurnitureSchemeRsp: field 2 = schemes map */
+        set_check_count(38, pb_count_field(p, e, 2), 0);
+    }
     else if (msg_id == 4524) { set_check_count(39, pb_count_field(p, e, 4), 0); }
     else if (msg_id == 1016) { /* SceneDataNotice: field 2 = SceneData */
         const unsigned char *q = p;
@@ -850,6 +905,16 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                             uint64_t l2 = rd_varint(&sd, sde); if (sd + l2 > sde) break;
                             if (f2 == 5) rs.areas++;
                             else if (f2 == 8) rs.boxes++;
+                            else if (f2 == 17) {
+                                /* DungeonData: field 17 = isOpenSecretBox (bool/varint) */
+                                const unsigned char *dd = sd, *dde = sd + l2;
+                                while (dd < dde) {
+                                    uint64_t k3 = rd_varint(&dd, dde); int f3 = (int)(k3 >> 3), w3 = (int)(k3 & 7);
+                                    if (w3 == 0) { uint64_t v3 = rd_varint(&dd, dde); if (f3 == 17 && v3 != 0) rs.hidden++; }
+                                    else if (w3 == 2) { uint64_t l3 = rd_varint(&dd, dde); if (dd + l3 > dde) break; dd += l3; }
+                                    else if (w3 == 1) dd += 8; else if (w3 == 5) dd += 4; else break;
+                                }
+                            }
                             else if (f2 == 6) {
                                 const unsigned char *cd = sd, *cde = sd + l2;
                                 uint32_t ctype = 0; int icnt = 0;
@@ -871,8 +936,8 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                             sd += l2;
                         } else if (w2 == 1) sd += 8; else if (w2 == 5) sd += 4; else break;
                     }
-                    rs.total = rs.crystal + rs.doc + rs.tape + rs.book + rs.coll + rs.file + rs.furniture + rs.areas + rs.boxes;
-                    if (sid == 9999 && rs.furniture > 0) set_check_count(37, rs.furniture, 0);
+                    rs.total = rs.crystal + rs.doc + rs.tape + rs.book + rs.coll + rs.file + rs.furniture + rs.areas + rs.boxes + rs.hidden;
+                    if (sid == 9999 && rs.furniture > 0 && CHECKS[37].count == 0) set_check_count(37, rs.furniture, 0);
                     const uint32_t tids[10] = {9999, 1, 2, 3, 4, 5, 6, 1001, 1002, 1003};
                     for (int ti = 0; ti < 10; ti++) {
                         if (tids[ti] == sid && rs.total >= g_realms[ti].total) {
@@ -1010,9 +1075,22 @@ static DWORD WINAPI fetch_rest(LPVOID a) {
     }
     Sleep(3000);
     if (!g->done) map_tour(g);
+    record_pass_snapshot();
     InterlockedExchange(&g_mode, M_DONE);
-    if (InterlockedExchange(&g_rebackup, 0)) { ui_log("Updated: %d look-ups again. Saving a new backup...", sent); PostMessageW(g_win, WM_AUTOSAVE, 0, 0); }
-    else if (!g->done) ui_log("Done: %d look-ups saved. Press Save backup, or just close the game - it saves itself.", sent);
+    int was_retry = InterlockedExchange(&g_rebackup, 0);
+    int pi = g_pass_count <= MAX_PASS ? g_pass_count - 1 : MAX_PASS - 1;
+    struct pass_snap *cur = &g_passes[pi];
+    if (was_retry && pi > 0) {
+        struct pass_snap *prev = &g_passes[pi - 1];
+        int d_chk = cur->sum_checks - prev->sum_checks;
+        int d_rlm = cur->sum_realms - prev->sum_realms;
+        ui_log("Pass %d complete: %d/%d checks (%d items, %+d vs P%d), %d/%d realms (%d total, %+d, %d hidden chests).",
+               cur->pass_id, cur->items_done, NCHECK, cur->sum_checks, d_chk, prev->pass_id,
+               cur->realms_done, NTOUR_REAL, cur->sum_realms, d_rlm, cur->sum_hidden);
+    } else if (!g->done) {
+        ui_log("Pass %d complete: %d/%d checks (%d items), %d/%d realms (%d hidden chests). Press Try again to verify Pass 2, or Save backup.",
+               cur->pass_id, cur->items_done, NCHECK, cur->sum_checks, cur->realms_done, NTOUR_REAL, cur->sum_hidden);
+    }
     PostMessageW(g_win, WM_CHECK, 1, 0);
     return 0;
 }
@@ -1750,10 +1828,10 @@ static WINDOWPLACEMENT g_wp_prev = { sizeof(WINDOWPLACEMENT) };
 #define C_TXT RGB(42, 44, 54)
 #define C_MUTE RGB(122, 126, 142)
 #define C_WARN RGB(232, 140, 20)
-enum { B_NONE, B_CLOSE, B_MAX, B_MIN, B_MAIN, B_RUNNING, B_SAVE, B_FOLDER, B_LOG, B_OPENDIR, B_BKCHANGE, B_BKOPEN,
+enum { B_NONE, B_CLOSE, B_MAX, B_MIN, B_MAIN, B_RUNNING, B_SAVE, B_RETRY, B_FOLDER, B_LOG, B_OPENDIR, B_BKCHANGE, B_BKOPEN,
        B_TAB0, B_TAB1, B_PCHANGE, B_PFOUND0, B_PFOUND1, B_PCOPY, B_PINPLACE, B_PGO, B_PUNDO, B_PDEST };
 static RECT r_close, r_max, r_min;
-static RECT r_main, r_run, r_save;
+static RECT r_main, r_run, r_save, r_retry;
 static RECT r_bkchange, r_bkopen;
 static RECT r_folder, r_logb, r_opendir = {0};
 static HFONT f_title, f_big, f_h, f_body, f_small, f_btn, f_pct;
@@ -1902,11 +1980,12 @@ static void update_layout(int w, int h) {
     SetRect(&r_min,   WW - 128, 10, WW - 92, 42);
     SetRect(&r_tab0,  WW - 516, 26, WW - 412, 62);
     SetRect(&r_tab1,  WW - 404, 26, WW - 230, 62);
-    SetRect(&r_main,  WW - 252, WH - 92, WW - 36, WH - 32);
-    SetRect(&r_run,   WW - 618, WH - 86, WW - 444, WH - 38);
-    SetRect(&r_save,  WW - 432, WH - 86, WW - 268, WH - 38);
-    SetRect(&r_bkchange, WW - 790, WH - 36, WW - 730, WH - 14);
-    SetRect(&r_bkopen,   WW - 724, WH - 36, WW - 676, WH - 14);
+    SetRect(&r_main,  WW - 216, WH - 92, WW - 30, WH - 32);
+    SetRect(&r_retry, WW - 384, WH - 86, WW - 226, WH - 38);
+    SetRect(&r_save,  WW - 546, WH - 86, WW - 394, WH - 38);
+    SetRect(&r_run,   WW - 710, WH - 86, WW - 556, WH - 38);
+    SetRect(&r_bkchange, WW - 864, WH - 36, WW - 804, WH - 14);
+    SetRect(&r_bkopen,   WW - 798, WH - 36, WW - 750, WH - 14);
     SetRect(&r_folder, 14, WH - 128, 58, WH - 84);
     SetRect(&r_logb,   14, WH - 74, 58, WH - 30);
     /* Play on Rozefield tab rects */
@@ -2296,7 +2375,30 @@ static void paint(HWND h) {
     wchar_t nm[160], sline[320];
     if (g_player[0]) MultiByteToWideChar(CP_UTF8, 0, g_player, -1, nm, 160); else wcscpy(nm, L"No account yet");
     swprintf(sline, 320, L"%ls   |   %ls   |   %ld / %d look-ups", nm, st, (long)(g_fetch_got > NQUERY ? NQUERY : g_fetch_got), NQUERY);
-    RECT rst = {128, 86, WW - 36, 110}; txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    RECT rst = {128, 86, g_pass_count > 0 ? WW - 470 : WW - 36, 110};
+    txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    /* Pass 1 / Pass 2 / Pass 3 live comparison badge */
+    if (g_pass_count > 0) {
+        wchar_t pcmp[220] = L"";
+        int shown = g_pass_count < MAX_PASS ? g_pass_count : MAX_PASS;
+        for (int k = 0; k < shown; k++) {
+            wchar_t seg[72];
+            int tot_k = g_passes[k].sum_checks + g_passes[k].sum_realms;
+            swprintf(seg, 72, L"%lsP%d: %d (%d/%d)", k ? L"  ->  " : L"", g_passes[k].pass_id, tot_k, g_passes[k].items_done, NCHECK);
+            wcsncat(pcmp, seg, 219 - wcslen(pcmp));
+        }
+        if (shown >= 2) {
+            int t0 = g_passes[0].sum_checks + g_passes[0].sum_realms;
+            int tn = g_passes[shown - 1].sum_checks + g_passes[shown - 1].sum_realms;
+            wchar_t dseg[48];
+            if (tn == t0) wcscpy(dseg, L"  [Match]");
+            else swprintf(dseg, 48, L"  [%+d]", tn - t0);
+            wcsncat(pcmp, dseg, 219 - wcslen(pcmp));
+        }
+        RECT rpc = {WW - 466, 86, WW - 36, 110};
+        COLORREF pcol = (shown >= 2 && (g_passes[shown - 1].sum_checks + g_passes[shown - 1].sum_realms) == (g_passes[0].sum_checks + g_passes[0].sum_realms)) ? C_OK : C_ACC;
+        txt(dc, f_small, pcol, rpc, pcmp, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
 
     /* Responsive vertical split between Checklist card and Realms table card */
     int content_top = 116, content_bot = WH - 118;
@@ -2326,14 +2428,18 @@ static void paint(HWND h) {
         fill_round(dc, t, ok && age < 700 ? RGB(214, 244, 236) : C_TILE, 8);
         RECT barc = {t.left + 3, t.top + 6, t.left + 6, t.bottom - 6};
         fill_round(dc, barc, ok ? CHECKS[i].tint : RGB(196, 200, 210), 2);
-        wchar_t lb[80], valb[32];
+        wchar_t lb[80], valb[48];
         MultiByteToWideChar(CP_UTF8, 0, CHECKS[i].label, -1, lb, 80);
-        swprintf(valb, 32, L"%d", CHECKS[i].count);
+        if (g_pass_count >= 2 && g_passes[0].valid && CHECKS[i].count != g_passes[0].checks[i]) {
+            swprintf(valb, 48, L"%d (%+d)", CHECKS[i].count, CHECKS[i].count - g_passes[0].checks[i]);
+        } else {
+            swprintf(valb, 48, L"%d", CHECKS[i].count);
+        }
         int midy = t.top + (t.bottom - t.top) / 2;
         RECT rl = {t.left + 10, t.top + 2, t.right - (ok ? 22 : 6), midy};
         txt(dc, f_small, ok ? RGB(36, 40, 52) : C_MUTE, rl, lb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         RECT rv = {t.left + 10, midy, t.right - (ok ? 22 : 6), t.bottom - 2};
-        txt(dc, f_body, ok ? RGB(22, 130, 75) : RGB(180, 125, 45), rv, valb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        txt(dc, f_body, ok ? RGB(22, 130, 75) : RGB(180, 125, 45), rv, valb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         if (ok) {
             circle(dc, t.right - 11, (t.top + t.bottom) / 2, 7, C_OK);
             tick(dc, t.right - 11, (t.top + t.bottom) / 2, RGB(255, 255, 255));
@@ -2348,20 +2454,21 @@ static void paint(HWND h) {
     wchar_t mcnt[80]; swprintf(mcnt, 80, L"%d of %d realms backed up  (0 = no tick)", done_r, NTOUR_REAL);
     txt(dc, f_small, C_MUTE, mh, mcnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
-    /* Proportional table column x-offsets inside mc (scales smoothly to 1080p/1440p/4K) */
+    /* Proportional 10-column table inside mc (Realm + 6 Collections + Chests + Hidden Chests + Status) */
     int x0 = mc.left + 16;
     int tbl_w = (mc.right - 16) - x0;
-    int cw[8] = {
-        (int)(tbl_w * 0.17), (int)(tbl_w * 0.10), (int)(tbl_w * 0.10), (int)(tbl_w * 0.09),
-        (int)(tbl_w * 0.09), (int)(tbl_w * 0.11), (int)(tbl_w * 0.09), 0
+    int cw[10] = {
+        (int)(tbl_w * 0.14), (int)(tbl_w * 0.08), (int)(tbl_w * 0.09), (int)(tbl_w * 0.07),
+        (int)(tbl_w * 0.07), (int)(tbl_w * 0.10), (int)(tbl_w * 0.07),
+        (int)(tbl_w * 0.08), (int)(tbl_w * 0.09), 0
     };
-    int col_x[8], acc = x0;
-    for (int c = 0; c < 7; c++) { col_x[c] = acc; acc += cw[c]; }
-    col_x[7] = acc; cw[7] = (mc.right - 16) - acc;
-    const wchar_t *hdrs[8] = { L"Realm", L"Crystal", L"Document", L"Tape", L"Book", L"Collectible", L"File", L"Status" };
+    int col_x[10], acc = x0;
+    for (int c = 0; c < 9; c++) { col_x[c] = acc; acc += cw[c]; }
+    col_x[9] = acc; cw[9] = (mc.right - 16) - acc;
+    const wchar_t *hdrs[10] = { L"Realm", L"Crystal", L"Document", L"Tape", L"Book", L"Collectible", L"File", L"Chests", L"Hidden", L"Status" };
     RECT rhdr = {mc.left + 12, mc.top + 36, mc.right - 12, mc.top + 56};
     fill_round(dc, rhdr, C_TILE, 6);
-    for (int c = 0; c < 8; c++) {
+    for (int c = 0; c < 10; c++) {
         RECT hc = {col_x[c], rhdr.top, col_x[c] + cw[c], rhdr.bottom};
         txt(dc, f_small, C_MUTE, hc, hdrs[c], (c == 0 ? DT_LEFT : DT_CENTER) | DT_VCENTER | DT_SINGLELINE);
     }
@@ -2379,23 +2486,28 @@ static void paint(HWND h) {
         /* Realm name */
         RECT c0 = {col_x[0], rr.top, col_x[0] + cw[0], rr.bottom};
         txt(dc, f_small, has_data ? C_TXT : C_MUTE, c0, TOUR_NAME[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        /* 6 collection columns: Crystal(8), Document(1), Tape(4), Book(5), Collectible(2), File(6) */
-        int vals[6] = { rs->crystal, rs->doc, rs->tape, rs->book, rs->coll, rs->file };
-        for (int k = 0; k < 6; k++) {
+        /* 8 data columns: Crystal(8), Document(1), Tape(4), Book(5), Collectible(2), File(6), Chests(f8), Hidden(dungeons.isOpenSecretBox) */
+        int vals[8] = { rs->crystal, rs->doc, rs->tape, rs->book, rs->coll, rs->file, rs->boxes, rs->hidden };
+        for (int k = 0; k < 8; k++) {
             wchar_t nb[24];
             if (TOUR[i] == 9999 && k == 0 && rs->furniture > 0) swprintf(nb, 24, L"%d (Furn:%d)", vals[k], rs->furniture);
             else swprintf(nb, 24, L"%d", vals[k]);
             RECT ck = {col_x[k + 1], rr.top, col_x[k + 1] + cw[k + 1], rr.bottom};
-            txt(dc, f_small, vals[k] > 0 ? RGB(30, 40, 56) : RGB(176, 180, 192), ck, nb, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            COLORREF vc = vals[k] > 0 ? (k == 7 ? RGB(155, 85, 210) : RGB(30, 40, 56)) : RGB(176, 180, 192);
+            txt(dc, f_small, vc, ck, nb, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         /* Status column: green tick ONLY if total > 0 */
-        RECT cs = {col_x[7], rr.top, col_x[7] + cw[7], rr.bottom};
+        RECT cs = {col_x[9], rr.top, col_x[9] + cw[9], rr.bottom};
         if (has_data) {
-            int cx = cs.left + 22, cy = (cs.top + cs.bottom) / 2;
+            int cx = cs.left + 16, cy = (cs.top + cs.bottom) / 2;
             circle(dc, cx, cy, 7, C_OK); tick(dc, cx, cy, RGB(255, 255, 255));
             RECT cst = {cx + 12, cs.top, cs.right, cs.bottom};
-            wchar_t sb[40]; swprintf(sb, 40, L"Saved (%d)", rs->total);
-            txt(dc, f_small, C_OK, cst, sb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            wchar_t sb[48];
+            if (g_pass_count >= 2 && g_passes[0].valid && rs->total != g_passes[0].realms[i])
+                swprintf(sb, 48, L"Saved (%d, %+d)", rs->total, rs->total - g_passes[0].realms[i]);
+            else
+                swprintf(sb, 48, L"Saved (%d)", rs->total);
+            txt(dc, f_small, C_OK, cst, sb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         } else {
             const wchar_t *stx = (g_tour_state[i] == 1) ? L"Visiting..." : (g_tour_state[i] == 3 ? L"0 (Not open)" : L"0 (Not saved)");
             txt(dc, f_small, g_tour_state[i] == 1 ? C_ACC : RGB(180, 125, 45), cs, stx, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -2405,18 +2517,20 @@ static void paint(HWND h) {
 
     /* bottom bar */
     RECT bar = {72, WH - 112, WW, WH}; fill_alpha(dc, bar, C_CARD, 240, 0); { RECT ln = {72, WH - 112, WW, WH - 111}; fill_alpha(dc, ln, C_LINE, 255, 0); }
-    RECT rlog = {104, WH - 92, WW - 640, WH - 64}; txt(dc, f_body, C_TXT, rlog, g_lastlog, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+    RECT rlog = {104, WH - 92, WW - 724, WH - 64}; txt(dc, f_body, C_TXT, rlog, g_lastlog, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     wchar_t gf[MAX_PATH + 32]; wchar_t wg[MAX_PATH]; MultiByteToWideChar(CP_ACP, 0, g_game, -1, wg, MAX_PATH);
     swprintf(gf, MAX_PATH + 32, L"Game folder: %ls", g_game[0] ? wg : L"not found - use the folder button");
-    RECT rgf = {104, WH - 60, WW - 640, WH - 38}; txt(dc, f_small, C_MUTE, rgf, gf, DT_LEFT | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+    RECT rgf = {104, WH - 60, WW - 724, WH - 38}; txt(dc, f_small, C_MUTE, rgf, gf, DT_LEFT | DT_SINGLELINE | DT_PATH_ELLIPSIS);
     { char bd[MAX_PATH]; backup_dir(bd); wchar_t wb[MAX_PATH], line[MAX_PATH + 40]; MultiByteToWideChar(CP_UTF8, 0, bd, -1, wb, MAX_PATH);
       swprintf(line, MAX_PATH + 40, L"Backups go to: %ls", wb);
-      RECT rb = {104, WH - 36, WW - 796, WH - 14}; txt(dc, f_small, C_TXT, rb, line, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+      RECT rb = {104, WH - 36, WW - 870, WH - 14}; txt(dc, f_small, C_TXT, rb, line, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
       txt(dc, f_small, g_hover == B_BKCHANGE ? C_ACC : RGB(14, 150, 165), r_bkchange, L"Change", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
       txt(dc, f_small, g_hover == B_BKOPEN ? C_ACC : RGB(14, 150, 165), r_bkopen, L"Open", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     int busy = g_mode == M_STARTING || g_mode == M_LOGIN || g_mode == M_FETCH || g_mode == M_WATCH;
     pill(dc, r_run, 0, g_hover == B_RUNNING, !busy, g_mode == M_WATCH ? L"Watching\x2026" : L"Use running game");
     pill(dc, r_save, 0, g_hover == B_SAVE, g_player[0] != 0, L"Save backup now");
+    wchar_t rlb[36]; swprintf(rlb, 36, L"Try again (P%d)", g_pass_count + 1);
+    pill(dc, r_retry, 0, g_hover == B_RETRY, !busy && g_player[0] != 0, rlb);
     const wchar_t *ml; wchar_t mlb[40];
     switch (g_mode) {
     case M_STARTING: ml = L"Starting\x2026"; break;
@@ -2449,14 +2563,15 @@ static void rebackup(void) {
     if (g && !g->done) {
         for (int i = 0; i < NCHECK; i++) { CHECKS[i].count = 0; CHECKS[i].done = 0; g_flash[i] = 0; }
         memset(g_realms, 0, sizeof g_realms);
-        g_saved_once = 0; g_pct_shown = 10;
+        g_saved_once = 0; g_pct_shown = 10; InterlockedExchange(&g_fetch_got, 0);
         InterlockedExchange(&g_rebackup, 1); for (int i = 0; i < NTOUR; i++) g_tour_state[i] = 0; g_tour_done_n = 0;
-        ui_log("Backing up again - collecting your latest data from official...");
+        ui_log("Pass %d starting - re-querying all 480 look-ups and realms to compare against Pass %d...", g_pass_count + 1, g_pass_count);
         CloseHandle(CreateThread(NULL, 0, fetch_rest, g, 0, NULL));
         return;
     }
     /* not connected through this window any more: reconnect the running game (or start it) */
-    for (int i = 0; i < NCHECK; i++) { CHECKS[i].done = 0; g_flash[i] = 0; }
+    for (int i = 0; i < NCHECK; i++) { CHECKS[i].count = 0; CHECKS[i].done = 0; g_flash[i] = 0; }
+    memset(g_realms, 0, sizeof g_realms);
     g_saved_once = 0; g_player[0] = 0; InterlockedExchange(&g_mode, M_IDLE);
     if (find_launcher()) start_reconnect(); else start_backup();
 }
@@ -2484,6 +2599,7 @@ static int hit(int x, int y) {
     if (PtInRect(&r_bkchange, pt)) return B_BKCHANGE;
     if (PtInRect(&r_bkopen, pt)) return B_BKOPEN;
     if (PtInRect(&r_main, pt)) return B_MAIN;
+    if (PtInRect(&r_retry, pt)) return B_RETRY;
     if (PtInRect(&r_run, pt)) return B_RUNNING;
     if (PtInRect(&r_save, pt)) return B_SAVE;
     if (PtInRect(&r_folder, pt)) return B_FOLDER;
@@ -2503,6 +2619,9 @@ static void on_click(int b) {
         if (g_mode == M_IDLE && !g_player[0]) { if (find_launcher()) start_reconnect(); else start_backup(); }
         else if ((g_mode == M_DONE || (g_mode == M_IDLE && g_player[0])) && g_saved_once) rebackup();
         else if (g_mode == M_DONE || g_mode == M_WATCH || (g_mode == M_IDLE && g_player[0])) do_save(0);
+        break;
+    case B_RETRY:
+        if (g_mode != M_STARTING && g_mode != M_LOGIN && g_mode != M_FETCH && g_mode != M_WATCH && g_player[0]) rebackup();
         break;
     case B_RUNNING: start_reconnect(); break;
     case B_SAVE: do_save(0); break;
