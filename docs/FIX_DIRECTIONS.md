@@ -128,7 +128,7 @@ Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). R
 | **English UI after CN patch (`#19`) / Multiplayer (`#20`) / Online 2nd PC (`#21`)** | Partial | Verify English string coverage and 2-PC LAN/online join via `setup_client.ps1` |
 
 ### Hard Constraints for Future Sessions
-- **Pure vanilla public repo:** Never push private DLCs, Studio/Builder tools, or private planning docs to `Rozefield_repo`. Keep `H:\Backup\Server` + `H:\Backup\Overfield` strictly vanilla.
+- **Pure vanilla public repo:** Keep `Rozefield` (`H:\Backup\Server` + `H:\Backup\Overfield`) strictly pure vanilla preservation. **Overfield Builder** lives in its own separate repository (**https://github.com/Erorodata/HikariEngine**, local workspace `H:\Backup\Tools\Builder`) and must never be mixed into `Rozefield`.
 - **Always run `devtools/progress.py` before every push** so `docs/progress.png`, `docs/progress.svg`, `docs/PROGRESS.md`, and `README.md` stay in sync.
 - **Never combine unrelated items in `Overfield Backup.exe`** and always preserve the strict `0 = no tick` rule.
 
