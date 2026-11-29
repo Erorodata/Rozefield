@@ -58,7 +58,7 @@ enum { M_IDLE, M_STARTING, M_LOGIN, M_FETCH, M_DONE, M_WATCH };
 static volatile LONG g_mode = M_IDLE, g_fetch_got = 0;
 static double g_pct_shown = 0;
 static wchar_t g_lastlog[512] = L"";
-static DWORD g_flash[32];
+static DWORD g_flash[64];
 static int g_hover = 0, g_saved_once = 0;
 static wchar_t g_savedpath[MAX_PATH];
 static volatile int g_up_bound;
@@ -94,34 +94,51 @@ static void ui_log(const char *fmt, ...) {
 
 struct check { const char *label; int msg_id; int count; int done; COLORREF tint; };
 static struct check CHECKS[] = {
-    /* Row 1: Salvagers & Gear */
-    {"Salvagers (Own)",  1006, 0, 0, RGB(120, 185, 65)},   /* 0 */
-    {"Star-Up Tokens",   -103, 0, 0, RGB(240, 165, 40)},   /* 1  PackNotice tag 4 (Fragment) */
-    {"Bag Items",        1400, 0, 0, RGB(60, 165, 220)},   /* 2 */
-    {"Weapons / Tools",  1402, 0, 0, RGB(230, 120, 45)},   /* 3 */
-    {"Armors",           1404, 0, 0, RGB(150, 110, 225)},  /* 4 */
-    {"Imprints / Album", 1406, 0, 0, RGB(235, 175, 35)},   /* 5 */
-    /* Row 2: Costume & Laplace Tree (Astral Key) */
-    {"Costume (4 tabs)", -104, 0, 0, RGB(235, 95, 155)},   /* 6  PackNotice tag 21 (Hat/Hair/Outfit/Acc) */
-    {"Skins (Umb/Veh)",  -105, 0, 0, RGB(205, 95, 215)},   /* 7  PackNotice tags 20,31,33,39,42,43,44,52 */
-    {"Laplace: Activate",1632, 0, 0, RGB(65, 155, 235)},   /* 8  AbilityBadgeListRsp pages */
-    {"Laplace: Sigils",  -106, 0, 0, RGB(245, 130, 65)},   /* 9  AbilityBadgeListRsp achieves */
-    {"Laplace: Ability", 1612, 0, 0, RGB(225, 70, 90)},    /* 10 PlayerAbilityListRsp (Stein Crystal) */
-    {"Quests",           -101, 0, 0, RGB(70, 175, 150)},   /* 11 */
-    /* Row 3: Life Skills (Levels, Quest, Skill, Catalog) & Progress */
-    {"Life: Levels",     1370, 0, 0, RGB(230, 75, 95)},    /* 12 GetLifeInfoRsp */
-    {"Life: Quests",     1392, 0, 0, RGB(245, 125, 50)},   /* 13 GetLifeAchieveRsp */
-    {"Life: Skills",     1396, 0, 0, RGB(50, 175, 145)},   /* 14 GetLifeSkillRsp */
-    {"Life: Catalog",    1366, 0, 0, RGB(80, 165, 235)},   /* 15 GetOneTypeLifePictorialBookCountRsp */
-    {"Achievements",     1762, 0, 0, RGB(245, 110, 40)},   /* 16 */
-    {"Salvager Records", 1480, 0, 0, RGB(40, 125, 220)},   /* 17 */
-    /* Row 4: Collectibles, Endgame & Social/Plaza */
-    {"Collectibles",     1998, 0, 0, RGB(55, 180, 130)},   /* 18 */
-    {"Manual / Explore", 1862, 0, 0, RGB(115, 135, 225)},  /* 19 */
-    {"Abyss / BossRush", 2112, 0, 0, RGB(165, 75, 210)},   /* 20 */
-    {"Friends / Mail",   1740, 0, 0, RGB(235, 90, 145)},   /* 21 */
-    {"Plaza Furniture",  -102, 0, 0, RGB(55, 185, 155)},   /* 22 */
-    {"Plaza Presets",    2620, 0, 0, RGB(145, 105, 225)},  /* 23 */
+    /* Row 1: Salvagers, Bag & Gear (8 separate items) */
+    {"Salvagers",        1006, 0, 0, RGB(120, 185, 65)},   /*  0 */
+    {"Star-Up Tokens",   -103, 0, 0, RGB(240, 165, 40)},   /*  1 */
+    {"Bag Items",        1400, 0, 0, RGB(60, 165, 220)},   /*  2 */
+    {"Weapons",          1402, 0, 0, RGB(230, 120, 45)},   /*  3 */
+    {"Life Tools",       -107, 0, 0, RGB(85, 175, 120)},   /*  4 */
+    {"Armors",           1404, 0, 0, RGB(150, 110, 225)},  /*  5 */
+    {"Imprints",         1406, 0, 0, RGB(235, 175, 35)},   /*  6 */
+    {"Imprint Album",    1424, 0, 0, RGB(240, 145, 50)},   /*  7 */
+    /* Row 2: Costume (4 separate tabs) & Skins (4 separate items) */
+    {"Hat",              -110, 0, 0, RGB(235, 95, 155)},   /*  8 */
+    {"Hairstyle",        -111, 0, 0, RGB(225, 105, 175)},  /*  9 */
+    {"Outfit",           -112, 0, 0, RGB(215, 85, 135)},   /* 10 */
+    {"Accessory",        -113, 0, 0, RGB(240, 120, 160)},  /* 11 */
+    {"Umbrella",         -114, 0, 0, RGB(195, 95, 215)},   /* 12 */
+    {"Vehicle",          -115, 0, 0, RGB(115, 140, 230)},  /* 13 */
+    {"Avatar Frame",     -116, 0, 0, RGB(240, 180, 45)},   /* 14 */
+    {"Pendant",          -117, 0, 0, RGB(235, 115, 125)},  /* 15 */
+    /* Row 3: More Skins, Laplace Tree (3 separate) & Quests */
+    {"Phone Case",       -118, 0, 0, RGB(145, 115, 220)},  /* 16 */
+    {"Wallpaper",        -119, 0, 0, RGB(95, 165, 230)},   /* 17 */
+    {"Title Badge",      -120, 0, 0, RGB(230, 165, 55)},   /* 18 */
+    {"Head Icon",        -121, 0, 0, RGB(110, 180, 165)},  /* 19 */
+    {"Laplace Activate", 1632, 0, 0, RGB(65, 155, 235)},   /* 20 */
+    {"Laplace Sigils",   -106, 0, 0, RGB(245, 130, 65)},   /* 21 */
+    {"Laplace Ability",  1612, 0, 0, RGB(225, 70, 90)},    /* 22 */
+    {"Quests",           -101, 0, 0, RGB(70, 175, 150)},   /* 23 */
+    /* Row 4: Life Skills (4 separate) & Records */
+    {"Life Levels",      1370, 0, 0, RGB(230, 75, 95)},    /* 24 */
+    {"Life Quests",      1392, 0, 0, RGB(245, 125, 50)},   /* 25 */
+    {"Life Skills",      1396, 0, 0, RGB(50, 175, 145)},   /* 26 */
+    {"Life Catalog",     1366, 0, 0, RGB(80, 165, 235)},   /* 27 */
+    {"Achievements",     1762, 0, 0, RGB(245, 110, 40)},   /* 28 */
+    {"Salvager Records", 1480, 0, 0, RGB(40, 125, 220)},   /* 29 */
+    {"Collectibles",     1998, 0, 0, RGB(55, 180, 130)},   /* 30 */
+    {"Manual",           1862, 0, 0, RGB(115, 135, 225)},  /* 31 */
+    /* Row 5: Exploration, Endgame, Social & Plaza (8 separate) */
+    {"Exploration",      1820, 0, 0, RGB(60, 145, 235)},   /* 32 */
+    {"Abyss",            2112, 0, 0, RGB(165, 75, 210)},   /* 33 */
+    {"Boss Rush",        2702, 0, 0, RGB(215, 65, 75)},    /* 34 */
+    {"Friends",          1740, 0, 0, RGB(235, 90, 145)},   /* 35 */
+    {"Mail",             1122, 0, 0, RGB(245, 140, 55)},   /* 36 */
+    {"Plaza Furniture",  -102, 0, 0, RGB(55, 185, 155)},   /* 37 */
+    {"Plaza Presets",    2620, 0, 0, RGB(145, 105, 225)},  /* 38 */
+    {"Treasure Album",   4524, 0, 0, RGB(220, 165, 45)},   /* 39 */
 };
 #define NCHECK (int)(sizeof CHECKS / sizeof CHECKS[0])
 #define MSG_FIELDS -2
@@ -654,7 +671,7 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
         case 1006: case 1016: case 1122: case 1366: case 1370: case 1392: case 1396:
         case 1400: case 1402: case 1404: case 1406: case 1424: case 1480:
         case 1612: case 1632: case 1740: case 1762: case 1820: case 1862: case 1998:
-        case 2112: case 2620: case 2702:
+        case 2112: case 2620: case 2702: case 4524:
             break;
         default: return;
     }
@@ -670,13 +687,14 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
             if (wt == 0) rd_varint(&q, e);
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
-                if (f == 19) set_check_count(11, pb_count_field(q, q + l, 5), 0);
+                if (f == 19) set_check_count(23, pb_count_field(q, q + l, 5), 0);
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
     } else if (msg_id == 1400) {
-        /* PackNotice: field 2 = repeated ItemDetail (field 1 = mainItem -> field 2 = itemTag) */
-        int tot_items = 0, tok = 0, cos = 0, skin = 0;
+        /* PackNotice: field 2 = repeated ItemDetail (field 1 = mainItem -> field 1 = itemId, field 2 = itemTag) */
+        int tot_items = 0, tok = 0, hat = 0, hair = 0, outfit = 0, acc = 0;
+        int umb = 0, veh = 0, frm = 0, pend = 0, pcase = 0, wall = 0, badge = 0, head = 0;
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
@@ -691,20 +709,35 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                         if (w2 == 0) rd_varint(&id, ide);
                         else if (w2 == 2) {
                             uint64_t l2 = rd_varint(&id, ide); if (id + l2 > ide) break;
-                            if (f2 == 1) { /* mainItem: ItemInfo (field 2 = itemTag) */
+                            if (f2 == 1) { /* mainItem: ItemInfo */
                                 const unsigned char *ii = id, *iie = id + l2;
+                                uint64_t item_id = 0, tag = 0;
                                 while (ii < iie) {
                                     uint64_t k3 = rd_varint(&ii, iie); int f3 = (int)(k3 >> 3), w3 = (int)(k3 & 7);
                                     if (w3 == 0) {
-                                        uint64_t tag = rd_varint(&ii, iie);
-                                        if (f3 == 2) {
-                                            if (tag == 4) tok++;
-                                            else if (tag == 21) cos++;
-                                            else if (tag == 20 || tag == 31 || tag == 33 || tag == 39 || tag == 42 || tag == 43 || tag == 44 || tag == 52) skin++;
-                                        }
+                                        uint64_t v3 = rd_varint(&ii, iie);
+                                        if (f3 == 1) item_id = v3;
+                                        else if (f3 == 2) tag = v3;
                                     } else if (w3 == 2) { uint64_t l3 = rd_varint(&ii, iie); if (ii + l3 > iie) break; ii += l3; }
                                     else if (w3 == 1) ii += 8; else if (w3 == 5) ii += 4; else break;
                                 }
+                                if (tag == 4) tok++;
+                                else if (tag == 21) {
+                                    /* Separate Fashion into Hat / Hairstyle / Outfit / Accessory */
+                                    uint64_t p3 = item_id / 10000, d = item_id % 10;
+                                    if (p3 == 464 || d >= 4) acc++;
+                                    else if (d == 2 || p3 == 462) hair++;
+                                    else if (d == 3 || p3 == 463) outfit++;
+                                    else hat++;
+                                }
+                                else if (tag == 31) umb++;
+                                else if (tag == 52) veh++;
+                                else if (tag == 44) frm++;
+                                else if (tag == 43) pend++;
+                                else if (tag == 42) pcase++;
+                                else if (tag == 39) wall++;
+                                else if (tag == 33) badge++;
+                                else if (tag == 20) head++;
                             }
                             id += l2;
                         } else if (w2 == 1) id += 8; else if (w2 == 5) id += 4; else break;
@@ -714,39 +747,74 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
         set_check_count(2, tot_items, 1);
-        if (tok > 0)  set_check_count(1, tok, 1);
-        if (cos > 0)  set_check_count(6, cos, 1);
-        if (skin > 0) set_check_count(7, skin, 1);
+        if (tok   > 0) set_check_count(1,  tok,   1);
+        if (hat   > 0) set_check_count(8,  hat,   1);
+        if (hair  > 0) set_check_count(9,  hair,  1);
+        if (outfit> 0) set_check_count(10, outfit,1);
+        if (acc   > 0) set_check_count(11, acc,   1);
+        if (umb   > 0) set_check_count(12, umb,   1);
+        if (veh   > 0) set_check_count(13, veh,   1);
+        if (frm   > 0) set_check_count(14, frm,   1);
+        if (pend  > 0) set_check_count(15, pend,  1);
+        if (pcase > 0) set_check_count(16, pcase, 1);
+        if (wall  > 0) set_check_count(17, wall,  1);
+        if (badge > 0) set_check_count(18, badge, 1);
+        if (head  > 0) set_check_count(19, head,  1);
     }
-    else if (msg_id == 1402) { set_check_count(3, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1404) { set_check_count(4, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1406) { set_check_count(5, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1424) { set_check_count(5, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1632) { /* AbilityBadgeListRsp: field 2 = pages (Activate), field 3+4 = achieves (Star Sigils) */
-        set_check_count(8, pb_count_field(p, e, 2), 0);
-        set_check_count(9, pb_count_field(p, e, 3) + pb_count_packed_varints(p, e, 4), 0);
-    }
-    else if (msg_id == 1612) { set_check_count(10, pb_count_field(p, e, 2), 0); } /* PlayerAbilityListRsp (Stein Crystal) */
-    else if (msg_id == 1370) { if (pb_count_field(p, e, 2) > 0) set_check_count(12, 1, 1); } /* Life: Levels */
-    else if (msg_id == 1392) { set_check_count(13, pb_count_field(p, e, 2), 1); }            /* Life: Quests */
-    else if (msg_id == 1396) { set_check_count(14, pb_count_field(p, e, 3), 1); }            /* Life: Skills */
-    else if (msg_id == 1366) { set_check_count(15, pb_count_field(p, e, 2), 1); }            /* Life: Catalog */
-    else if (msg_id == 1762) { /* GetAchieveOneGroupRsp */
+    else if (msg_id == 1402) {
+        /* GetWeaponRsp: split Combat Weapons (>=1100000) vs Life Tools (1000000..1099999) */
+        int wp = 0, tl = 0;
         const unsigned char *q = p;
         while (q < e) {
             uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
             if (wt == 0) rd_varint(&q, e);
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
-                if (f == 2) set_check_count(16, pb_count_field(q, q + l, 3) + pb_count_packed_varints(q, q + l, 2), 1);
+                if (f == 2) {
+                    const unsigned char *w = q, *we = q + l;
+                    uint64_t wid = 0;
+                    while (w < we) {
+                        uint64_t k2 = rd_varint(&w, we); int f2 = (int)(k2 >> 3), w2 = (int)(k2 & 7);
+                        if (w2 == 0) { uint64_t v = rd_varint(&w, we); if (f2 == 1) wid = v; }
+                        else if (w2 == 2) { uint64_t l2 = rd_varint(&w, we); if (w + l2 > we) break; w += l2; }
+                        else if (w2 == 1) w += 8; else if (w2 == 5) w += 4; else break;
+                    }
+                    if (wid >= 1000000 && wid < 1100000) tl++; else wp++;
+                }
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+        if (wp > 0) set_check_count(3, wp, 1);
+        if (tl > 0) set_check_count(4, tl, 1);
+    }
+    else if (msg_id == 1404) { set_check_count(5, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1406) { set_check_count(6, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1424) { set_check_count(7, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1632) {
+        set_check_count(20, pb_count_field(p, e, 2), 0);
+        set_check_count(21, pb_count_field(p, e, 3) + pb_count_packed_varints(p, e, 4), 0);
+    }
+    else if (msg_id == 1612) { set_check_count(22, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1370) { if (pb_count_field(p, e, 2) > 0) set_check_count(24, 1, 1); }
+    else if (msg_id == 1392) { set_check_count(25, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1396) { set_check_count(26, pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 1366) { set_check_count(27, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1762) {
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 2) set_check_count(28, pb_count_field(q, q + l, 3) + pb_count_packed_varints(q, q + l, 2), 1);
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
     }
-    else if (msg_id == 1480) { set_check_count(17, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1998) { set_check_count(18, pb_count_packed_varints(p, e, 2), 0); }
-    else if (msg_id == 1862) { set_check_count(19, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1820) { set_check_count(19, pb_count_field(p, e, 2) + pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 1480) { set_check_count(29, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1998) { set_check_count(30, pb_count_packed_varints(p, e, 2), 0); }
+    else if (msg_id == 1862) { set_check_count(31, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1820) { set_check_count(32, pb_count_field(p, e, 2) + pb_count_field(p, e, 3), 0); }
     else if (msg_id == 2112) {
         const unsigned char *q = p;
         while (q < e) {
@@ -754,15 +822,16 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
             if (wt == 0) rd_varint(&q, e);
             else if (wt == 2) {
                 uint64_t l = rd_varint(&q, e); if (q + l > e) break;
-                if (f == 2) set_check_count(20, pb_count_field(q, q + l, 1), 1);
+                if (f == 2) set_check_count(33, pb_count_field(q, q + l, 1), 0);
                 q += l;
             } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
         }
     }
-    else if (msg_id == 2702) { set_check_count(20, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1740) { set_check_count(21, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 1122) { set_check_count(21, pb_count_field(p, e, 2), 1); }
-    else if (msg_id == 2620) { set_check_count(23, pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 2702) { set_check_count(34, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1740) { set_check_count(35, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1122) { set_check_count(36, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 2620) { set_check_count(38, pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 4524) { set_check_count(39, pb_count_field(p, e, 4), 0); }
     else if (msg_id == 1016) { /* SceneDataNotice: field 2 = SceneData */
         const unsigned char *q = p;
         while (q < e) {
@@ -803,7 +872,7 @@ static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, 
                         } else if (w2 == 1) sd += 8; else if (w2 == 5) sd += 4; else break;
                     }
                     rs.total = rs.crystal + rs.doc + rs.tape + rs.book + rs.coll + rs.file + rs.furniture + rs.areas + rs.boxes;
-                    if (sid == 9999 && rs.furniture > 0) set_check_count(22, rs.furniture, 0);
+                    if (sid == 9999 && rs.furniture > 0) set_check_count(37, rs.furniture, 0);
                     const uint32_t tids[10] = {9999, 1, 2, 3, 4, 5, 6, 1001, 1002, 1003};
                     for (int ti = 0; ti < 10; ti++) {
                         if (tids[ti] == sid && rs.total >= g_realms[ti].total) {
@@ -2163,40 +2232,40 @@ static void paint(HWND h) {
     swprintf(sline, 320, L"%ls   |   %ls   |   %ld / %d look-ups", nm, st, (long)(g_fetch_got > NQUERY ? NQUERY : g_fetch_got), NQUERY);
     RECT rst = {128, 90, WW - 36, 114}; txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-    /* Expanded Granular Account Checklist (5 cols x 4 rows = 20 items; 0 = NO tick, not counted) */
-    RECT cl = {104, 122, WW - 36, 356}; fill_round(dc, cl, C_CARD, 18); outline_round(dc, cl, C_LINE, 18);
+    /* Expanded Granular Account Checklist (8 cols x 5 rows = 40 separate items; ZERO combining; 0 = NO tick) */
+    RECT cl = {104, 120, WW - 36, 368}; fill_round(dc, cl, C_CARD, 18); outline_round(dc, cl, C_LINE, 18);
     int done_c = 0; for (int i = 0; i < NCHECK; i++) if (CHECKS[i].count > 0) done_c++;
-    RECT rch = {cl.left + 16, cl.top + 8, cl.right - 16, cl.top + 32};
+    RECT rch = {cl.left + 14, cl.top + 6, cl.right - 14, cl.top + 28};
     txt(dc, f_h, RGB(40, 42, 54), rch, L"Account Checklist", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    wchar_t cnt[80]; swprintf(cnt, 80, L"%d of %d backed up  (0 = not counted / no tick)", done_c, NCHECK);
+    wchar_t cnt[80]; swprintf(cnt, 80, L"%d of %d backed up  (0 = no tick, not counted)", done_c, NCHECK);
     txt(dc, f_small, RGB(110, 112, 126), rch, cnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    int cols = 6, gap = 6;
-    int tw = (cl.right - cl.left - 32 - (cols - 1) * gap) / cols;
-    int th = 44;
+    int cols = 8, gap = 5;
+    int tw = (cl.right - cl.left - 28 - (cols - 1) * gap) / cols;
+    int th = 39;
     for (int i = 0; i < NCHECK; i++) {
         int c = i % cols, r = i / cols;
-        RECT t = {cl.left + 16 + c * (tw + gap), cl.top + 38 + r * (th + 6),
-                  cl.left + 16 + c * (tw + gap) + tw, cl.top + 38 + r * (th + 6) + th};
+        RECT t = {cl.left + 14 + c * (tw + gap), cl.top + 32 + r * (th + 4),
+                  cl.left + 14 + c * (tw + gap) + tw, cl.top + 32 + r * (th + 4) + th};
         int ok = CHECKS[i].count > 0;
         DWORD age = ok ? now - g_flash[i] : 99999;
-        fill_round(dc, t, ok && age < 700 ? RGB(214, 244, 236) : C_TILE, 10);
-        RECT barc = {t.left + 4, t.top + 8, t.left + 8, t.bottom - 8};
+        fill_round(dc, t, ok && age < 700 ? RGB(214, 244, 236) : C_TILE, 8);
+        RECT barc = {t.left + 3, t.top + 6, t.left + 6, t.bottom - 6};
         fill_round(dc, barc, ok ? CHECKS[i].tint : RGB(196, 200, 210), 2);
         wchar_t lb[80], valb[32];
         MultiByteToWideChar(CP_UTF8, 0, CHECKS[i].label, -1, lb, 80);
         swprintf(valb, 32, L"%d", CHECKS[i].count);
-        RECT rl = {t.left + 14, t.top + 4, t.right - 26, t.top + 22};
+        RECT rl = {t.left + 10, t.top + 2, t.right - 20, t.top + 19};
         txt(dc, f_small, ok ? RGB(36, 40, 52) : C_MUTE, rl, lb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        RECT rv = {t.left + 14, t.top + 22, t.right - 26, t.bottom - 3};
+        RECT rv = {t.left + 10, t.top + 19, t.right - 20, t.bottom - 2};
         txt(dc, f_body, ok ? RGB(22, 130, 75) : RGB(180, 125, 45), rv, valb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         if (ok) {
-            circle(dc, t.right - 14, (t.top + t.bottom) / 2, 8, C_OK);
-            tick(dc, t.right - 14, (t.top + t.bottom) / 2, RGB(255, 255, 255));
+            circle(dc, t.right - 11, (t.top + t.bottom) / 2, 7, C_OK);
+            tick(dc, t.right - 11, (t.top + t.bottom) / 2, RGB(255, 255, 255));
         }
     }
 
     /* Detailed Realms & Collections Table (every Global realm: Crystal, Document, Tape, Book, Collectible, File) */
-    RECT mc = {104, 366, WW - 36, WH - 122}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
+    RECT mc = {104, 376, WW - 36, WH - 122}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
     int done_r = 0; for (int i = 0; i < NTOUR; i++) if (!TOUR_UNRELEASED[i] && g_realms[i].total > 0) done_r++;
     RECT mh = {mc.left + 16, mc.top + 8, mc.right - 16, mc.top + 32};
     txt(dc, f_h, C_TXT, mh, L"Realms & Collections Detail", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
