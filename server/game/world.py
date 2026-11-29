@@ -330,7 +330,7 @@ def register(H, pack, scene_player):
                     if map_item and p.d.row('item', 'Item', map_item):
                         loot = [(map_item, 1)]
                     else:
-                        loot = [(102, 20), (1102, 3)] + roll_gear(p.d, 1, p.s.get('world_level', 1))
+                        loot = [(102, 20)] + roll_gear(p.d, 2, p.s.get('world_level', 1))
                 else:
                     loot = [(1102, 3)] if random.random() < 0.5 else roll_gear(p.d, 1, p.s.get('world_level', 1))
                 items, changed = give(ctx, loot)
@@ -404,22 +404,39 @@ def register(H, pack, scene_player):
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
         is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
         if is_hidden_field:
-            # One-time Hidden Chests ignore daily fatigue decay and award authentic realm-specific permanent rewards
-            # Cross-verified across @25nigoch, JP (gamerch/note/azuki-games), and CN (taptap/52pk/9game) guides:
+            # One-time Hidden Chests ignore daily fatigue decay and NEVER drop farmable Skill Stones (1102).
+            # Skill Stone slots are replaced with permanent orphan Costumes, Q4 Weapons, Umbrellas, Furniture & Q4 Imprints
+            # that had no other acquisition origin in-game, ranked by rarity & release era:
             scene_hidden_pool = {
-                # Scene 1 (Garden - Daytime — 12 Hidden Chests)
-                1:    [5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304],
-                # Scene 2 (Behaim - Regular — 24 Hidden Chests)
-                2:    [4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303],
-                # Scene 3 (Garden - Night — 12 Hidden Chests)
-                3:    [4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305],
+                # Scene 1 (Garden - Daytime — 12 Hidden Chests: 7 original + 5 early-era Costumes/Umbrellas replacing Skill Stones)
+                1: [
+                    5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304,
+                    4100191, 4100292, 4100293, 4057, 4100,
+                ],
+                # Scene 2 (Behaim - Regular — 24 Hidden Chests: 12 original + 12 Behaim-era Costumes/Umbrellas/Q4 Weapons replacing Skill Stones)
+                2: [
+                    4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303,
+                    4610191, 4645005, 4259, 4262, 4270, 4274, 4307, 4310, 4311, 4313, 1102507, 1104507,
+                ],
+                # Scene 3 (Garden - Night — 12 Hidden Chests: 7 original + 5 Umbrellas/Q4 Weapons replacing Skill Stones)
+                3: [
+                    4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305,
+                    4061, 4204, 4352, 1102508, 1103508,
+                ],
+                # Scene 4 (Behaim - Reverse: Q4 Weapons + Q4 Imprints + orphan Furniture)
+                4: [
+                    1201508, 1202508, 1301503, 10250, 10560, 10780, 10800, 10820, 5044009, 5044010, 5044011,
+                ],
+                # Scene 5 & 6 (Sergei's Cake Day / Night: Q4 Imprints + orphan Avatar Frames & Phone Pendants)
+                5: [12010, 12020, 7201, 7203, 7204, 7205, 7206, 7207, 7208, 7209],
+                6: [7101, 7104, 7105, 7106, 7107, 7108, 7109, 7110, 7210, 7211],
                 # Scene 1001 (Crystal Ball / Snowdome — 7 Hidden Chests)
                 1001: [1102306, 4317, 4100102, 4100103],
                 # Scene 1002 (Double-Flavor Hot Pot — 12 Hidden Chests)
                 1002: [1102305, 4100073, 1202307, 4153, 4100072, 4054],
             }.get(sid, [])
             unowned = [iid for iid in scene_hidden_pool if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)]
-            items = [(102, 20), (1102, 3), (GOLD, int(random.randint(400, 800) * gmult))]
+            items = [(102, 20), (GOLD, int(random.randint(400, 800) * gmult))]
             if unowned:
                 items.insert(0, (unowned[idx % len(unowned)], 1))
             else:
