@@ -685,6 +685,13 @@ class Server:
                             {'player_id': sess.p.s['player_id'], 'serverData': [{'action_type': 'SceneActionType_LEAVE'}]}]})
                     except Exception:
                         pass
+            if not self.channels[chan]:
+                self.channels.pop(chan, None)
+                try:
+                    from game import extras
+                    extras.LIVE.pop(chan, None)
+                except Exception:
+                    pass
         sess.chan = None
 
     @staticmethod

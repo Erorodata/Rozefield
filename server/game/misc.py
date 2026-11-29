@@ -475,7 +475,9 @@ def register(H, pack):
     def area_up(ctx, req):
         e = area_entry(ctx.p, req.get('areaId'))
         e['level'] = e.get('level', 1) + 1
-        got, changed = give(ctx, [(STARSTONE, 20)])   # estimate
+        # Exact official 2026-11-29 capture (areaId=2008, Lv 2): 1000 Gold + 300 Captain EXP + 10 StarStone
+        got, changed = give(ctx, [(GOLD, 1000), (1, 300), (STARSTONE, 10)])
+        e['items'] = [{'itemId': GOLD, 'num': '1000'}, {'itemId': 1, 'num': '300'}, {'itemId': STARSTONE, 'num': '10'}]
         ctx.reply({'status': OK, 'area': e, 'items': got, 'achieves': []})
         pack(ctx, changed)
     H['AreaLevelUpReq'] = area_up

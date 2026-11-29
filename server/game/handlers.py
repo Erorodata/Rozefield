@@ -1080,6 +1080,8 @@ def place(ctx, req):
 def take_out(ctx, req):
     """isPutInPackage=true: store it in the bag. false: the player lifted it to move it (it stays in hand)."""
     p = ctx.p
+    if garden_owner(ctx) is None:
+        return ctx.reply({'status': FAIL})
     fid = str(req.get('furnitureId'))
     f = p.s['garden']['furniture'].pop(fid, None)
     if not f:
