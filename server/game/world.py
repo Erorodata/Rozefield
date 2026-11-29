@@ -404,16 +404,22 @@ def register(H, pack, scene_player):
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
         is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
         if is_hidden_field:
-            # One-time Hidden Chests ignore daily fatigue decay and award permanent cosmetics/furniture/skill stones + StarStones
-            # Verified from @25nigoch OverField Hidden Chest guides (Floral Kite 4200, Melody Skirt 4200203, Cozy Outfit 4100043, Verdant Persimmon Recipe 8041908)
+            # One-time Hidden Chests ignore daily fatigue decay and award authentic realm-specific permanent rewards
+            # Mapped 1-to-1 from @25nigoch's OverField Hidden Chest guides (Garden Day 12, Garden Night 12, Behaim 24):
             scene_hidden_pool = {
-                1: [4200, 4200203],       # Garden Realm: Day
-                2: [4100043, 8041908],    # Garden Realm: Night
+                # Scene 1 (Garden Realm: Day — 12 Hidden Chests): Verdant Screen, Floral Kite, Melody set, Magic Wand, Scallion Twin Swords
+                1: [5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304],
+                # Scene 2 (Garden Realm: Night — 12 Hidden Chests): Black-and-White Cake Parasol, Verdant Persimmon, Cozy set, Green Umbrella, Sylvan Longbow, Controller Gauntlet
+                2: [4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305],
+                # Scene 3 (Behaim Realm: Regular — 24 Hidden Chests): Ornate Graceful Parasol, Black Lace Umbrella, Serene set, Reaper set, Training Dept set, 4 signature weapons
+                3: [4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303],
             }.get(sid, [])
             unowned = [iid for iid in scene_hidden_pool if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)]
-            items = [(102, 20), (1102, 3), (GOLD, int(random.randint(400, 800) * gmult))] + roll_gear(p.d, 2, wl)
+            items = [(102, 20), (1102, 3), (GOLD, int(random.randint(400, 800) * gmult))]
             if unowned:
                 items.insert(0, (unowned[idx % len(unowned)], 1))
+            else:
+                items += roll_gear(p.d, 2, wl)
         elif big:
             n_gear = 2 if (tr_rate >= 50 or random.random() < tmult) else 1
             items = roll_gear(p.d, n_gear, wl) + [(102, max(2, int(round(20 * tmult)))), (GOLD, max(10, int(random.randint(400, 800) * gmult * tmult)))]
