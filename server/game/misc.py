@@ -193,7 +193,14 @@ def register(H, pack):
         items = []
         for it in cfg.get('ExploreAreaItem', []) + cfg.get('ExploreActivityItem', []):
             i = it.get('RewarItemID') or it.get('RewardItemID')
-            items.append((i, random.randint(2000, 5000) * hours if i == GOLD else random.randint(1, 3) * hours))
+            if i == GOLD:
+                amt = random.randint(2000, 5000) * hours
+            elif i == 109:
+                # Official 2026-11-29 capture (exploreId=10101, 10m): 100x currency 109
+                amt = 100 * hours
+            else:
+                amt = random.randint(1, 3) * hours
+            items.append((i, amt))
         e['collectItemId'] = [i for i, _ in items]
         for k in ('startTime', 'isQuickFinish'):
             e.pop(k, None)

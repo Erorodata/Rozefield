@@ -50,7 +50,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Login window with account picker | done |
 | 🟩 | Patch delivery through the game's own updater | done |
 | 🟩 | Client requests with a server handler | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 303/303 |
-| 🟩 | Requests seen in real play that are handled | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 140/140 |
+| 🟩 | Requests seen in real play that are handled | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 157/157 |
 | 🟨 | Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script | in progress — needs a test with a second PC |
 
 ## Content (Global + CN) — 87.5%
@@ -96,9 +96,9 @@ OverField preservation: run the game on your own server after the official one c
 | 🟨 | Abyss: info, teams, team switch, best time | `retest` | in progress — from the capture |
 | 🟩 | Group emotes, dice, friend gifts (friendship points) | `done` | done — confirmed in Build 76 play-test |
 | 🟨 | Energy / vitality purchases (official prices) | `test` | in progress — needs in-game check |
-| 🟨 | Exploration (send a team out), team exploration | `captured` | in progress — reward amounts estimated |
-| 🟨 | Handbook, imprint, treasure, badge, character achievement rewards | `retest / captured` | in progress — table rewards where the game has them, else estimated |
-| 🟨 | Field extras: coins, supply box, campfire, sitting, clap, music notes | `test / captured` | in progress — needs in-game check |
+| 🟨 | Exploration (send a team out), team exploration | `test` | in progress — official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check |
+| 🟨 | Handbook, imprint, treasure, badge, character achievement rewards | `retest` | in progress — official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check |
+| 🟨 | Field extras: coins, supply box, campfire, sitting, clap, music notes | `test / captured` | in progress — SupplyBox, CampFire, SitChair, MusicalItem captured (2026-11-29); needs in-game check |
 | ⬜ | Digging (TreasureDigReq) | `isolated` | isolated — Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage |
 | 🟩 | Redemption codes (server owner sets them in save/codes.json) | `done` | done |
 | 🟨 | Boss Rush (solo), Abyss quest rewards | `test` | in progress — needs in-game check |
@@ -106,7 +106,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟨 | Gift-bag bulk open, lock gear | `test` | in progress — needs in-game check |
 | ⬜ | Gomoku vs AI reward | `isolated` | isolated — Cannot access Event |
 | 🟨 | Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting | `test` | in progress — tested with 2 local clients; needs in-game check |
-| 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `captured` | in progress — Moon Points per activity: 5 / 25 as seen |
+| 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `captured` | in progress — official Moon Points verified across 11 IDs (5 / 10 / 20 / 25); Wish Stone exchange capture pending |
 | ⬜ | Online Gomoku (2 players) | `isolated` | isolated — Cannot access Event |
 | 🟨 | Photo wall (upload, browse, like, favourite, delete) | `retest` | in progress — pictures served back to the game (full and thumbnail); needs in-game check |
 | 🟨 | Rankings: Abyss, Boss Rush (everyone on this server) | `test` | in progress |

@@ -597,10 +597,19 @@ def _convert(p, st):
         p.dirty = True
 
 
-def moon_reward(ctx, gameplay_id, n):
-    """Moon Points for playing (official MoonQuestGamePlayRewardNotice, seen: 5 and 25 points)."""
+# Official Moon Points per gameplay_id (2026-11-25 & 2026-11-29 captures: MoonQuestGamePlayRewardNotice)
+MOON_POINTS = {
+    1101: 5, 1102: 10, 1103: 20,
+    1112: 5, 1113: 5, 1117: 5, 1118: 5, 1119: 5, 1120: 5,
+    1121: 25, 1122: 5,
+}
+
+
+def moon_reward(ctx, gameplay_id, n=None):
+    """Moon Points for playing (official MoonQuestGamePlayRewardNotice, verified: 5 / 10 / 20 / 25 points)."""
     p = ctx.p
-    got, changed = p.add_items([(MOON_POINT, n)])
+    amt = MOON_POINTS.get(gameplay_id, n if n is not None else 5)
+    got, changed = p.add_items([(MOON_POINT, amt)])
     p.dirty = True
     try:
         ctx.push('MoonQuestGamePlayRewardNotice', {'status': OK, 'id': gameplay_id, 'rewards': got})
