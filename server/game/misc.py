@@ -606,7 +606,14 @@ def register(H, pack):
             done.append(mid)
         ctx.reply({'status': OK, 'info': {'moonId': mid, 'interacted': True}})
     H['EmotionMoonInteractReq'] = emotion_moon
-    ack('PlayMusicNoteReq', ('music_note_id',), lambda ctx, req: {'player_id': ctx.p.s['player_id'], 'start_time': _ms()})
+    def play_music_note(ctx, req):
+        nid = int(req.get('music_note_id') or 0)
+        rsp = {'status': OK, 'player_id': ctx.p.s['player_id']}
+        if nid:
+            rsp['music_note_id'] = nid
+            rsp['start_time'] = _ms()
+        ctx.reply(rsp)
+    H['PlayMusicNoteReq'] = play_music_note
     ack('CollapseFailReq')
 
     def action_study(ctx, req):

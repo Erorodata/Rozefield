@@ -1096,12 +1096,20 @@ def garden_owner(ctx):
     return None
 
 
+def _channel_temp_furniture(ctx):
+    """Temporary furniture (instruments, chairs, etc.) placed by players on public plaza channels (Ch 1-12)
+    or while visiting another player's garden (in-memory per (scene_id, channel_id))."""
+    key = (ctx.p.s.get('scene_id'), ctx.p.s.get('channel_id'))
+    return ctx.server.__dict__.setdefault('public_furniture', {}).setdefault(key, {})
+
+
 @handler('PlaceFurnitureReq')
 def place(ctx, req):
     p = ctx.p
-    if garden_owner(ctx) is None:
+    if p.s.get('scene_id') != PUBLIC_SCENE:
         return ctx.reply({'status': FAIL})
-    g = p.s['garden']['furniture']
+    owner = garden_owner(ctx)
+    g = p.s['garden']['furniture'] if owner is not None else _channel_temp_furniture(ctx)
     fid = req.get('furnitureId') and str(req['furnitureId'])
     item = req.get('furnitureItemId')
     held = _handing(p).get(fid) if fid else None
@@ -1115,7 +1123,10 @@ def place(ctx, req):
     if req.get('layerNum'):
         info['layerNum'] = req['layerNum']
     g[fid] = info
-    p.dirty = True
+    if item:
+        ctx.__dict__.setdefault('scene_furniture', {})[fid] = int(item)
+    if owner is not None:
+        p.dirty = True
     # official: UpdateNotice (to everyone, you included) then the Rsp; no FurnitureItemChangeNotice, the client
     # counts the pieces itself when one is taken in hand / put away (sending one too counted every piece twice)
     ctx.server.broadcast(ctx, 'SceneGardenFurnitureUpdateNotice', {'status': OK, 'furniture_info': info})
@@ -1127,13 +1138,20 @@ def place(ctx, req):
 def take_out(ctx, req):
     """isPutInPackage=true: store it in the bag. false: the player lifted it to move it (it stays in hand)."""
     p = ctx.p
-    if garden_owner(ctx) is None:
-        return ctx.reply({'status': FAIL})
+    owner = garden_owner(ctx)
     fid = str(req.get('furnitureId'))
-    f = p.s['garden']['furniture'].pop(fid, None)
+    if owner is not None:
+        f = p.s['garden']['furniture'].pop(fid, None)
+    elif p.s.get('scene_id') == PUBLIC_SCENE:
+        # Allow picking back up temporary furniture placed in a public channel
+        f = _channel_temp_furniture(ctx).pop(fid, None)
+    else:
+        return ctx.reply({'status': FAIL})
     if not f:
         return ctx.reply({'status': FAIL})
-    p.dirty = True
+    (ctx.__dict__.get('scene_furniture') or {}).pop(fid, None)
+    if owner is not None:
+        p.dirty = True
     ctx.reply({'status': OK, 'furnitureId': fid})
     if not req.get('isPutInPackage'):
         _handing(p)[fid] = {'itemId': f['furnitureItemId'], 'lifted': True}
@@ -1474,11 +1492,11 @@ def musical_item(ctx, req):
     if src == 'MusicalItemSource_Furniture':
         # 1. Active scene cache (covers own garden, another player's garden, offline snapshot garden, & Seasonal Plazas)
         item_id = int((ctx.__dict__.get('scene_furniture') or {}).get(iid, 0) or 0)
-        # 2. Live owner garden (in case furniture was placed after SceneDataNotice)
+        # 2. Live owner garden OR temporary furniture placed in this public channel
         if not item_id:
             ch_id = p.s.get('channel_id')
             owner = p if ch_id == p.s['player_id'] else ctx.server.player_by_id(ch_id)
-            f = (owner.s['garden']['furniture'] if owner else {}).get(iid) or {}
+            f = (owner.s['garden']['furniture'] if owner else {}).get(iid) or _channel_temp_furniture(ctx).get(iid) or {}
             item_id = int(f.get('furnitureItemId', 0) or 0)
         # 3. Seasonal Plaza static config fallback
         if not item_id:
