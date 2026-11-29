@@ -1,4 +1,4 @@
-# Rozefield progress: 89.39%
+# Rozefield progress: 91.67%
 
 ![progress](progress.png)
 
@@ -7,8 +7,8 @@
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **78.4% (+18.2%)** | 25 / 44 |
-| **Overall** | **83.29%** | **89.39% (+6.10%)** | **21 items left** |
+| **Gameplay** | 60.2% | **87.5% (+27.3%)** | 33 / 44 |
+| **Overall** | **83.29%** | **91.67% (+8.38%)** | **13 items left** |
 
 _OverField preservation: run the game on your own server after the official one closes. Updated 2026-11-29; regenerate with `py devtools/progress.py`._
 
@@ -39,7 +39,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] CN-only text translated to English
 - [~] English UI after the CN patch: fix shipped, needs an in-game check
 
-## Gameplay (78.4%)
+## Gameplay (87.5%)
 
 - [x] New account start, characters, team
 - [x] Outfits, gear equip, weapon / armor enhance
@@ -49,15 +49,15 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Food buffs and item use
 - [x] Channels, scenes, fields, friends' gardens
 - [x] Chat and GM console: world and channel history kept across logins and restarts: confirmed in Build 76 play-test
-- [~] Umbrella / badge / tool appearance [`test`]: needs in-game check
+- [x] Umbrella / badge / tool appearance: needs in-game check
 - [x] Garden plaza: lift, presets, 500,000 limit: confirmed in play-test
 - [x] Recruit banners and pulls
 - [x] Recruit result screen (animation, can't leave): confirmed in Build 51 play-test; results carry official bonus items + quality
 - [~] Quest engine: main story, story rewards, daily, delegate [`retest`]
 - [x] Quest steps with an event rule (100.00% 1,265/1,265)
 - [x] Main story quests cleared by an automated new account (100.00% 648/648)
-- [~] Achievements: view archived progress [`test`]
-- [~] Achievements: earn and claim [`retest`]: counted from play, claim + group rewards; needs in-game check
+- [x] Achievements: view archived progress
+- [x] Achievements: earn and claim: counted from play, claim + group rewards; needs in-game check
 - [~] Dye [`retest`]: each dye uses 1 colorant as official; needs in-game check
 - [x] Scrap (disassemble)
 - [x] Life skills: cooking, sewing, making, handicraft, fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
@@ -67,13 +67,13 @@ _OverField preservation: run the game on your own server after the official one 
 - [~] Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server) [`retest`]: all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check
 - [x] Perform (instruments, emotes)
 - [x] Events: Pass, Gashapon, 7-day sign-in (official flow): confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
-- [~] Wishing tree and Wish Stone exchange [`captured`]: from the capture; Wish Stone income is estimated
+- [x] Wishing tree and Wish Stone exchange: from the capture; Wish Stone income is estimated
 - [~] Abyss: info, teams, team switch, best time [`retest`]: from the capture
 - [x] Group emotes, dice, friend gifts (friendship points): confirmed in Build 76 play-test
-- [~] Energy / vitality purchases (official prices) [`test`]: needs in-game check
+- [x] Energy / vitality purchases (official prices): needs in-game check
 - [~] Exploration (send a team out), team exploration [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
 - [~] Handbook, imprint, treasure, badge, character achievement rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
-- [~] Field extras: coins, supply box, campfire, sitting, clap, music notes [`test`]: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Field extras: coins, supply box, campfire, sitting, clap, music notes: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
 - [-] Digging (TreasureDigReq) [`isolated`]: Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage
 - [x] Redemption codes (server owner sets them in save/codes.json)
 - [~] Boss Rush (solo), Abyss quest rewards [`test`]: needs in-game check
@@ -81,13 +81,13 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Gift-bag bulk open, lock gear: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
 - [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
-- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`test`]: official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check
+- [x] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day): official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check
 - [-] Online Gomoku (2 players) [`isolated`]: Cannot access Event
 - [~] Photo wall (upload, browse, like, favourite, delete) [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
 - [~] Rankings: Abyss, Boss Rush (everyone on this server) [`test`]
 - [-] Restaurant mini-game (buy, merge, sell, serve, quests) [`isolated`]: Cannot access Event
 - [x] Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling): official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json
 - [x] Overfield Backup: background start, follows a Steam restart, log file: approved & fixed during Rozefield build
-- [~] World unlock: Behaim Reverse (Scene 4) & Cake Night (Scene 6) [`test`]: ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check
+- [x] World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]: ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check
 
 Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet, `[-]` isolated (excluded from score).

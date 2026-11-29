@@ -1326,6 +1326,9 @@ def claim_quest(ctx, req):
         return ctx.reply({'status': FAIL})
     got = []
     Q.finish(p, q, got)
+    if 520000 <= int(qid or 0) < 530000:
+        from game.events import refill_parttime
+        refill_parttime(p, qid)
     ctx.reply({'status': OK, 'quest': q, 'items': got})
 
 

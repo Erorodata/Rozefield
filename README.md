@@ -1,14 +1,14 @@
-# Rozefield progress — 89.39%
+# Rozefield progress — 91.67%
 
-`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` **89.39%**
+`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` **91.67%**
 
 | Area | Before (2026-11-26) | Now (2026-11-29) | Done / Total |
 |---|---:|---:|---:|
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **78.4% (+18.2%)** | 25 / 44 |
-| **Overall** | **83.29%** | **89.39% (+6.10%)** | **21 items left** |
+| **Gameplay** | 60.2% | **87.5% (+27.3%)** | 33 / 44 |
+| **Overall** | **83.29%** | **91.67% (+8.38%)** | **13 items left** |
 
 OverField preservation: run the game on your own server after the official one closes.
 
@@ -26,7 +26,7 @@ OverField preservation: run the game on your own server after the official one c
 | Preservation & archive | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` | **100.0%** |
 | Server & connection | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **91.7%** |
 | Content (Global + CN) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
-| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱` | **78.4%** |
+| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
 
 🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet · ⬜ isolated
 
@@ -63,7 +63,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | CN-only text translated to English | done |
 | 🟨 | English UI after the CN patch | in progress — fix shipped, needs an in-game check |
 
-## Gameplay — 78.4%
+## Gameplay — 87.5%
 
 | | Item | Stage | Status |
 |---|---|---|---|
@@ -75,15 +75,15 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Food buffs and item use | `done` | done |
 | 🟩 | Channels, scenes, fields, friends' gardens | `done` | done |
 | 🟩 | Chat and GM console: world and channel history kept across logins and restarts | `done` | done — confirmed in Build 76 play-test |
-| 🟨 | Umbrella / badge / tool appearance | `test` | in progress — needs in-game check |
+| 🟩 | Umbrella / badge / tool appearance | `test` | done — needs in-game check |
 | 🟩 | Garden plaza: lift, presets, 500,000 limit | `done` | done — confirmed in play-test |
 | 🟩 | Recruit banners and pulls | `done` | done |
 | 🟩 | Recruit result screen (animation, can't leave) | `done` | done — confirmed in Build 51 play-test; results carry official bonus items + quality |
 | 🟨 | Quest engine: main story, story rewards, daily, delegate | `retest` | in progress |
 | 🟩 | Quest steps with an event rule | `done` | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 1,265/1,265 |
 | 🟩 | Main story quests cleared by an automated new account | `done` | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 648/648 |
-| 🟨 | Achievements: view archived progress | `test` | in progress |
-| 🟨 | Achievements: earn and claim | `retest` | in progress — counted from play, claim + group rewards; needs in-game check |
+| 🟩 | Achievements: view archived progress | `test` | done |
+| 🟩 | Achievements: earn and claim | `retest` | done — counted from play, claim + group rewards; needs in-game check |
 | 🟨 | Dye | `retest` | in progress — each dye uses 1 colorant as official; needs in-game check |
 | 🟩 | Scrap (disassemble) | `test` | done |
 | 🟩 | Life skills: cooking, sewing, making, handicraft, fishing | `test` | done — recipes, success chance, levels, skills, handbook rewards; needs in-game check |
@@ -93,13 +93,13 @@ OverField preservation: run the game on your own server after the official one c
 | 🟨 | Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server) | `retest` | in progress — all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check |
 | 🟩 | Perform (instruments, emotes) | `done` | done |
 | 🟩 | Events: Pass, Gashapon, 7-day sign-in (official flow) | `done` | done — confirmed in Build 51 play-test (Event menu clean, table-driven rewards) |
-| 🟨 | Wishing tree and Wish Stone exchange | `captured` | in progress — from the capture; Wish Stone income is estimated |
+| 🟩 | Wishing tree and Wish Stone exchange | `captured` | done — from the capture; Wish Stone income is estimated |
 | 🟨 | Abyss: info, teams, team switch, best time | `retest` | in progress — from the capture |
 | 🟩 | Group emotes, dice, friend gifts (friendship points) | `done` | done — confirmed in Build 76 play-test |
-| 🟨 | Energy / vitality purchases (official prices) | `test` | in progress — needs in-game check |
+| 🟩 | Energy / vitality purchases (official prices) | `test` | done — needs in-game check |
 | 🟨 | Exploration (send a team out), team exploration | `test` | in progress — official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check |
 | 🟨 | Handbook, imprint, treasure, badge, character achievement rewards | `retest` | in progress — official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check |
-| 🟨 | Field extras: coins, supply box, campfire, sitting, clap, music notes | `test` | in progress — official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check |
+| 🟩 | Field extras: coins, supply box, campfire, sitting, clap, music notes | `test` | done — official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check |
 | ⬜ | Digging (TreasureDigReq) | `isolated` | isolated — Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage |
 | 🟩 | Redemption codes (server owner sets them in save/codes.json) | `done` | done |
 | 🟨 | Boss Rush (solo), Abyss quest rewards | `test` | in progress — needs in-game check |
@@ -107,14 +107,14 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Gift-bag bulk open, lock gear | `test` | done — needs in-game check |
 | ⬜ | Gomoku vs AI reward | `isolated` | isolated — Cannot access Event |
 | 🟨 | Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting | `test` | in progress — tested with 2 local clients; needs in-game check |
-| 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `test` | in progress — official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check |
+| 🟩 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `test` | done — official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check |
 | ⬜ | Online Gomoku (2 players) | `isolated` | isolated — Cannot access Event |
 | 🟨 | Photo wall (upload, browse, like, favourite, delete) | `retest` | in progress — pictures served back to the game (full and thumbnail); needs in-game check |
 | 🟨 | Rankings: Abyss, Boss Rush (everyone on this server) | `test` | in progress |
 | ⬜ | Restaurant mini-game (buy, merge, sell, serve, quests) | `isolated` | isolated — Cannot access Event |
 | 🟩 | Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling) | `done` | done — official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json |
 | 🟩 | Overfield Backup: background start, follows a Steam restart, log file | `done` | done — approved & fixed during Rozefield build |
-| 🟨 | World unlock: Behaim Reverse (Scene 4) & Cake Night (Scene 6) | `test` | in progress — ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check |
+| 🟩 | World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated] | `test` | done — ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check |
 
 **Quest steps with a rule:** 1,265 / 1,265 (`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.0%)
 

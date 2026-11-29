@@ -866,8 +866,20 @@ def register(H, pack):
         if not row or cid in done:
             return ctx.reply({'status': FAIL})
         done.append(cid)
+        # Update the id-less Abyss quest entry to QuestStatus_Finish and notify the client
+        q_upd = []
+        for qv in p.s.get('quests', {}).values():
+            if not qv.get('questId') and any(c.get('conditionId') == cid for c in qv.get('conditions', [])):
+                qv['status'] = 'QuestStatus_Finish'
+                for c in qv.get('conditions', []):
+                    if c.get('conditionId') == cid:
+                        c['status'] = 'QuestStatus_Finish'
+                q_upd.append(qv)
         got, changed = give(ctx, reward_pool(ctx, row.get('RewardID')))
+        p.dirty = True
         ctx.reply({'status': OK, 'rewards': got})
+        if q_upd:
+            ctx.push('QuestNotice', {'status': OK, 'quests': q_upd})
         pack(ctx, changed)
     H['AbyssQuestRewardReq'] = abyss_quest
     H['AbyssFriendRankReq'] = lambda ctx, req: ctx.reply({'status': OK, 'rankList': []})

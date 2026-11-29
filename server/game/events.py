@@ -318,7 +318,7 @@ def register(H, pack, scene_player):
 
     def _sync_abyss_achieves(ctx, sid, push=True):
         """Sync Abyss Rating Rewards (SeasonAchieve: cond 59 = stages cleared, cond 60 = total clear time <= param ms)
-        into achievements and push AchieveNotice so the Rating Rewards screen updates immediately."""
+        into BOTH id-less quest_detail entries (QuestNotice, which the Rating Rewards UI reads) AND achievements."""
         p, d = ctx.p, ctx.d
         season = d.row('abyss', 'AbyssSeason', int(sid or 0))
         if not season:
@@ -333,11 +333,15 @@ def register(H, pack, scene_player):
         sa = d.row('abyss', 'SeasonAchieve', season.get('SeasonAchieve')) or {}
         from game.progression import astate
         a = astate(p)
-        changed = []
+        qs = p.s.setdefault('quests', {})
+        claimed_set = set(p.s.get('misc', {}).get('abyss_quests', {}).get(str(sid), []))
+        changed_ach = []
+        changed_q = []
         for row in sa.get('SeasonAchieveGroupInfo', []):
             aid = row.get('AchieveID')
             cfg = d.row('achieve', 'Achieve', aid) or {}
             ctype = cfg.get('NewAchieveCondition')
+            need = int(cfg.get('CountParam', 1) or 1)
             if ctype == 59:
                 val = cleared
             elif ctype == 60:
@@ -347,11 +351,38 @@ def register(H, pack, scene_player):
                 continue
             if val > 0:
                 a['count'][str(aid)] = max(a['count'].get(str(aid), 0), val)
-                changed.append({'achieveId': aid, 'count': str(a['count'][str(aid)])})
-        if changed:
+                changed_ach.append({'achieveId': aid, 'count': str(a['count'][str(aid)])})
+            # Find or create the id-less quest entry in p.s['quests'] whose conditionId == aid
+            qkey, qentry = None, None
+            for k, qv in qs.items():
+                if not qv.get('questId') and any(c.get('conditionId') == aid for c in qv.get('conditions', [])):
+                    qkey, qentry = k, qv
+                    break
+            if qentry is None:
+                qkey = f'abyss_{aid}'
+                qentry = {'conditions': [{'conditionId': aid, 'status': 'QuestStatus_InProgress'}],
+                          'status': 'QuestStatus_InProgress', 'bonusTimes': 1}
+                qs[qkey] = qentry
+            if aid in claimed_set or qentry.get('status') == 'QuestStatus_Finish':
+                new_st = 'QuestStatus_Finish'
+            elif val >= need:
+                new_st = 'QuestStatus_Completed'
+            else:
+                new_st = 'QuestStatus_InProgress'
+            c0 = qentry['conditions'][0]
+            if c0.get('progress', 0) != val or c0.get('status') != new_st or qentry.get('status') != new_st:
+                if val > 0:
+                    c0['progress'] = val
+                c0['status'] = new_st
+                qentry['status'] = new_st
+                changed_q.append(qentry)
+        if changed_ach or changed_q:
             p.dirty = True
             if push:
-                ctx.push('AchieveNotice', {'status': OK, 'achieves': changed})
+                if changed_q:
+                    ctx.push('QuestNotice', {'status': OK, 'quests': changed_q})
+                if changed_ach:
+                    ctx.push('AchieveNotice', {'status': OK, 'achieves': changed_ach})
 
     def abyss_info(ctx, req):
         p, d = ctx.p, ctx.d
@@ -609,24 +640,56 @@ def _daily_task(p):
     return {'tasks': {k: v for k, v in st['tasks'].items()}, 'today_converted': st['converted'], 'exchange_times_left': st['left']}
 
 
-def _new_parttime(p, st):
-    from game import quests as Q2
+def _parttime_pool(d):
     pool = {}
-    for q in p.d.table('quest', 'Quest').values():
+    for q in d.table('quest', 'Quest').values():
         if q.get('NewType') == 7 and 520000 <= q['ID'] < 530000:
             pool.setdefault(q['ID'] // 1000, []).append(q['ID'])
+    return pool
+
+
+def _pick_parttime_rare_first(pool, used):
+    """Always draw Part-Time Job tasks from Rare -> Common (524 Orange -> 523 Blue -> 522 Green -> 521/520 Common)."""
+    for grp in (524, 523, 522, 521, 520):
+        cand = [q for q in pool.get(grp, []) if q not in used]
+        if cand:
+            return random.choice(cand)
+    return None
+
+
+def _new_parttime(p, st):
+    from game import quests as Q2
+    pool = _parttime_pool(p.d)
     for qid in list(p.s.get('quests', {})):   # yesterday's part-time tasks go away
         if qid.isdigit() and 520000 <= int(qid) < 530000:
             del p.s['quests'][qid]
     used = set()
-    for slot, grp in enumerate(PARTTIME_SLOTS, 1):
-        cand = [q for q in (pool.get(grp) if grp else [x for v in pool.values() for x in v]) if q not in used]
-        if not cand:
-            continue
-        qid = random.choice(cand)
+    for slot in range(1, max(3, len(PARTTIME_SLOTS)) + 1):
+        qid = _pick_parttime_rare_first(pool, used)
+        if not qid:
+            break
         used.add(qid)
         st['tasks'][str(slot)] = qid
         Q2.accept(p, qid)
+
+
+def refill_parttime(p, claimed_qid):
+    """Immediately refill a completed Part-Time Job slot from Rare -> Common (524 -> 523 -> 522 -> 521)."""
+    if not (520000 <= int(claimed_qid or 0) < 530000):
+        return None
+    from game import quests as Q2
+    st = _ev(p).setdefault('daily_task', {'day': _day(), 'left': 0, 'converted': 0, 'tasks': {}})
+    tasks = st.setdefault('tasks', {})
+    used = {int(v) for v in tasks.values() if v} | {int(claimed_qid)}
+    pool = _parttime_pool(p.d)
+    nxt = _pick_parttime_rare_first(pool, used)
+    if not nxt:
+        return None
+    slot = next((k for k, v in tasks.items() if int(v or 0) == int(claimed_qid)), None)
+    if slot:
+        tasks[slot] = nxt
+    p.dirty = True
+    return Q2.accept(p, nxt)
 
 
 def _convert(p, st):

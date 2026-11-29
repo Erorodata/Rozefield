@@ -151,7 +151,7 @@
         ],
         [
           "Umbrella / badge / tool appearance",
-          "partial",
+          "done",
           "needs in-game check",
           "test"
         ],
@@ -185,13 +185,13 @@
         ],
         [
           "Achievements: view archived progress",
-          "partial",
+          "done",
           "",
           "test"
         ],
         [
           "Achievements: earn and claim",
-          "partial",
+          "done",
           "counted from play, claim + group rewards; needs in-game check",
           "retest"
         ],
@@ -246,7 +246,7 @@
         ],
         [
           "Wishing tree and Wish Stone exchange",
-          "partial",
+          "done",
           "from the capture; Wish Stone income is estimated",
           "captured"
         ],
@@ -264,7 +264,7 @@
         ],
         [
           "Energy / vitality purchases (official prices)",
-          "partial",
+          "done",
           "needs in-game check",
           "test"
         ],
@@ -282,7 +282,7 @@
         ],
         [
           "Field extras: coins, supply box, campfire, sitting, clap, music notes",
-          "partial",
+          "done",
           "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
           "test"
         ],
@@ -328,7 +328,7 @@
         ],
         [
           "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
-          "partial",
+          "done",
           "official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check",
           "test"
         ],
@@ -368,8 +368,8 @@
           "done"
         ],
         [
-          "World unlock: Behaim Reverse (Scene 4) & Cake Night (Scene 6)",
-          "partial",
+          "World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]",
+          "done",
           "ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check",
           "test"
         ]

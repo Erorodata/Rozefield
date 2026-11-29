@@ -165,16 +165,18 @@ def register(H, pack, enter_scene, scene_player):
             p.s['team'] = saved_team
         team = {}
         is_abyss = 99030000 <= int(did or 0) < 99100000
-        start = {} if is_abyss else DUNGEON_STARTS.get(str(did), {})
+        start = DUNGEON_STARTS.get(str(did)) or (DUNGEON_STARTS.get('99031901') if is_abyss else {}) or {}
         for slot, cid in chars.items():
             # Include full outfitPreset (with saved dyeSchemes), appearance, weapon, and stats so dyed outfits stay locked.
             sc = dict(sp_team.get(slot) or {'char_id': cid})
             sc['char_id'] = cid
-            # Never leak overworld last_pos into a dungeon; Abyss omits Pos/Rot so Unity uses its native BornPoint.
+            # Never leak overworld last_pos into a dungeon; use exact dungeon start point (Abyss arena floor y=897).
             sc.pop('Pos', None)
             sc.pop('Rot', None)
             if start.get(slot):
                 sc.update(start[slot])
+            elif start.get('char1'):
+                sc.update(start['char1'])
             team[slot] = sc
             ds[slot] = cid
         if req.get('Pos'):
