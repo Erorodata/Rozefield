@@ -171,8 +171,14 @@ def register(H, pack):
             if not res:
                 return ctx.reply({'status': FAIL})
         cfg = rift_cfg(d, res['id'])
-        n = cfg.get('CaptainCount' if res['captain'] else 'MemberCount', 10)   # from the table (ExploreInterval)
-        got, changed = p.add_items([(cfg.get('NeedItemID', 10), n)])
+        # Official (2026-11-29 capture, exploreId 103 = 8h): 150 Captain EXP (1), 240 Exploration Coin (109), ~2288 Gold (101).
+        # (NeedItemID/CaptainCount/MemberCount in ExploreInterval is the vitality entry cost, not the reward.)
+        scale = (cfg.get('Time', 28800) / 28800.0) * (1.25 if res['captain'] else 1.0)
+        got, changed = p.add_items([
+            (1,   max(50,  int(round(150  * scale)))),
+            (109, max(80,  int(round(240  * scale)))),
+            (101, max(800, int(round(2288 * scale)))),
+        ])
         p.dirty = True
         ctx.reply({'status': OK, 'friendId': fid, 'exploreId': res['id'], 'rewards': got})
         pack(ctx, changed)
