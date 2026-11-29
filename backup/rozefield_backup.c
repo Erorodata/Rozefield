@@ -654,11 +654,24 @@ static void map_tour(struct gconn *g) {
         InterlockedExchange(&g->seen_scene, 0);
         if (!change_scene(g, TOUR[i], 0)) { InterlockedExchange(&g_tour_state[i], 0); break; }
         char nm[64]; WideCharToMultiByte(CP_UTF8, 0, TOUR_NAME[i], -1, nm, sizeof nm, NULL, NULL);
-        if (wait_scene(g, TOUR[i], 6000)) { InterlockedExchange(&g_tour_state[i], 2); InterlockedIncrement(&g_tour_done_n); ui_log("Map saved: %s", nm); }
-        else if (!g->done) { InterlockedExchange(&g_tour_state[i], 3); ui_log("Map not open on this account (skipped): %s", nm); }
-        else InterlockedExchange(&g_tour_state[i], 0);
+        int got_map = wait_scene(g, TOUR[i], 10000);
+        if (!got_map && !g->done) {
+            /* Official occasionally rate-limits rapid map hops on DLC scenes (1001/1002/1003): retry once */
+            Sleep(1200);
+            InterlockedExchange(&g->seen_scene, 0);
+            if (change_scene(g, TOUR[i], 0)) got_map = wait_scene(g, TOUR[i], 10000);
+        }
+        if (got_map) {
+            if (InterlockedExchange(&g_tour_state[i], 2) != 2) InterlockedIncrement(&g_tour_done_n);
+            ui_log("Map saved: %s", nm);
+        } else if (!g->done) {
+            if (g_tour_state[i] != 2) InterlockedExchange(&g_tour_state[i], 3);
+            ui_log("Map not open on this account (skipped): %s", nm);
+        } else {
+            if (g_tour_state[i] != 2) InterlockedExchange(&g_tour_state[i], 0);
+        }
         PostMessageW(g_win, WM_CHECK, 0, 0);
-        Sleep(800);
+        Sleep(1400);
     }
     InterlockedExchange(&g->seen_scene, 0);
     if (!g->done) {
@@ -750,6 +763,14 @@ static DWORD WINAPI server_to_game(LPVOID a) {
             if (h.msg_id == 1016) {   /* SceneDataNotice */
                 uint32_t sid, lab; scene_of(frame + 2 + hl, h.body_len, h.flag == 1, &sid, &lab);
                 if (sid && sid != 9999) mark_check(MSG_FIELDS);   /* a map: its Sequence / Aberrant Field stars, chests, progress */
+                if (sid) {
+                    for (int ti = 0; ti < NTOUR; ti++) {
+                        if (TOUR[ti] == sid && InterlockedExchange(&g_tour_state[ti], 2) != 2) {
+                            InterlockedIncrement(&g_tour_done_n);
+                            PostMessageW(g_win, WM_CHECK, 0, 0);
+                        }
+                    }
+                }
                 if (!g->touring && sid) {
                     g->home_scene = sid; g->home_label = lab; g->game_scene = sid;
                     if (!g_tour_dirty) { g_home_scene = sid; g_home_label = lab; }   /* never a tour map */
