@@ -1,20 +1,15 @@
-/* Overfield Capture — Privacy-First Community Capture Tool for Rozefield.
+/* Overfield Capture — Simplified Native Win32 GUI Community Capture Tool for Rozefield.
  *
- * Passively captures OverField official game server traffic (TCP port 11001) using
- * embedded WinDivert (read-only sniff — zero game file changes, zero injection, zero Wireshark).
+ * Pure native C binary (-mwindows, ~170 KB, zero dependencies, embedded WinDivert).
+ * Passively sniffs OverField TCP port 11001 (read-only — zero game file edits, zero injection).
  *
  * PRIVACY BY DESIGN (redacted BEFORE writing to disk):
- *   - Strips bodies of all login/auth/token/device/log/chat messages:
- *       1001-1004 (VerifyLoginToken, PlayerLogin), 2201-2204 (ClientLog),
- *       1933-1938 (Chat), 2012-2014 (PrivateChat), 1513-1514 (ChangeSign).
- *   - Never records IP addresses, login tokens, SDK UIDs, device IDs, or chat text.
- *
- * Output format: standard RZSAVE2 (.rzcap) — inspectable with `py devtools/inspect_rzcap.py`.
+ *   - Strips bodies of all auth/token/device/log/signature/chat messages:
+ *       1001-1004, 2201-2204, 1513-1514, 1933-1938, 2012-2014.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shellapi.h>
-#include <conio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -26,6 +21,11 @@
 
 #define GATE_PORT 11001
 
+#define ID_BTN_TOGGLE  101
+#define ID_BTN_FOLDER  102
+#define ID_BTN_GITHUB  103
+#define ID_TIMER_UI    201
+
 typedef HANDLE (*tWDOpen)(const char *, WINDIVERT_LAYER, INT16, UINT64);
 typedef BOOL   (*tWDRecv)(HANDLE, VOID *, UINT, UINT *, WINDIVERT_ADDRESS *);
 typedef BOOL   (*tWDClose)(HANDLE);
@@ -34,17 +34,28 @@ static tWDOpen  pWDOpen  = NULL;
 static tWDRecv  pWDRecv  = NULL;
 static tWDClose pWDClose = NULL;
 
-static volatile LONG g_running   = 1;
+static volatile LONG g_recording = 0;
 static volatile LONG g_pk_game   = 0;
 static volatile LONG g_msg_saved = 0;
 static volatile LONG g_msg_redac = 0;
-static uint8_t       g_seen_id[65536];
 static volatile LONG g_unique_id = 0;
+static uint8_t       g_seen_id[65536];
 
 static FILE *g_out = NULL;
 static CRITICAL_SECTION g_out_cs;
+static HANDLE g_wd = INVALID_HANDLE_VALUE;
+static HANDLE g_th = NULL;
+
 static char g_exedir[MAX_PATH];
+static char g_capdir[MAX_PATH];
 static char g_outpath[MAX_PATH];
+
+static HWND g_hwnd = NULL;
+static HWND g_lbl_status = NULL;
+static HWND g_lbl_stats  = NULL;
+static HWND g_lbl_file   = NULL;
+static HWND g_btn_toggle = NULL;
+static HFONT g_fTitle = NULL, g_fBold = NULL, g_fNorm = NULL, g_fSmall = NULL;
 
 /* ---- Protobuf head parser ---- */
 static uint64_t rd_varint(const unsigned char **p, const unsigned char *e) {
@@ -80,14 +91,13 @@ static void parse_head(const unsigned char *p, const unsigned char *e, struct he
     }
 }
 
-/* Strip body of ALL auth, token, device, client-log, signature, and chat messages */
 static int is_private_msg(uint64_t id) {
     switch (id) {
-        case 1001: case 1002: case 1003: case 1004: /* VerifyLoginToken, PlayerLogin */
-        case 2201: case 2202: case 2203: case 2204: /* ClientLogAuth, ClientLogMessage */
-        case 1933: case 1934: case 1936: case 1938: /* SendChatMsg, ChatMsgNotice, ChatRecord */
-        case 2012: case 2013: case 2014:            /* PrivateChat* */
-        case 1513: case 1514:                       /* ChangeSign */
+        case 1001: case 1002: case 1003: case 1004:
+        case 2201: case 2202: case 2203: case 2204:
+        case 1933: case 1934: case 1936: case 1938:
+        case 2012: case 2013: case 2014:
+        case 1513: case 1514:
             return 1;
         default:
             return 0;
@@ -110,7 +120,7 @@ static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32
         parse_head(raw + 2, raw + 2 + hl, &h);
         mid = h.msg_id;
         if (is_private_msg(mid)) {
-            keep = 2 + hl; /* keep header only, drop private body completely */
+            keep = 2 + hl;
             InterlockedIncrement(&g_msg_redac);
         }
     }
@@ -135,19 +145,20 @@ static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32
     InterlockedIncrement(&g_msg_saved);
 }
 
-/* ---- Lightweight TCP stream reassembly & OverField frame splitter ---- */
-struct half_stream {
-    int inited;
-    uint32_t next_seq;
-    unsigned char *buf;
-    size_t len, cap;
-};
-
-struct tcpflow {
-    uint16_t lport;
-    struct half_stream s[2]; /* 0 = C2S, 1 = S2C */
-};
+/* ---- TCP reassembly & OverField frame splitter ---- */
+struct half_stream { int inited; uint32_t next_seq; unsigned char *buf; size_t len, cap; };
+struct tcpflow { uint16_t lport; struct half_stream s[2]; };
 static struct tcpflow g_flows[16];
+
+static void reset_flows(void) {
+    for (int i = 0; i < 16; i++) {
+        for (int d = 0; d < 2; d++) {
+            free(g_flows[i].s[d].buf);
+            memset(&g_flows[i].s[d], 0, sizeof(struct half_stream));
+        }
+        g_flows[i].lport = 0;
+    }
+}
 
 static void stream_append(struct half_stream *hs, const unsigned char *data, int n) {
     if (n <= 0) return;
@@ -168,11 +179,7 @@ static void stream_drain_frames(struct half_stream *hs, int dir, uint16_t conn) 
     while (hs->len - off >= 4) {
         uint32_t flen = ((uint32_t)hs->buf[off] << 24) | ((uint32_t)hs->buf[off + 1] << 16) |
                         ((uint32_t)hs->buf[off + 2] << 8) | (uint32_t)hs->buf[off + 3];
-        if (flen < 2 || flen > (16u << 20)) {
-            /* Resync if stream started mid-connection */
-            off = hs->len;
-            break;
-        }
+        if (flen < 2 || flen > (16u << 20)) { off = hs->len; break; }
         if (hs->len - off < 4 + (size_t)flen) break;
         write_frame(dir, conn, hs->buf + off + 4, flen);
         off += 4 + (size_t)flen;
@@ -185,28 +192,16 @@ static void stream_drain_frames(struct half_stream *hs, int dir, uint16_t conn) 
 
 static void handle_tcp_segment(struct tcpflow *fl, int dir, uint32_t seq, int syn, const unsigned char *data, int n) {
     struct half_stream *hs = &fl->s[dir];
-    if (syn) {
-        hs->inited = 1;
-        hs->next_seq = seq + 1;
-        hs->len = 0;
-        return;
-    }
+    if (syn) { hs->inited = 1; hs->next_seq = seq + 1; hs->len = 0; return; }
     if (n <= 0) return;
-    if (!hs->inited) {
-        hs->inited = 1;
-        hs->next_seq = seq;
-    }
+    if (!hs->inited) { hs->inited = 1; hs->next_seq = seq; }
     int32_t diff = (int32_t)(seq - hs->next_seq);
     if (diff < 0) {
-        /* Overlap / retransmit */
         int skip = -diff;
         if (skip >= n) return;
-        data += skip; n -= skip;
-        seq += (uint32_t)skip;
+        data += skip; n -= skip; seq += (uint32_t)skip;
     } else if (diff > 0 && diff < (4 << 20)) {
-        /* Packet gap: reset framing buffer to avoid misaligned parse */
-        hs->len = 0;
-        hs->next_seq = seq;
+        hs->len = 0; hs->next_seq = seq;
     }
     stream_append(hs, data, n);
     hs->next_seq = seq + (uint32_t)n;
@@ -220,12 +215,10 @@ static void watch_packet(const unsigned char *pkt, int n) {
     if (tl > n || tl < ihl + 20) tl = n;
     const unsigned char *tcp = pkt + ihl;
     if (ihl + 20 > tl) return;
-    uint16_t sp = (tcp[0] << 8) | tcp[1];
-    uint16_t dp = (tcp[2] << 8) | tcp[3];
+    uint16_t sp = (tcp[0] << 8) | tcp[1], dp = (tcp[2] << 8) | tcp[3];
     uint32_t seq = ((uint32_t)tcp[4] << 24) | ((uint32_t)tcp[5] << 16) |
                    ((uint32_t)tcp[6] << 8)  | (uint32_t)tcp[7];
-    int thl = (tcp[12] >> 4) * 4;
-    int syn = tcp[13] & 2;
+    int thl = (tcp[12] >> 4) * 4, syn = tcp[13] & 2;
     if (ihl + thl > tl) return;
 
     int dir;
@@ -239,7 +232,6 @@ static void watch_packet(const unsigned char *pkt, int n) {
     for (int i = 0; i < 16; i++) if (g_flows[i].lport == lport) { fl = &g_flows[i]; break; }
     if (!fl) for (int i = 0; i < 16; i++) if (!g_flows[i].lport) { fl = &g_flows[i]; fl->lport = lport; break; }
     if (!fl) return;
-
     handle_tcp_segment(fl, dir, seq, syn, tcp + thl, tl - ihl - thl);
 }
 
@@ -254,8 +246,9 @@ static int write_if_changed(const char *path, const unsigned char *d, DWORD n) {
 }
 
 static int wd_load(void) {
-    char dir[MAX_PATH], dllp[MAX_PATH], sysp[MAX_PATH];
-    if (!GetEnvironmentVariableA("LOCALAPPDATA", dir, MAX_PATH)) snprintf(dir, sizeof dir, "%s", g_exedir);
+    if (pWDOpen) return 1;
+    char dir[512], dllp[540], sysp[540];
+    if (!GetEnvironmentVariableA("LOCALAPPDATA", dir, 480)) snprintf(dir, sizeof dir, "%s", g_exedir);
     strncat(dir, "\\RozefieldCapture", sizeof dir - strlen(dir) - 1);
     CreateDirectoryA(dir, NULL);
     snprintf(dllp, sizeof dllp, "%s\\WinDivert.dll", dir);
@@ -279,72 +272,41 @@ static int is_admin(void) {
     return r;
 }
 
-static HANDLE g_wd = INVALID_HANDLE_VALUE;
-
 static DWORD WINAPI sniff_thread(LPVOID unused) {
     (void)unused;
     static unsigned char pkt[65536 + 64];
     UINT n = 0; WINDIVERT_ADDRESS addr;
-    while (g_running && pWDRecv(g_wd, pkt, sizeof pkt, &n, &addr)) {
+    while (g_recording && pWDRecv(g_wd, pkt, sizeof pkt, &n, &addr)) {
         watch_packet(pkt, (int)n);
     }
     return 0;
 }
 
-static BOOL WINAPI ctrl_handler(DWORD type) {
-    (void)type;
-    InterlockedExchange(&g_running, 0);
-    if (g_wd != INVALID_HANDLE_VALUE) { pWDClose(g_wd); g_wd = INVALID_HANDLE_VALUE; }
-    return TRUE;
+static void refresh_ui(void) {
+    char buf[256];
+    snprintf(buf, sizeof buf, "Gameplay Messages: %ld     |     Unique Types: %ld     |     Private Redacted: %ld",
+             g_msg_saved, g_unique_id, g_msg_redac);
+    SetWindowTextA(g_lbl_stats, buf);
 }
 
-int main(void) {
-    GetModuleFileNameA(NULL, g_exedir, MAX_PATH);
-    char *sl = strrchr(g_exedir, '\\'); if (sl) *sl = 0;
-
-    if (!is_admin()) {
-        wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
-        SHELLEXECUTEINFOW ei = { sizeof ei };
-        ei.lpVerb = L"runas"; ei.lpFile = me; ei.nShow = SW_SHOWNORMAL;
-        if (ShellExecuteExW(&ei)) return 0;
-        printf("ERROR: Administrator rights are required to capture network traffic.\nPress any key to exit...");
-        _getch();
-        return 1;
-    }
-
-    SetConsoleTitleA("Overfield Capture — Rozefield Community Capture Tool");
-    SetConsoleCtrlHandler(ctrl_handler, TRUE);
-    InitializeCriticalSection(&g_out_cs);
-
-    printf("==================================================================\n");
-    printf("  Overfield Capture  |  Rozefield Community Preservation Tool\n");
-    printf("==================================================================\n");
-    printf("  - Read-only passive sniff on TCP port 11001 (zero game edits).\n");
-    printf("  - Privacy-first: login tokens, UIDs, device IDs, logs, and ALL\n");
-    printf("    chat messages are stripped BEFORE anything touches disk.\n");
-    printf("  - Works even if Official OverField is already open!\n");
-    printf("------------------------------------------------------------------\n");
-
+static void start_capture(void) {
+    if (g_recording) return;
     if (!wd_load()) {
-        printf("ERROR: Could not unpack WinDivert driver.\nPress any key to exit...");
-        _getch();
-        return 1;
+        MessageBoxA(g_hwnd, "Could not unpack WinDivert driver.", "Overfield Capture", MB_ICONERROR);
+        return;
     }
-
-    char capdir[MAX_PATH];
-    snprintf(capdir, sizeof capdir, "%s\\captures", g_exedir);
-    CreateDirectoryA(capdir, NULL);
-
+    CreateDirectoryA(g_capdir, NULL);
     time_t now = time(NULL);
     struct tm *lt = localtime(&now);
-    snprintf(g_outpath, sizeof g_outpath, "%s\\capture_%04d%02d%02d_%02d%02d%02d.rzcap",
-             capdir, lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday, lt->tm_hour, lt->tm_min, lt->tm_sec);
+    char fname[128];
+    snprintf(fname, sizeof fname, "capture_%04d%02d%02d_%02d%02d%02d.rzcap",
+             lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday, lt->tm_hour, lt->tm_min, lt->tm_sec);
+    snprintf(g_outpath, sizeof g_outpath, "%s\\%s", g_capdir, fname);
 
     g_out = fopen(g_outpath, "wb");
     if (!g_out) {
-        printf("ERROR: Cannot create %s\nPress any key to exit...", g_outpath);
-        _getch();
-        return 1;
+        MessageBoxA(g_hwnd, "Could not create output .rzcap file.", "Overfield Capture", MB_ICONERROR);
+        return;
     }
     fprintf(g_out, "RZSAVE2\n{\"format\":\"rzcap/1\",\"redacted\":true,\"tool\":\"Overfield Capture\",\"created\":%lld}\n", (long long)now);
     fflush(g_out);
@@ -352,49 +314,162 @@ int main(void) {
     g_wd = pWDOpen("tcp and (tcp.SrcPort == 11001 or tcp.DstPort == 11001)", WINDIVERT_LAYER_NETWORK, 0,
                    WINDIVERT_FLAG_SNIFF | WINDIVERT_FLAG_RECV_ONLY);
     if (g_wd == INVALID_HANDLE_VALUE) {
-        printf("ERROR: WinDivertOpen failed (code %lu).\nPress any key to exit...", GetLastError());
-        fclose(g_out); _getch();
-        return 1;
+        fclose(g_out); g_out = NULL;
+        MessageBoxA(g_hwnd, "WinDivert failed to start. Make sure you ran as Administrator.", "Overfield Capture", MB_ICONERROR);
+        return;
     }
 
-    HANDLE th = CreateThread(NULL, 0, sniff_thread, NULL, 0, NULL);
-    printf("Recording to: %s\n", g_outpath);
-    printf("Play Official OverField now! Press [S] or [Q] when finished.\n\n");
+    reset_flows();
+    memset(g_seen_id, 0, sizeof g_seen_id);
+    g_pk_game = g_msg_saved = g_msg_redac = g_unique_id = 0;
+    InterlockedExchange(&g_recording, 1);
+    g_th = CreateThread(NULL, 0, sniff_thread, NULL, 0, NULL);
 
-    LONG last_m = -1;
-    while (g_running) {
-        if (_kbhit()) {
-            int ch = _getch();
-            if (ch == 's' || ch == 'S' || ch == 'q' || ch == 'Q' || ch == 3) {
-                InterlockedExchange(&g_running, 0);
-                break;
-            }
-        }
-        LONG m = g_msg_saved;
-        if (m != last_m) {
-            last_m = m;
-            printf("\r  TCP pkts: %-7ld | Gameplay msgs saved: %-7ld | Unique types: %-4ld | Private redacted: %-4ld   ",
-                   g_pk_game, g_msg_saved, g_unique_id, g_msg_redac);
-            fflush(stdout);
-        }
-        Sleep(250);
-    }
+    SetWindowTextA(g_lbl_status, "Status:  RECORDING  (Play Official OverField now — works while game is open)");
+    SetWindowTextA(g_btn_toggle, "Stop && Save Capture");
+    char fmsg[340];
+    snprintf(fmsg, sizeof fmsg, "Recording to: captures\\%s", fname);
+    SetWindowTextA(g_lbl_file, fmsg);
+    refresh_ui();
+}
 
+static void stop_capture(int quiet) {
+    if (!g_recording) return;
+    InterlockedExchange(&g_recording, 0);
     if (g_wd != INVALID_HANDLE_VALUE) { pWDClose(g_wd); g_wd = INVALID_HANDLE_VALUE; }
-    if (th) { WaitForSingleObject(th, 1500); CloseHandle(th); }
+    if (g_th) { WaitForSingleObject(g_th, 1500); CloseHandle(g_th); g_th = NULL; }
 
     EnterCriticalSection(&g_out_cs);
     if (g_out) { fflush(g_out); fclose(g_out); g_out = NULL; }
     LeaveCriticalSection(&g_out_cs);
 
-    printf("\n\n------------------------------------------------------------------\n");
-    printf("  Capture saved cleanly!\n");
-    printf("  File     : %s\n", g_outpath);
-    printf("  Messages : %ld saved (%ld unique types, %ld private redacted)\n", g_msg_saved, g_unique_id, g_msg_redac);
-    printf("  Next step: Upload this .rzcap file to GitHub Issues/Discussions\n");
-    printf("             at https://github.com/Erorodata/Rozefield\n");
-    printf("------------------------------------------------------------------\n");
-    printf("Press any key to close...");
-    _getch();
+    if (!quiet) {
+        SetWindowTextA(g_lbl_status, "Status:  SAVED!  Click 'Open Captures Folder' to upload your .rzcap file.");
+        SetWindowTextA(g_btn_toggle, "Start Capture");
+        refresh_ui();
+    }
+}
+
+static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CREATE: {
+        g_fTitle = CreateFontA(22, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fBold  = CreateFontA(15, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fNorm  = CreateFontA(14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fSmall = CreateFontA(13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+
+        HWND hTitle = CreateWindowA("STATIC", "Overfield Capture  (Rozefield Community Tool)",
+                                    WS_CHILD | WS_VISIBLE, 22, 16, 440, 28, hwnd, NULL, NULL, NULL);
+        SendMessageA(hTitle, WM_SETFONT, (WPARAM)g_fTitle, TRUE);
+
+        HWND hSub = CreateWindowA("STATIC", "Read-only passive capture on port 11001 · Zero game edits · Auto-redacted",
+                                  WS_CHILD | WS_VISIBLE, 22, 46, 445, 20, hwnd, NULL, NULL, NULL);
+        SendMessageA(hSub, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+
+        g_lbl_status = CreateWindowA("STATIC", "Status:  Ready  —  Press 'Start Capture' and play Official OverField.",
+                                     WS_CHILD | WS_VISIBLE, 22, 82, 445, 22, hwnd, NULL, NULL, NULL);
+        SendMessageA(g_lbl_status, WM_SETFONT, (WPARAM)g_fBold, TRUE);
+
+        g_lbl_stats = CreateWindowA("STATIC", "Gameplay Messages: 0     |     Unique Types: 0     |     Private Redacted: 0",
+                                    WS_CHILD | WS_VISIBLE, 22, 112, 445, 22, hwnd, NULL, NULL, NULL);
+        SendMessageA(g_lbl_stats, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+
+        g_lbl_file = CreateWindowA("STATIC", "Output: captures\\capture_YYYYMMDD_HHMMSS.rzcap",
+                                   WS_CHILD | WS_VISIBLE, 22, 138, 445, 20, hwnd, NULL, NULL, NULL);
+        SendMessageA(g_lbl_file, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+
+        g_btn_toggle = CreateWindowA("BUTTON", "Start Capture",
+                                     WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
+                                     22, 174, 160, 38, hwnd, (HMENU)ID_BTN_TOGGLE, NULL, NULL);
+        SendMessageA(g_btn_toggle, WM_SETFONT, (WPARAM)g_fBold, TRUE);
+
+        HWND hFolder = CreateWindowA("BUTTON", "Open Captures Folder",
+                                     WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                     192, 174, 148, 38, hwnd, (HMENU)ID_BTN_FOLDER, NULL, NULL);
+        SendMessageA(hFolder, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+
+        HWND hGh = CreateWindowA("BUTTON", "Upload on GitHub",
+                                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                 350, 174, 118, 38, hwnd, (HMENU)ID_BTN_GITHUB, NULL, NULL);
+        SendMessageA(hGh, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+
+        HWND hPriv = CreateWindowA("STATIC",
+                                   "Privacy guarantee: Login tokens, SDK UIDs, device IDs, logs, signatures, and ALL\r\n"
+                                   "chat messages are stripped before writing to disk. Safe to share publicly.",
+                                   WS_CHILD | WS_VISIBLE, 22, 228, 445, 36, hwnd, NULL, NULL, NULL);
+        SendMessageA(hPriv, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+
+        SetTimer(hwnd, ID_TIMER_UI, 300, NULL);
+        return 0;
+    }
+    case WM_TIMER:
+        if (wp == ID_TIMER_UI && g_recording) refresh_ui();
+        return 0;
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case ID_BTN_TOGGLE:
+            if (g_recording) stop_capture(0);
+            else start_capture();
+            return 0;
+        case ID_BTN_FOLDER:
+            CreateDirectoryA(g_capdir, NULL);
+            ShellExecuteA(hwnd, "open", g_capdir, NULL, NULL, SW_SHOWNORMAL);
+            return 0;
+        case ID_BTN_GITHUB:
+            ShellExecuteA(hwnd, "open", "https://github.com/Erorodata/Rozefield/issues", NULL, NULL, SW_SHOWNORMAL);
+            return 0;
+        }
+        return 0;
+    case WM_CLOSE:
+        stop_capture(1);
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        KillTimer(hwnd, ID_TIMER_UI);
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcA(hwnd, msg, wp, lp);
+}
+
+int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
+    (void)hPrev; (void)lpCmd;
+    GetModuleFileNameA(NULL, g_exedir, MAX_PATH);
+    char *sl = strrchr(g_exedir, '\\'); if (sl) *sl = 0;
+    snprintf(g_capdir, sizeof g_capdir, "%s\\captures", g_exedir);
+
+    if (!is_admin()) {
+        wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
+        SHELLEXECUTEINFOW ei = { sizeof ei };
+        ei.lpVerb = L"runas"; ei.lpFile = me; ei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&ei)) return 0;
+        MessageBoxA(NULL, "Administrator rights are required to passively capture game packets.", "Overfield Capture", MB_ICONWARNING);
+        return 1;
+    }
+
+    InitializeCriticalSection(&g_out_cs);
+
+    WNDCLASSA wc = { 0 };
+    wc.lpfnWndProc   = WndProc;
+    wc.hInstance     = hInst;
+    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "OverfieldCaptureWnd";
+    RegisterClassA(&wc);
+
+    int W = 500, H = 315;
+    int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
+    int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
+    g_hwnd = CreateWindowExA(0, wc.lpszClassName, "Overfield Capture — Rozefield",
+                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                             sx, sy, W, H, NULL, NULL, hInst, NULL);
+    ShowWindow(g_hwnd, nShow);
+    UpdateWindow(g_hwnd);
+
+    MSG m;
+    while (GetMessageA(&m, NULL, 0, 0)) {
+        TranslateMessage(&m);
+        DispatchMessageA(&m);
+    }
     return 0;
 }
