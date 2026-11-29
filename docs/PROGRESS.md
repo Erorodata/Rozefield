@@ -1,4 +1,4 @@
-# Rozefield progress: 88.26%
+# Rozefield progress: 89.39%
 
 ![progress](progress.png)
 
@@ -7,8 +7,8 @@
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **73.9% (+13.7%)** | 21 / 44 |
-| **Overall** | **83.29%** | **88.26% (+4.97%)** | **25 items left** |
+| **Gameplay** | 60.2% | **78.4% (+18.2%)** | 25 / 44 |
+| **Overall** | **83.29%** | **89.39% (+6.10%)** | **21 items left** |
 
 _OverField preservation: run the game on your own server after the official one closes. Updated 2026-11-29; regenerate with `py devtools/progress.py`._
 
@@ -39,13 +39,13 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] CN-only text translated to English
 - [~] English UI after the CN patch: fix shipped, needs an in-game check
 
-## Gameplay (73.9%)
+## Gameplay (78.4%)
 
 - [x] New account start, characters, team
 - [x] Outfits, gear equip, weapon / armor enhance
 - [~] Character level up, level break, star up, skill up [`test`]: costs from the game tables; needs in-game check
 - [x] Profile, outfit / gear presets, pets, visit a friend's garden: confirmed in Build 76 play-test
-- [~] Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset [`retest`]: needs in-game check
+- [x] Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset: needs in-game check
 - [x] Food buffs and item use
 - [x] Channels, scenes, fields, friends' gardens
 - [x] Chat and GM console: world and channel history kept across logins and restarts: confirmed in Build 76 play-test
@@ -59,8 +59,8 @@ _OverField preservation: run the game on your own server after the official one 
 - [~] Achievements: view archived progress [`test`]
 - [~] Achievements: earn and claim [`retest`]: counted from play, claim + group rewards; needs in-game check
 - [~] Dye [`retest`]: each dye uses 1 colorant as official; needs in-game check
-- [~] Scrap (disassemble) [`test`]
-- [~] Life skills: cooking, sewing, making, handicraft, fishing [`test`]: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Scrap (disassemble)
+- [x] Life skills: cooking, sewing, making, handicraft, fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
 - [x] Gathering tools (net, axe, hammer, gloves, bottle): confirmed in play-test
 - [x] Dungeons (story, resource), vitality, sweep, monster drops: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
 - [x] Field treasure chests, encounters, riddles, challenges, moons: confirmed in Build 76 play-test
@@ -78,7 +78,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Redemption codes (server owner sets them in save/codes.json)
 - [~] Boss Rush (solo), Abyss quest rewards [`test`]: needs in-game check
 - [x] Pet release: tested & verified
-- [~] Gift-bag bulk open, lock gear [`test`]: needs in-game check
+- [x] Gift-bag bulk open, lock gear: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
 - [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
 - [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`test`]: official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check

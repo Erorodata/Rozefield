@@ -79,10 +79,18 @@ def main_data(ctx, req):
     ctx.server.__dict__.setdefault('seen_players', set()).add(p.s['player_id'])
     Q.login(p)
     _life_mod().daily_energy(p)
-    # Unlock Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) in World Selection (Para1=9001)
-    fq = p.s.setdefault('finished_quests', [])
-    if 9001 not in fq:
-        fq.append(9001)
+    # Unlock Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) in World Selection (Para1=9001).
+    # The client checks quest_detail (p.s['quests']) for quest 9001 with QuestStatus_Finish.
+    q9001 = p.s.setdefault('quests', {}).get('9001')
+    if not q9001 or q9001.get('status') != 'QuestStatus_Finish':
+        p.s['quests']['9001'] = {
+            'questId': 9001,
+            'conditions': [{'conditionId': 10090011, 'progress': 1, 'status': 'QuestStatus_Finish'}],
+            'status': 'QuestStatus_Finish',
+            'completeCount': 1,
+            'bonusTimes': 1,
+        }
+        p.dirty = True
     ctx.reply(p.main_data())
     p.s['last_login'] = int(time.time())
     ctx.push('PackNotice', {'status': OK, 'items': p.pack_items()})
@@ -308,28 +316,43 @@ def enter_scene(ctx, scene_id, label=None, target_label=None, before_push=None):
         stored = temp_store(p)          # back in the plaza: the field haul goes into the bag (official)
         if stored:
             ctx.push('PackNotice', {'status': OK, 'items': stored})
-        if owner is p and mine.get('collections'):
+        if mine.get('collections'):
             data['collections'] = mine['collections']
     if owner is not None:
         data['sceneGardenData'] = garden_data(ctx, owner)
         data['placedCharacters'] = placed_characters(owner)
     elif scene_id == PUBLIC_SCENE:
-        # Public Channel 2+ hosts fixed Seasonal Plaza themes (data-driven in packs/official/systems/world.json)
+        # Public Channel 2+ hosts fixed Seasonal Plaza themes (data-driven in packs/official/systems/world.json).
+        # SceneGardenData uses gardenFurnitureInfoMap (exact player-garden schema); Channel 1 uses an empty garden map.
         splazas = _packs.system('world', 'seasonal_plazas', {}) or {}
         scfg = splazas.get(str(channel_id))
         if scfg:
             if scfg.get('tod_time') is not None:
                 data['tod_time'] = int(scfg['tod_time'])
+            fmap = {}
+            for f in (scfg.get('furniture') or []):
+                fid = str(f['id'])
+                fmap[fid] = {
+                    'furnitureId': fid,
+                    'furnitureItemId': int(f['item']),
+                    'pos': f.get('pos', {}),
+                    'rotation': f.get('rot', {}),
+                }
             data['sceneGardenData'] = {
-                'furnitureList': [
-                    {'furnitureId': str(f['id']), 'furnitureItemId': int(f['item']),
-                     'pos': f.get('pos', {}), 'rotation': f.get('rot', {})}
-                    for f in (scfg.get('furniture') or [])
-                ],
-                'isPrivate': False,
+                'gardenFurnitureInfoMap': fmap,
+                'likesNum': '0',
+                'accessPlayerNum': '0',
+                'gardenName': scfg.get('name', 'Rota Garden Plaza'),
+                'furnitureCurrentPointNum': 0,
             }
         else:
-            data['sceneGardenData'] = {}    # Channel 1 / default: clean Rota Garden Plaza
+            data['sceneGardenData'] = {
+                'gardenFurnitureInfoMap': {},
+                'likesNum': '0',
+                'accessPlayerNum': '0',
+                'gardenName': 'Rota Garden Plaza',
+                'furnitureCurrentPointNum': 0,
+            }
     from game import extras as _ex
     _ex.add_scene(ctx, data, owner)   # moon spots, voice regions, room decor
     if before_push:
@@ -1383,6 +1406,26 @@ for _n in RECORD_QUERIES:
     _make_record_handler(_n)
 
 
+@handler('GetCollectItemIdsReq')
+def collect_item_ids(ctx, req):
+    """Handbook collectibles, files, tapes, and data: dynamically union the imported official record
+    with all owned EBagItemTag_Collection items and per-scene world collection maps."""
+    p = ctx.p
+    rec = (p.s.get('records', {}).get('GetCollectItemIdsReq', {}).get(record_key(req)) or {})
+    ids = set(int(x) for x in rec.get('itemIds', []) if x)
+    for k, v in p.s.get('items', {}).items():
+        if v and k.isdigit():
+            iid = int(k)
+            if ctx.d.item_tag(iid) == 'EBagItemTag_Collection':
+                ids.add(iid)
+    for w in p.s.get('world', {}).values():
+        for c in w.get('collections', []):
+            for k in c.get('itemMap', {}):
+                if str(k).isdigit():
+                    ids.add(int(k))
+    ctx.reply({'status': OK, 'itemIds': sorted(ids)})
+
+
 @handler('SetArchiveInfoReq')
 def set_archive(ctx, req):
     """Client-side flags (tutorial pictures shown, camera mode...)."""
@@ -1411,18 +1454,36 @@ def send_action(ctx, req):
 
 @handler('ChangeMusicalItemReq')
 def musical_item(ctx, req):
-    iid = req.get('musical_item_instance_id', '0')
+    iid = str(req.get('musical_item_instance_id', '0') or '0')
+    iid_int = int(iid) if iid.isdigit() else 0
+    src = req.get('source', 'MusicalItemSource_Self')
     p = ctx.p
-    item_id = int(iid) if p.count(int(iid or 0)) > 0 else 0
-    if req.get('source') == 'MusicalItemSource_Furniture':
-        # an instrument placed in a plaza: the instance is the furniture piece, the item is its furniture item
-        # (sending 0 here hides the client's Play button)
-        owner = p if p.s.get('channel_id') == p.s['player_id'] else ctx.server.player_by_id(p.s.get('channel_id'))
-        f = (owner.s['garden']['furniture'] if owner else {}).get(str(iid)) or {}
-        item_id = f.get('furnitureItemId', 0)
-    p.s['musical_item'] = {'source': req.get('source', 'MusicalItemSource_Self'), 'id': item_id}
-    ctx.reply({'status': OK, 'source': req.get('source', 'MusicalItemSource_Self'), 'musical_item_instance_id': iid,
-               'musical_item_id': item_id})
+    item_id = 0
+    if iid_int > 0:
+        if src == 'MusicalItemSource_Furniture':
+            # Instrument placed in a garden, seasonal plaza, or field: resolve furniture instance -> furnitureItemId
+            ch_id = p.s.get('channel_id')
+            owner = p if ch_id == p.s['player_id'] else ctx.server.player_by_id(ch_id)
+            f = (owner.s['garden']['furniture'] if owner else {}).get(iid) or {}
+            item_id = int(f.get('furnitureItemId', 0) or 0)
+            if not item_id:
+                splazas = _packs.system('world', 'seasonal_plazas', {}) or {}
+                scfg = splazas.get(str(ch_id)) or {}
+                sf = next((x for x in (scfg.get('furniture') or []) if str(x.get('id')) == iid), None)
+                if sf:
+                    item_id = int(sf.get('item', 0) or 0)
+            if not item_id:
+                # Field / static furniture instance or direct item ID fallback so the Play UI opens
+                item_id = iid_int
+        else:
+            if p.count(iid_int) > 0:
+                item_id = iid_int
+            elif iid in p.s.get('weapons', {}):
+                item_id = int(p.s['weapons'][iid].get('weaponId', 0) or 0)
+            elif ctx.d.item(iid_int):
+                item_id = iid_int
+    p.s['musical_item'] = {'source': src, 'id': item_id}
+    ctx.reply({'status': OK, 'source': src, 'musical_item_instance_id': iid, 'musical_item_id': item_id})
 
 
 @handler('GenericGameAReq')

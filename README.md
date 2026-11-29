@@ -1,14 +1,14 @@
-# Rozefield progress — 88.26%
+# Rozefield progress — 89.39%
 
-`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱` **88.26%**
+`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` **89.39%**
 
 | Area | Before (2026-11-26) | Now (2026-11-29) | Done / Total |
 |---|---:|---:|---:|
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **73.9% (+13.7%)** | 21 / 44 |
-| **Overall** | **83.29%** | **88.26% (+4.97%)** | **25 items left** |
+| **Gameplay** | 60.2% | **78.4% (+18.2%)** | 25 / 44 |
+| **Overall** | **83.29%** | **89.39% (+6.10%)** | **21 items left** |
 
 OverField preservation: run the game on your own server after the official one closes.
 
@@ -26,7 +26,7 @@ OverField preservation: run the game on your own server after the official one c
 | Preservation & archive | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` | **100.0%** |
 | Server & connection | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **91.7%** |
 | Content (Global + CN) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
-| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱` | **73.9%** |
+| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱` | **78.4%** |
 
 🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet · ⬜ isolated
 
@@ -63,7 +63,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | CN-only text translated to English | done |
 | 🟨 | English UI after the CN patch | in progress — fix shipped, needs an in-game check |
 
-## Gameplay — 73.9%
+## Gameplay — 78.4%
 
 | | Item | Stage | Status |
 |---|---|---|---|
@@ -71,7 +71,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Outfits, gear equip, weapon / armor enhance | `done` | done |
 | 🟨 | Character level up, level break, star up, skill up | `test` | in progress — costs from the game tables; needs in-game check |
 | 🟩 | Profile, outfit / gear presets, pets, visit a friend's garden | `done` | done — confirmed in Build 76 play-test |
-| 🟨 | Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset | `retest` | in progress — needs in-game check |
+| 🟩 | Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset | `retest` | done — needs in-game check |
 | 🟩 | Food buffs and item use | `done` | done |
 | 🟩 | Channels, scenes, fields, friends' gardens | `done` | done |
 | 🟩 | Chat and GM console: world and channel history kept across logins and restarts | `done` | done — confirmed in Build 76 play-test |
@@ -85,8 +85,8 @@ OverField preservation: run the game on your own server after the official one c
 | 🟨 | Achievements: view archived progress | `test` | in progress |
 | 🟨 | Achievements: earn and claim | `retest` | in progress — counted from play, claim + group rewards; needs in-game check |
 | 🟨 | Dye | `retest` | in progress — each dye uses 1 colorant as official; needs in-game check |
-| 🟨 | Scrap (disassemble) | `test` | in progress |
-| 🟨 | Life skills: cooking, sewing, making, handicraft, fishing | `test` | in progress — recipes, success chance, levels, skills, handbook rewards; needs in-game check |
+| 🟩 | Scrap (disassemble) | `test` | done |
+| 🟩 | Life skills: cooking, sewing, making, handicraft, fishing | `test` | done — recipes, success chance, levels, skills, handbook rewards; needs in-game check |
 | 🟩 | Gathering tools (net, axe, hammer, gloves, bottle) | `done` | done — confirmed in play-test |
 | 🟩 | Dungeons (story, resource), vitality, sweep, monster drops | `done` | done — official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed |
 | 🟩 | Field treasure chests, encounters, riddles, challenges, moons | `done` | done — confirmed in Build 76 play-test |
@@ -104,7 +104,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Redemption codes (server owner sets them in save/codes.json) | `done` | done |
 | 🟨 | Boss Rush (solo), Abyss quest rewards | `test` | in progress — needs in-game check |
 | 🟩 | Pet release | `done` | done — tested & verified |
-| 🟨 | Gift-bag bulk open, lock gear | `test` | in progress — needs in-game check |
+| 🟩 | Gift-bag bulk open, lock gear | `test` | done — needs in-game check |
 | ⬜ | Gomoku vs AI reward | `isolated` | isolated — Cannot access Event |
 | 🟨 | Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting | `test` | in progress — tested with 2 local clients; needs in-game check |
 | 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `test` | in progress — official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check |

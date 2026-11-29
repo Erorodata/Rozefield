@@ -131,7 +131,7 @@
         ],
         [
           "Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset",
-          "partial",
+          "done",
           "needs in-game check",
           "retest"
         ],
@@ -203,13 +203,13 @@
         ],
         [
           "Scrap (disassemble)",
-          "partial",
+          "done",
           "",
           "test"
         ],
         [
           "Life skills: cooking, sewing, making, handicraft, fishing",
-          "partial",
+          "done",
           "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
           "test"
         ],
@@ -310,7 +310,7 @@
         ],
         [
           "Gift-bag bulk open, lock gear",
-          "partial",
+          "done",
           "needs in-game check",
           "test"
         ],

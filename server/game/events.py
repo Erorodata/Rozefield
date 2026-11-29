@@ -316,6 +316,43 @@ def register(H, pack, scene_player):
     def abyss_state(p):
         return _ev(p).setdefault('abyss', {})
 
+    def _sync_abyss_achieves(ctx, sid, push=True):
+        """Sync Abyss Rating Rewards (SeasonAchieve: cond 59 = stages cleared, cond 60 = total clear time <= param ms)
+        into achievements and push AchieveNotice so the Rating Rewards screen updates immediately."""
+        p, d = ctx.p, ctx.d
+        season = d.row('abyss', 'AbyssSeason', int(sid or 0))
+        if not season:
+            return
+        st = d.row('abyss', 'AbyssStage', season.get('SeasonStage')) or {}
+        stage_ids = [str(x.get('DungeonID')) for x in st.get('AbyssStageGroupInfo', []) if x.get('DungeonID')]
+        sdata = abyss_state(p).get(str(sid), {})
+        times = [int(sdata[k]['finishTime']) for k in stage_ids if isinstance(sdata.get(k), dict) and sdata[k].get('finishTime')]
+        cleared = len(times)
+        total_ms = sum(times)
+        need_all = len(stage_ids) or 3
+        sa = d.row('abyss', 'SeasonAchieve', season.get('SeasonAchieve')) or {}
+        from game.progression import astate
+        a = astate(p)
+        changed = []
+        for row in sa.get('SeasonAchieveGroupInfo', []):
+            aid = row.get('AchieveID')
+            cfg = d.row('achieve', 'Achieve', aid) or {}
+            ctype = cfg.get('NewAchieveCondition')
+            if ctype == 59:
+                val = cleared
+            elif ctype == 60:
+                limit = int((cfg.get('Param') or [0])[0] or 0)
+                val = 1 if (cleared >= need_all and limit > 0 and total_ms <= limit) else 0
+            else:
+                continue
+            if val > 0:
+                a['count'][str(aid)] = max(a['count'].get(str(aid), 0), val)
+                changed.append({'achieveId': aid, 'count': str(a['count'][str(aid)])})
+        if changed:
+            p.dirty = True
+            if push:
+                ctx.push('AchieveNotice', {'status': OK, 'achieves': changed})
+
     def abyss_info(ctx, req):
         p, d = ctx.p, ctx.d
         cur = abyss_season(d)
@@ -324,6 +361,7 @@ def register(H, pack, scene_player):
         seasons.setdefault(str(cur), {})
         info = {k: {'seasonId': int(k), 'dungeonInfo': v} if v else {} for k, v in seasons.items()}
         ctx.reply({'status': OK, 'abyssInfo': {'seasonInfo': info}, 'inProgressSeasonId': cur})   # official: top level
+        _sync_abyss_achieves(ctx, cur, push=True)
     H['AbyssInfoReq'] = abyss_info
 
     def abyss_season_of(d, dungeon_id):
@@ -361,6 +399,11 @@ def register(H, pack, scene_player):
             team = scene_player(p)['team']
         finally:
             p.s['team'] = saved
+        # Never leak overworld last_pos into an active Abyss run when switching to Team 2
+        for sc in (team or {}).values():
+            if isinstance(sc, dict):
+                sc.pop('Pos', None)
+                sc.pop('Rot', None)
         ctx.reply({'status': OK, 'team': team})
     H['AbyssTeamSwitchReq'] = abyss_switch
 
@@ -373,10 +416,12 @@ def register(H, pack, scene_player):
         if did and 99030000 <= did < 99100000 and req.get('is_success') and start:
             p, d = ctx.p, ctx.d
             ms = int((time.time() - start) * 1000)
-            dg = abyss_state(p).setdefault(str(abyss_season_of(d, did)), {}).setdefault(str(did), {'dungeonId': did, 'abyssTeams': []})
+            sid = abyss_season_of(d, did)
+            dg = abyss_state(p).setdefault(str(sid), {}).setdefault(str(did), {'dungeonId': did, 'abyssTeams': []})
             if not dg.get('finishTime') or ms < dg['finishTime']:
                 dg['finishTime'] = ms
             p.dirty = True
+            _sync_abyss_achieves(ctx, sid, push=True)
     if orig_finish:
         H['DungeonFinishReq'] = finish
 

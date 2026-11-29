@@ -588,11 +588,15 @@ def register(H, pack):
                 'placeTime': str(int(time.time())), 'actionId': req.get('actionId', 0)}
         st[str(cid)] = fire
         ctx.reply({'status': OK, 'campFire': fire})
+        ctx.server.broadcast(ctx, 'PlaceCampFireNotice', {'status': OK, 'campFires': [fire]}, include_self=True)
     H['PlaceCampFireReq'] = campfire
 
     def campfire_rm(ctx, req):
-        _st(ctx.p, 'campfires', {}).pop(str(req.get('campFireId')), None)
+        cid = int(req.get('campFireId') or 0)
+        _st(ctx.p, 'campfires', {}).pop(str(cid), None)
         ctx.reply({'status': OK})
+        if cid:
+            ctx.server.broadcast(ctx, 'RemoveCampFireNotice', {'status': OK, 'campFireId': [cid]}, include_self=True)
     H['RemoveCampFireReq'] = campfire_rm
 
     def emotion_moon(ctx, req):

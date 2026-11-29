@@ -30,6 +30,9 @@ def apply(st, msgs):
             ev['activity_regular'] = b.get('info', [])
         elif n == 'PetWarehouseLimitNotice' and b.get('warehouse_limit'):
             st['pet_warehouse_limit'] = b['warehouse_limit']
+        elif n == 'GetCollectItemIdsRsp' and b.get('itemIds'):
+            rec = st.setdefault('records', {}).setdefault('GetCollectItemIdsReq', {}).setdefault('{}', {'status': 'StatusCode_OK', 'itemIds': []})
+            rec['itemIds'] = sorted(set(rec.get('itemIds', [])) | set(int(x) for x in b['itemIds'] if x))
         elif n == 'SceneDataNotice':
             sd = b.get('data') or {}
             sid = sd.get('sceneId')

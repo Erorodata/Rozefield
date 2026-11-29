@@ -157,12 +157,22 @@ def register(H, pack, enter_scene, scene_player):
         if not repeat:
             ctx.__dict__['dungeon_return'] = (p.s['scene_id'], p.s.get('channel_label'), req.get('Pos'), req.get('Rot'))
         ctx.__dict__.update(dungeon_id=did, dungeon_start=time.time(), dungeon_kills=0, dungeon_time=0, dungeon_box_open=False)
+        saved_team = dict(p.s['team'])
+        p.s['team'] = dict(chars)
+        try:
+            sp_team = scene_player(p).get('team') or {}
+        finally:
+            p.s['team'] = saved_team
         team = {}
-        start = DUNGEON_STARTS.get(str(did), {})
+        is_abyss = 99030000 <= int(did or 0) < 99100000
+        start = {} if is_abyss else DUNGEON_STARTS.get(str(did), {})
         for slot, cid in chars.items():
-            sc = {'char_id': cid}
-            # official: each member starts at the dungeon's own start point (never where you stood outside);
-            # without a recorded start point the game uses the dungeon's born point
+            # Include full outfitPreset (with saved dyeSchemes), appearance, weapon, and stats so dyed outfits stay locked.
+            sc = dict(sp_team.get(slot) or {'char_id': cid})
+            sc['char_id'] = cid
+            # Never leak overworld last_pos into a dungeon; Abyss omits Pos/Rot so Unity uses its native BornPoint.
+            sc.pop('Pos', None)
+            sc.pop('Rot', None)
             if start.get(slot):
                 sc.update(start[slot])
             team[slot] = sc
