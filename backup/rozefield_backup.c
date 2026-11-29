@@ -1732,8 +1732,13 @@ static void start_reconnect(void) {
 }
 
 /* ------------------------------------------------------------------ painted launcher-style window */
-#define WW 1100
-#define WH 800
+#define INIT_WW 1160
+#define INIT_WH 820
+#define MIN_WW 1020
+#define MIN_WH 740
+static int WW = INIT_WW, WH = INIT_WH;
+static int g_fullscreen = 0;
+static WINDOWPLACEMENT g_wp_prev = { sizeof(WINDOWPLACEMENT) };
 #define C_INK RGB(244, 246, 248)   /* OverField UI theme: soft white */
 #define C_ACC RGB(19, 181, 197)    /* cyan (the game's Confirm) */
 #define C_BLUE RGB(45, 156, 219)   /* Over Field blue */
@@ -1745,12 +1750,12 @@ static void start_reconnect(void) {
 #define C_TXT RGB(42, 44, 54)
 #define C_MUTE RGB(122, 126, 142)
 #define C_WARN RGB(232, 140, 20)
-enum { B_NONE, B_CLOSE, B_MIN, B_MAIN, B_RUNNING, B_SAVE, B_FOLDER, B_LOG, B_OPENDIR, B_BKCHANGE, B_BKOPEN,
+enum { B_NONE, B_CLOSE, B_MAX, B_MIN, B_MAIN, B_RUNNING, B_SAVE, B_FOLDER, B_LOG, B_OPENDIR, B_BKCHANGE, B_BKOPEN,
        B_TAB0, B_TAB1, B_PCHANGE, B_PFOUND0, B_PFOUND1, B_PCOPY, B_PINPLACE, B_PGO, B_PUNDO, B_PDEST };
-static RECT r_close = {WW - 52, 10, WW - 12, 46}, r_min = {WW - 96, 10, WW - 56, 46};
-static RECT r_main = {WW - 252, WH - 92, WW - 36, WH - 32}, r_run = {WW - 618, WH - 86, WW - 444, WH - 38}, r_save = {WW - 432, WH - 86, WW - 268, WH - 38};
-static RECT r_bkchange = {WW - 790, WH - 36, WW - 730, WH - 14}, r_bkopen = {WW - 724, WH - 36, WW - 676, WH - 14};
-static RECT r_folder = {14, WH - 128, 58, WH - 84}, r_logb = {14, WH - 74, 58, WH - 30}, r_opendir = {0};
+static RECT r_close, r_max, r_min;
+static RECT r_main, r_run, r_save;
+static RECT r_bkchange, r_bkopen;
+static RECT r_folder, r_logb, r_opendir = {0};
 static HFONT f_title, f_big, f_h, f_body, f_small, f_btn, f_pct;
 static HBITMAP g_bg; static int g_bgw, g_bgh;
 
@@ -1883,11 +1888,61 @@ static HWND g_psrv;
 static wchar_t g_pmsg[400] = L"";
 static COLORREF g_pmsgc = RGB(122, 126, 142);
 static volatile LONG g_pbusy; static volatile LONGLONG g_pdone, g_ptotal;
-static RECT r_tab0 = {WW - 510, 34, WW - 396, 70}, r_tab1 = {WW - 388, 34, WW - 210, 70};
-static RECT r_pchange = {WW - 250, 186, WW - 140, 218}, r_pfound[2] = {{124, 226, 330, 254}, {338, 226, 560, 254}};
-static RECT r_pcopy = {124, 286, 640, 322}, r_pdestbox = {150, 328, WW - 260, 358}, r_pdest = {WW - 250, 327, WW - 140, 359}, r_pinplace = {124, 366, 640, 402};
-static RECT r_pgo = {124, 556, 470, 604}, r_pundo = {486, 556, 700, 604};
+static RECT r_tab0, r_tab1;
+static RECT r_pchange, r_pfound[2];
+static RECT r_pcopy, r_pdestbox, r_pdest, r_pinplace;
+static RECT r_pgo, r_pundo;
 static char g_pdest_user[MAX_PATH];   /* where the copy goes (empty = next to the game, "OverField Rozefield") */
+
+static void update_layout(int w, int h) {
+    if (w < 400 || h < 300) return;
+    WW = w; WH = h;
+    SetRect(&r_close, WW - 48, 10, WW - 12, 42);
+    SetRect(&r_max,   WW - 88, 10, WW - 52, 42);
+    SetRect(&r_min,   WW - 128, 10, WW - 92, 42);
+    SetRect(&r_tab0,  WW - 516, 26, WW - 412, 62);
+    SetRect(&r_tab1,  WW - 404, 26, WW - 230, 62);
+    SetRect(&r_main,  WW - 252, WH - 92, WW - 36, WH - 32);
+    SetRect(&r_run,   WW - 618, WH - 86, WW - 444, WH - 38);
+    SetRect(&r_save,  WW - 432, WH - 86, WW - 268, WH - 38);
+    SetRect(&r_bkchange, WW - 790, WH - 36, WW - 730, WH - 14);
+    SetRect(&r_bkopen,   WW - 724, WH - 36, WW - 676, WH - 14);
+    SetRect(&r_folder, 14, WH - 128, 58, WH - 84);
+    SetRect(&r_logb,   14, WH - 74, 58, WH - 30);
+    /* Play on Rozefield tab rects */
+    SetRect(&r_pchange, WW - 250, 186, WW - 140, 218);
+    SetRect(&r_pfound[0], 124, 226, 330, 254);
+    SetRect(&r_pfound[1], 338, 226, 560, 254);
+    SetRect(&r_pcopy,    124, 286, WW - 260, 322);
+    SetRect(&r_pdestbox, 150, 328, WW - 260, 358);
+    SetRect(&r_pdest,    WW - 250, 327, WW - 140, 359);
+    SetRect(&r_pinplace, 124, 366, WW - 260, 402);
+    SetRect(&r_pgo,      124, 556, 470, 604);
+    SetRect(&r_pundo,    486, 556, 700, 604);
+    if (g_psrv) MoveWindow(g_psrv, 124, 436, WW - 184 > 200 ? WW - 184 : 200, 34, TRUE);
+}
+
+static void toggle_fullscreen(HWND h) {
+    if (!g_fullscreen) {
+        g_wp_prev.length = sizeof(WINDOWPLACEMENT);
+        GetWindowPlacement(h, &g_wp_prev);
+        MONITORINFO mi = { sizeof(mi) };
+        if (GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+            g_fullscreen = 1;
+            SetWindowRgn(h, NULL, TRUE);
+            SetWindowPos(h, HWND_TOP,
+                         mi.rcMonitor.left, mi.rcMonitor.top,
+                         mi.rcMonitor.right - mi.rcMonitor.left,
+                         mi.rcMonitor.bottom - mi.rcMonitor.top,
+                         SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        }
+    } else {
+        g_fullscreen = 0;
+        SetWindowPlacement(h, &g_wp_prev);
+        SetWindowPos(h, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+}
 
 static void find_launcher_install(char *out) {   /* the OverField launcher (Uninstall entry) installs into <dir>\OverField Game */
     out[0] = 0;
@@ -2188,19 +2243,30 @@ static void paint(HWND h) {
       for (int i = 0; i < 3; i++) { MoveToEx(dc, lx + 4, ly + 6 + i * 5, NULL); LineTo(dc, lx + 14, ly + 6 + i * 5); }
       SelectObject(dc, o); SelectObject(dc, b0); DeleteObject(p); }
     if (g_hover == B_LOG) fill_alpha(dc, r_logb, C_ACC, 40, 12);
-    /* window buttons */
-    if (g_hover == B_CLOSE) fill_alpha(dc, r_close, RGB(232, 72, 85), 200, 8);
-    if (g_hover == B_MIN) fill_alpha(dc, r_min, C_TILE, 255, 8);
-    { HPEN p = CreatePen(PS_SOLID, 2, C_TXT); HGDIOBJ o = SelectObject(dc, p);
+    /* window buttons: minimize, maximize/restore, close */
+    if (g_hover == B_CLOSE) fill_alpha(dc, r_close, RGB(232, 72, 85), 210, 8);
+    if (g_hover == B_MAX)   fill_alpha(dc, r_max, C_TILE, 255, 8);
+    if (g_hover == B_MIN)   fill_alpha(dc, r_min, C_TILE, 255, 8);
+    { HPEN p = CreatePen(PS_SOLID, 2, g_hover == B_CLOSE ? RGB(255, 255, 255) : C_TXT); HGDIOBJ o = SelectObject(dc, p);
       int cx = (r_close.left + r_close.right) / 2, cy = (r_close.top + r_close.bottom) / 2;
-      MoveToEx(dc, cx - 6, cy - 6, NULL); LineTo(dc, cx + 7, cy + 7); MoveToEx(dc, cx + 6, cy - 6, NULL); LineTo(dc, cx - 7, cy + 7);
-      cx = (r_min.left + r_min.right) / 2; MoveToEx(dc, cx - 7, cy, NULL); LineTo(dc, cx + 8, cy);
-      SelectObject(dc, o); DeleteObject(p); }
-    /* title (asymmetric, top-left) */
-    RECT rt = {104, 34, 700, 84}; txt(dc, f_title, C_TXT, rt, L"Overfield Backup", DT_LEFT | DT_SINGLELINE);
+      MoveToEx(dc, cx - 5, cy - 5, NULL); LineTo(dc, cx + 6, cy + 6); MoveToEx(dc, cx + 5, cy - 5, NULL); LineTo(dc, cx - 6, cy + 6);
+      SelectObject(dc, o); DeleteObject(p);
+      HPEN p2 = CreatePen(PS_SOLID, 2, C_TXT); o = SelectObject(dc, p2);
+      HGDIOBJ ob0 = SelectObject(dc, GetStockObject(NULL_BRUSH));
+      cx = (r_max.left + r_max.right) / 2; cy = (r_max.top + r_max.bottom) / 2;
+      if (IsZoomed(h) || g_fullscreen) {
+          Rectangle(dc, cx - 5, cy - 3, cx + 4, cy + 6);
+          MoveToEx(dc, cx - 2, cy - 3, NULL); LineTo(dc, cx - 2, cy - 6); LineTo(dc, cx + 6, cy - 6); LineTo(dc, cx + 6, cy + 3); LineTo(dc, cx + 4, cy + 3);
+      } else {
+          Rectangle(dc, cx - 5, cy - 5, cx + 6, cy + 6);
+      }
+      cx = (r_min.left + r_min.right) / 2; MoveToEx(dc, cx - 6, cy + 1, NULL); LineTo(dc, cx + 7, cy + 1);
+      SelectObject(dc, ob0); SelectObject(dc, o); DeleteObject(p2); }
+    /* title (cleanly separated from status strip) */
+    RECT rt = {104, 18, WW - 530, 62}; txt(dc, f_title, C_TXT, rt, L"Overfield Backup", DT_LEFT | DT_SINGLELINE);
     { SIZE tw; SelectObject(dc, f_title); GetTextExtentPoint32W(dc, L"Overfield Backup", 16, &tw);
-      RECT rb = {104 + tw.cx + 12, 52, 104 + tw.cx + 220, 78}; txt(dc, f_small, C_MUTE, rb, L"by RozenCrimsonvale", DT_LEFT | DT_BOTTOM | DT_SINGLELINE); }
-    RECT rs = {106, 84, 700, 108}; txt(dc, f_small, C_MUTE, rs, L"Keep your OverField account. The official servers close on 8 Feb 2027.", DT_LEFT | DT_SINGLELINE);
+      RECT rb = {104 + tw.cx + 12, 34, 104 + tw.cx + 220, 56}; txt(dc, f_small, C_MUTE, rb, L"by RozenCrimsonvale", DT_LEFT | DT_BOTTOM | DT_SINGLELINE); }
+    RECT rs = {106, 62, WW - 530, 82}; txt(dc, f_small, C_MUTE, rs, L"Keep your OverField account. The official servers close on 8 Feb 2027.  (F11 = Fullscreen)", DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     { RECT t0 = r_tab0, t1 = r_tab1;
       fill_round(dc, t0, g_tab == 0 ? C_ACC : C_CARD, 18); if (g_tab) outline_round(dc, t0, C_LINE, 18);
       fill_round(dc, t1, g_tab == 1 ? C_ACC : C_CARD, 18); if (!g_tab) outline_round(dc, t1, C_LINE, 18);
@@ -2208,14 +2274,14 @@ static void paint(HWND h) {
       txt(dc, f_body, g_tab == 1 ? RGB(255, 255, 255) : C_TXT, t1, L"Play on Rozefield", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
       /* Compact percentage badge right beside "Play on Rozefield" */
       int pct_i = (int)(g_pct_shown + 0.5);
-      RECT rp = {WW - 200, 34, WW - 110, 70};
+      RECT rp = {WW - 222, 26, WW - 140, 62};
       fill_round(dc, rp, pct_i >= 100 ? RGB(224, 246, 232) : C_CARD, 18);
       outline_round(dc, rp, pct_i >= 100 ? C_OK : C_LINE, 18);
       wchar_t pcb[16]; swprintf(pcb, 16, L"%d%%", pct_i);
       txt(dc, f_h, pct_i >= 100 ? C_OK : (pct_i > 0 ? C_ACC : C_MUTE), rp, pcb, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (g_tab == 1) { paint_patch(dc); goto blit; }
 
-    /* Compact live status strip (y = 88..116) */
+    /* Compact live status strip (y = 86..110, cleanly below subtitle) */
     const wchar_t *st; COLORREF sc;
     switch (g_mode) {
     case M_STARTING: st = L"Starting the game"; sc = C_WARN; break;
@@ -2226,26 +2292,35 @@ static void paint(HWND h) {
     default: st = g_player[0] ? L"Ready to save" : L"Not started"; sc = C_MUTE;
     }
     int pulse = (g_mode == M_FETCH || g_mode == M_WATCH || g_mode == M_LOGIN) ? (int)(3 + 2 * sin(now / 260.0)) : 4;
-    circle(dc, 114, 102, pulse, sc);
+    circle(dc, 114, 98, pulse, sc);
     wchar_t nm[160], sline[320];
     if (g_player[0]) MultiByteToWideChar(CP_UTF8, 0, g_player, -1, nm, 160); else wcscpy(nm, L"No account yet");
     swprintf(sline, 320, L"%ls   |   %ls   |   %ld / %d look-ups", nm, st, (long)(g_fetch_got > NQUERY ? NQUERY : g_fetch_got), NQUERY);
-    RECT rst = {128, 90, WW - 36, 114}; txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    RECT rst = {128, 86, WW - 36, 110}; txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+    /* Responsive vertical split between Checklist card and Realms table card */
+    int content_top = 116, content_bot = WH - 118;
+    int avail_h = content_bot - content_top;
+    int cl_h = (int)(avail_h * 0.47);
+    if (cl_h < 236) cl_h = 236;
+    if (avail_h - cl_h - 8 < 260) cl_h = avail_h - 268;
+    if (cl_h < 210) cl_h = 210;
 
     /* Expanded Granular Account Checklist (8 cols x 5 rows = 40 separate items; ZERO combining; 0 = NO tick) */
-    RECT cl = {104, 120, WW - 36, 368}; fill_round(dc, cl, C_CARD, 18); outline_round(dc, cl, C_LINE, 18);
+    RECT cl = {104, content_top, WW - 36, content_top + cl_h}; fill_round(dc, cl, C_CARD, 18); outline_round(dc, cl, C_LINE, 18);
     int done_c = 0; for (int i = 0; i < NCHECK; i++) if (CHECKS[i].count > 0) done_c++;
     RECT rch = {cl.left + 14, cl.top + 6, cl.right - 14, cl.top + 28};
     txt(dc, f_h, RGB(40, 42, 54), rch, L"Account Checklist", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     wchar_t cnt[80]; swprintf(cnt, 80, L"%d of %d backed up  (0 = no tick, not counted)", done_c, NCHECK);
     txt(dc, f_small, RGB(110, 112, 126), rch, cnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    int cols = 8, gap = 5;
+    int cols = 8, rows = 5, gap = 5, rgap = 4;
     int tw = (cl.right - cl.left - 28 - (cols - 1) * gap) / cols;
-    int th = 39;
+    int th = (cl.bottom - (cl.top + 32) - 10 - (rows - 1) * rgap) / rows;
+    if (th < 32) th = 32;
     for (int i = 0; i < NCHECK; i++) {
         int c = i % cols, r = i / cols;
-        RECT t = {cl.left + 14 + c * (tw + gap), cl.top + 32 + r * (th + 4),
-                  cl.left + 14 + c * (tw + gap) + tw, cl.top + 32 + r * (th + 4) + th};
+        RECT t = {cl.left + 14 + c * (tw + gap), cl.top + 32 + r * (th + rgap),
+                  cl.left + 14 + c * (tw + gap) + tw, cl.top + 32 + r * (th + rgap) + th};
         int ok = CHECKS[i].count > 0;
         DWORD age = ok ? now - g_flash[i] : 99999;
         fill_round(dc, t, ok && age < 700 ? RGB(214, 244, 236) : C_TILE, 8);
@@ -2254,9 +2329,10 @@ static void paint(HWND h) {
         wchar_t lb[80], valb[32];
         MultiByteToWideChar(CP_UTF8, 0, CHECKS[i].label, -1, lb, 80);
         swprintf(valb, 32, L"%d", CHECKS[i].count);
-        RECT rl = {t.left + 10, t.top + 2, t.right - 20, t.top + 19};
+        int midy = t.top + (t.bottom - t.top) / 2;
+        RECT rl = {t.left + 10, t.top + 2, t.right - (ok ? 22 : 6), midy};
         txt(dc, f_small, ok ? RGB(36, 40, 52) : C_MUTE, rl, lb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        RECT rv = {t.left + 10, t.top + 19, t.right - 20, t.bottom - 2};
+        RECT rv = {t.left + 10, midy, t.right - (ok ? 22 : 6), t.bottom - 2};
         txt(dc, f_body, ok ? RGB(22, 130, 75) : RGB(180, 125, 45), rv, valb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         if (ok) {
             circle(dc, t.right - 11, (t.top + t.bottom) / 2, 7, C_OK);
@@ -2265,26 +2341,34 @@ static void paint(HWND h) {
     }
 
     /* Detailed Realms & Collections Table (every Global realm: Crystal, Document, Tape, Book, Collectible, File) */
-    RECT mc = {104, 376, WW - 36, WH - 122}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
+    RECT mc = {104, cl.bottom + 8, WW - 36, content_bot}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
     int done_r = 0; for (int i = 0; i < NTOUR; i++) if (!TOUR_UNRELEASED[i] && g_realms[i].total > 0) done_r++;
     RECT mh = {mc.left + 16, mc.top + 8, mc.right - 16, mc.top + 32};
     txt(dc, f_h, C_TXT, mh, L"Realms & Collections Detail", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     wchar_t mcnt[80]; swprintf(mcnt, 80, L"%d of %d realms backed up  (0 = no tick)", done_r, NTOUR_REAL);
     txt(dc, f_small, C_MUTE, mh, mcnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
-    /* Table column x-offsets inside mc */
+    /* Proportional table column x-offsets inside mc (scales smoothly to 1080p/1440p/4K) */
     int x0 = mc.left + 16;
-    int col_x[8] = { x0, x0 + 160, x0 + 250, x0 + 345, x0 + 430, x0 + 515, x0 + 620, x0 + 710 };
-    int col_w[8] = { 154, 86, 90, 80, 80, 100, 84, mc.right - 16 - (x0 + 710) };
+    int tbl_w = (mc.right - 16) - x0;
+    int cw[8] = {
+        (int)(tbl_w * 0.17), (int)(tbl_w * 0.10), (int)(tbl_w * 0.10), (int)(tbl_w * 0.09),
+        (int)(tbl_w * 0.09), (int)(tbl_w * 0.11), (int)(tbl_w * 0.09), 0
+    };
+    int col_x[8], acc = x0;
+    for (int c = 0; c < 7; c++) { col_x[c] = acc; acc += cw[c]; }
+    col_x[7] = acc; cw[7] = (mc.right - 16) - acc;
     const wchar_t *hdrs[8] = { L"Realm", L"Crystal", L"Document", L"Tape", L"Book", L"Collectible", L"File", L"Status" };
     RECT rhdr = {mc.left + 12, mc.top + 36, mc.right - 12, mc.top + 56};
     fill_round(dc, rhdr, C_TILE, 6);
     for (int c = 0; c < 8; c++) {
-        RECT hc = {col_x[c], rhdr.top, col_x[c] + col_w[c], rhdr.bottom};
+        RECT hc = {col_x[c], rhdr.top, col_x[c] + cw[c], rhdr.bottom};
         txt(dc, f_small, C_MUTE, hc, hdrs[c], (c == 0 ? DT_LEFT : DT_CENTER) | DT_VCENTER | DT_SINGLELINE);
     }
 
-    int row_y = mc.top + 60, row_h = 30;
+    int row_y = mc.top + 60;
+    int row_h = (mc.bottom - row_y - 8) / NTOUR_REAL;
+    if (row_h < 24) row_h = 24;
     for (int i = 0; i < NTOUR; i++) {
         if (TOUR_UNRELEASED[i]) continue; /* skip dev-unfinished Behaim Reverse / Cake Night on Global */
         struct realm_stat *rs = &g_realms[i];
@@ -2293,7 +2377,7 @@ static void paint(HWND h) {
         if (g_tour_state[i] == 1) fill_round(dc, rr, RGB(232, 248, 250), 6);
         else if (has_data) fill_round(dc, rr, RGB(246, 252, 248), 6);
         /* Realm name */
-        RECT c0 = {col_x[0], rr.top, col_x[0] + col_w[0], rr.bottom};
+        RECT c0 = {col_x[0], rr.top, col_x[0] + cw[0], rr.bottom};
         txt(dc, f_small, has_data ? C_TXT : C_MUTE, c0, TOUR_NAME[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         /* 6 collection columns: Crystal(8), Document(1), Tape(4), Book(5), Collectible(2), File(6) */
         int vals[6] = { rs->crystal, rs->doc, rs->tape, rs->book, rs->coll, rs->file };
@@ -2301,11 +2385,11 @@ static void paint(HWND h) {
             wchar_t nb[24];
             if (TOUR[i] == 9999 && k == 0 && rs->furniture > 0) swprintf(nb, 24, L"%d (Furn:%d)", vals[k], rs->furniture);
             else swprintf(nb, 24, L"%d", vals[k]);
-            RECT ck = {col_x[k + 1], rr.top, col_x[k + 1] + col_w[k + 1], rr.bottom};
+            RECT ck = {col_x[k + 1], rr.top, col_x[k + 1] + cw[k + 1], rr.bottom};
             txt(dc, f_small, vals[k] > 0 ? RGB(30, 40, 56) : RGB(176, 180, 192), ck, nb, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         /* Status column: green tick ONLY if total > 0 */
-        RECT cs = {col_x[7], rr.top, col_x[7] + col_w[7], rr.bottom};
+        RECT cs = {col_x[7], rr.top, col_x[7] + cw[7], rr.bottom};
         if (has_data) {
             int cx = cs.left + 22, cy = (cs.top + cs.bottom) / 2;
             circle(dc, cx, cy, 7, C_OK); tick(dc, cx, cy, RGB(255, 255, 255));
@@ -2345,6 +2429,14 @@ static void paint(HWND h) {
     pill(dc, r_main, 1, g_hover == B_MAIN, !(g_mode == M_STARTING || g_mode == M_LOGIN || g_mode == M_FETCH) || (g_mode == M_WATCH), ml);
 
 blit:
+    /* Subtle bottom-right resize grip when windowed */
+    if (!IsZoomed(h) && !g_fullscreen) {
+        HPEN gp = CreatePen(PS_SOLID, 1, RGB(180, 186, 198)); HGDIOBJ og = SelectObject(dc, gp);
+        for (int k = 0; k < 3; k++) {
+            MoveToEx(dc, WW - 5 - k * 4, WH - 3, NULL); LineTo(dc, WW - 3, WH - 5 - k * 4);
+        }
+        SelectObject(dc, og); DeleteObject(gp);
+    }
     BitBlt(wdc, 0, 0, WW, WH, dc, 0, 0, SRCCOPY);
     SelectObject(dc, ob); DeleteObject(bb); DeleteDC(dc);
     EndPaint(h, &ps);
@@ -2372,6 +2464,7 @@ static void rebackup(void) {
 static int hit(int x, int y) {
     POINT pt = {x, y};
     if (PtInRect(&r_close, pt)) return B_CLOSE;
+    if (PtInRect(&r_max, pt)) return B_MAX;
     if (PtInRect(&r_min, pt)) return B_MIN;
     if (PtInRect(&r_tab0, pt)) return B_TAB0;
     if (PtInRect(&r_tab1, pt)) return B_TAB1;
@@ -2401,6 +2494,10 @@ static int hit(int x, int y) {
 static void on_click(int b) {
     switch (b) {
     case B_CLOSE: PostMessageW(g_win, WM_CLOSE, 0, 0); break;
+    case B_MAX:
+        if (g_fullscreen) toggle_fullscreen(g_win);
+        else ShowWindow(g_win, IsZoomed(g_win) ? SW_RESTORE : SW_MAXIMIZE);
+        break;
     case B_MIN: ShowWindow(g_win, SW_MINIMIZE); break;
     case B_MAIN:
         if (g_mode == M_IDLE && !g_player[0]) { if (find_launcher()) start_reconnect(); else start_backup(); }
@@ -2430,6 +2527,44 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_PAINT: paint(h); return 0;
     case WM_ERASEBKGND: return 1;
+    case WM_NCCALCSIZE:
+        if (w == TRUE) {
+            if (IsZoomed(h) && !g_fullscreen) {
+                NCCALCSIZE_PARAMS *ncp = (NCCALCSIZE_PARAMS *)l;
+                int bx = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                int by = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                ncp->rgrc[0].left += bx; ncp->rgrc[0].right -= bx;
+                ncp->rgrc[0].top += by;  ncp->rgrc[0].bottom -= by;
+            }
+            return 0;
+        }
+        break;
+    case WM_GETMINMAXINFO: {
+        MINMAXINFO *mm = (MINMAXINFO *)l;
+        mm->ptMinTrackSize.x = MIN_WW;
+        mm->ptMinTrackSize.y = MIN_WH;
+        MONITORINFO mi = { sizeof(mi) };
+        if (GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi)) {
+            RECT r = g_fullscreen ? mi.rcMonitor : mi.rcWork;
+            mm->ptMaxPosition.x = r.left - mi.rcMonitor.left;
+            mm->ptMaxPosition.y = r.top - mi.rcMonitor.top;
+            mm->ptMaxSize.x = r.right - r.left;
+            mm->ptMaxSize.y = r.bottom - r.top;
+        }
+        return 0; }
+    case WM_SIZE: {
+        int nw = LOWORD(l), nh = HIWORD(l);
+        if (w != SIZE_MINIMIZED && nw > 0 && nh > 0) {
+            update_layout(nw, nh);
+            if (w == SIZE_MAXIMIZED || g_fullscreen) SetWindowRgn(h, NULL, TRUE);
+            else SetWindowRgn(h, CreateRoundRectRgn(0, 0, nw + 1, nh + 1, 16, 16), TRUE);
+            InvalidateRect(h, NULL, FALSE);
+        }
+        return 0; }
+    case WM_KEYDOWN:
+        if (w == VK_F11) { toggle_fullscreen(h); return 0; }
+        if (w == VK_ESCAPE && g_fullscreen) { toggle_fullscreen(h); return 0; }
+        break;
     case WM_CTLCOLOREDIT: { static HBRUSH fb; if (!fb) fb = CreateSolidBrush(C_TILE); SetTextColor((HDC)w, C_TXT); SetBkColor((HDC)w, C_TILE); return (LRESULT)fb; }
     case WM_TIMER: {
         static int tk; if (tk++ % 33 == 0) g_game_running = find_launcher() != 0;
@@ -2440,7 +2575,19 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         LRESULT r = DefWindowProcW(h, m, w, l);
         if (r == HTCLIENT) {
             POINT pt = {(short)LOWORD(l), (short)HIWORD(l)}; ScreenToClient(h, &pt);
-            if (pt.y < 120 && hit(pt.x, pt.y) == B_NONE && pt.x > 72) return HTCAPTION;
+            if (!IsZoomed(h) && !g_fullscreen) {
+                const int b = 8;
+                int left = pt.x < b, right = pt.x >= WW - b, top = pt.y < b, bot = pt.y >= WH - b;
+                if (top && left) return HTTOPLEFT;
+                if (top && right) return HTTOPRIGHT;
+                if (bot && left) return HTBOTTOMLEFT;
+                if (bot && right) return HTBOTTOMRIGHT;
+                if (left) return HTLEFT;
+                if (right) return HTRIGHT;
+                if (top) return HTTOP;
+                if (bot) return HTBOTTOM;
+            }
+            if (pt.y < 86 && hit(pt.x, pt.y) == B_NONE && pt.x > 72) return HTCAPTION;
         }
         return r; }
     case WM_MOUSEMOVE: {
@@ -2491,13 +2638,16 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     f_small = CreateFontW(-13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     f_btn = CreateFontW(-20, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Bahnschrift SemiBold");
 
+    update_layout(INIT_WW, INIT_WH);
     WNDCLASSW wc = {0}; wc.lpfnWndProc = WndProc; wc.hInstance = hi; wc.lpszClassName = L"RozefieldBackup";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
     RegisterClassW(&wc);
-    g_win = CreateWindowExW(WS_EX_APPWINDOW, L"RozefieldBackup", L"Overfield Backup", WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU,
+    g_win = CreateWindowExW(WS_EX_APPWINDOW, L"RozefieldBackup", L"Overfield Backup",
+                            WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
                             (GetSystemMetrics(SM_CXSCREEN) - WW) / 2, (GetSystemMetrics(SM_CYSCREEN) - WH) / 2, WW, WH, NULL, NULL, hi, NULL);
     SetWindowRgn(g_win, CreateRoundRectRgn(0, 0, WW + 1, WH + 1, 16, 16), TRUE);
-    g_psrv = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 124, 436, 520, 34, g_win, NULL, hi, NULL);
+    g_psrv = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 124, 436, WW - 184, 34, g_win, NULL, hi, NULL);
+    update_layout(WW, WH);
     SendMessageW(g_psrv, WM_SETFONT, (WPARAM)f_body, TRUE); SendMessageW(g_psrv, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(8, 8));
     SendMessageW(g_psrv, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)L"Invite code RZ-XXXX-XXX, or an address like word-word.gl.at.ply.gg:12345");
     ShowWindow(g_win, show); UpdateWindow(g_win);

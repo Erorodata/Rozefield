@@ -2,7 +2,7 @@
 
 `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` **91.67%**
 
-| Area | Before (2026-11-26) | Now (2026-11-29) | Done / Total |
+| Area | Before (2026-11-26) | Now (2026-11-30) | Done / Total |
 |---|---:|---:|---:|
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
@@ -120,7 +120,7 @@ OverField preservation: run the game on your own server after the official one c
 
 ![Rozefield progress chart](docs/progress.png)
 
-_Updated 2026-11-29 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
+_Updated 2026-11-30 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
 
 ## About
 
