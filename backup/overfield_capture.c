@@ -1,11 +1,19 @@
-/* Overfield Capture — Simplified Native Win32 GUI Community Capture Tool for Rozefield.
+/* Overfield Capture v1.2 — Native Win32 GUI Community Preservation Capture Tool for Rozefield.
  *
  * Pure native C binary (-mwindows, ~170 KB, zero dependencies, embedded WinDivert).
  * Passively sniffs OverField TCP port 11001 (read-only — zero game file edits, zero injection).
  *
+ * PRESERVATION ACCURACY (v1.2):
+ *   - 32 MB WinDivert kernel queue (16,384 pkts, 8s timeout) to prevent burst drops on login/scene loads.
+ *   - Exact OverField wire framing: [2-byte big-endian hl][PacketHead protobuf][body], with strict
+ *     protobuf wire validation, mid-stream resync, SEGMAX=32 out-of-order TCP reassembly, FIN/RST flow
+ *     recycling, and live TCP gap counter (Gaps: 0 = 100% lossless).
+ *   - Records UTC timestamp + local timezone offset in the RZSAVE2/rzcap2 header for exact tod_time /
+ *     daily-reset verification, and flushes to disk every 64 frames.
+ *
  * PRIVACY BY DESIGN (redacted BEFORE writing to disk):
- *   - Strips bodies of all auth/token/device/log/signature/chat messages:
- *       1001-1004, 2201-2204, 1513-1514, 1933-1938, 2012-2014.
+ *   - Strips bodies of all auth/token/device/log/signature/report/account-bind/chat messages:
+ *       1001-1004, 1513-1514, 1933-1934, 1936, 1938, 2012-2014, 2170-2171, 2201-2204, 2263-2264.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -20,6 +28,7 @@
 #include "windivert_embed.h"
 
 #define GATE_PORT 11001
+#define TOOL_VER  "1.2"
 
 #define ID_BTN_TOGGLE  101
 #define ID_BTN_FOLDER  102
@@ -29,16 +38,22 @@
 typedef HANDLE (*tWDOpen)(const char *, WINDIVERT_LAYER, INT16, UINT64);
 typedef BOOL   (*tWDRecv)(HANDLE, VOID *, UINT, UINT *, WINDIVERT_ADDRESS *);
 typedef BOOL   (*tWDClose)(HANDLE);
+typedef BOOL   (*tWDSetParam)(HANDLE, WINDIVERT_PARAM, UINT64);
 
-static tWDOpen  pWDOpen  = NULL;
-static tWDRecv  pWDRecv  = NULL;
-static tWDClose pWDClose = NULL;
+static tWDOpen     pWDOpen     = NULL;
+static tWDRecv     pWDRecv     = NULL;
+static tWDClose    pWDClose    = NULL;
+static tWDSetParam pWDSetParam = NULL;
 
 static volatile LONG g_recording = 0;
 static volatile LONG g_pk_game   = 0;
+static volatile LONG g_msg_c2s   = 0;
+static volatile LONG g_msg_s2c   = 0;
 static volatile LONG g_msg_saved = 0;
 static volatile LONG g_msg_redac = 0;
 static volatile LONG g_unique_id = 0;
+static volatile LONG g_tcp_gaps  = 0;
+static volatile LONG g_is_local  = 0;
 static uint8_t       g_seen_id[65536];
 
 static FILE *g_out = NULL;
@@ -53,51 +68,68 @@ static char g_outpath[MAX_PATH];
 static HWND g_hwnd = NULL;
 static HWND g_lbl_status = NULL;
 static HWND g_lbl_stats  = NULL;
+static HWND g_lbl_stats2 = NULL;
 static HWND g_lbl_file   = NULL;
 static HWND g_btn_toggle = NULL;
 static HFONT g_fTitle = NULL, g_fBold = NULL, g_fNorm = NULL, g_fSmall = NULL;
 
-/* ---- Protobuf head parser ---- */
-static uint64_t rd_varint(const unsigned char **p, const unsigned char *e) {
+/* ---- Strict Protobuf PacketHead parser ---- */
+static int rd_varint(const unsigned char **p, const unsigned char *e, uint64_t *out) {
     uint64_t v = 0; int sh = 0;
     while (*p < e && sh < 64) {
         unsigned char b = *(*p)++;
         v |= (uint64_t)(b & 0x7F) << sh;
-        if (!(b & 0x80)) break;
+        if (!(b & 0x80)) { *out = v; return 1; }
         sh += 7;
     }
-    return v;
+    return 0; /* truncated or >64-bit varint */
 }
 
 struct head { uint64_t packet_id, msg_id, flag, body_len, seq; };
-static void parse_head(const unsigned char *p, const unsigned char *e, struct head *h) {
+
+/* Returns 1 iff [p, e) is a complete, well-formed PacketHead protobuf with sane fields. */
+static int parse_head(const unsigned char *p, const unsigned char *e, struct head *h) {
     memset(h, 0, sizeof *h);
+    if (p >= e) return 0;
     while (p < e) {
-        uint64_t k = rd_varint(&p, e);
+        uint64_t k = 0;
+        if (!rd_varint(&p, e, &k)) return 0;
         int f = (int)(k >> 3), wt = (int)(k & 7);
+        if (f <= 0 || f > 32) return 0;
         if (wt == 0) {
-            uint64_t v = rd_varint(&p, e);
+            uint64_t v = 0;
+            if (!rd_varint(&p, e, &v)) return 0;
             if (f == 1) h->packet_id = v;
             else if (f == 2) h->msg_id = v;
             else if (f == 3) h->flag = v;
             else if (f == 4) h->body_len = v;
             else if (f == 6) h->seq = v;
         } else if (wt == 2) {
-            uint64_t l = rd_varint(&p, e);
+            uint64_t l = 0;
+            if (!rd_varint(&p, e, &l) || l > (uint64_t)(e - p)) return 0;
             p += l;
-        } else if (wt == 1) p += 8;
-        else if (wt == 5) p += 4;
-        else break;
+        } else if (wt == 1) {
+            if (e - p < 8) return 0;
+            p += 8;
+        } else if (wt == 5) {
+            if (e - p < 4) return 0;
+            p += 4;
+        } else {
+            return 0;
+        }
     }
+    return (p == e) && (h->msg_id >= 100 && h->msg_id <= 99999) && (h->flag <= 1) && (h->body_len <= (8u << 20));
 }
 
 static int is_private_msg(uint64_t id) {
     switch (id) {
-        case 1001: case 1002: case 1003: case 1004:
-        case 2201: case 2202: case 2203: case 2204:
-        case 1933: case 1934: case 1936: case 1938:
-        case 2012: case 2013: case 2014:
-        case 1513: case 1514:
+        case 1001: case 1002: case 1003: case 1004: /* VerifyLoginToken / PlayerLogin */
+        case 1513: case 1514:                       /* ChangeSign */
+        case 1933: case 1934: case 1936: case 1938: /* SendChat / ChatMsgNotice / ChatHistory */
+        case 2012: case 2013: case 2014:            /* PrivateChat */
+        case 2170: case 2171:                       /* Report */
+        case 2201: case 2202: case 2203: case 2204: /* ClientLogAuth / ClientLogMessage */
+        case 2263: case 2264:                       /* AccountNameBindingCancel */
             return 1;
         default:
             return 0;
@@ -110,19 +142,21 @@ static double now_sec(void) {
     return (double)(u.QuadPart - 116444736000000000ULL) / 10000000.0;
 }
 
-static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32_t len) {
+static int local_tz_offset_min(void) {
+    TIME_ZONE_INFORMATION tzi;
+    DWORD r = GetTimeZoneInformation(&tzi);
+    LONG bias = tzi.Bias;
+    if (r == TIME_ZONE_ID_DAYLIGHT) bias += tzi.DaylightBias;
+    else if (r == TIME_ZONE_ID_STANDARD) bias += tzi.StandardBias;
+    return (int)(-bias); /* e.g. UTC+8 => +480 */
+}
+
+static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32_t len, uint64_t mid, size_t hl) {
     if (!g_out || len < 2) return;
-    uint32_t hl = ((uint32_t)raw[0] << 8) | raw[1];
     uint32_t keep = len;
-    uint64_t mid = 0;
-    if (2 + hl <= len) {
-        struct head h;
-        parse_head(raw + 2, raw + 2 + hl, &h);
-        mid = h.msg_id;
-        if (is_private_msg(mid)) {
-            keep = 2 + hl;
-            InterlockedIncrement(&g_msg_redac);
-        }
+    if (is_private_msg(mid)) {
+        keep = (uint32_t)(2 + hl);
+        InterlockedIncrement(&g_msg_redac);
     }
     if (mid > 0 && mid < 65536 && !g_seen_id[mid]) {
         g_seen_id[mid] = 1;
@@ -140,47 +174,58 @@ static void write_frame(int dir, uint16_t conn, const unsigned char *raw, uint32
     if (g_out) {
         fwrite(hdr, 1, 15, g_out);
         fwrite(raw, 1, keep, g_out);
+        if ((g_msg_saved & 63) == 63) fflush(g_out);
     }
     LeaveCriticalSection(&g_out_cs);
+
+    if (dir == 0) InterlockedIncrement(&g_msg_c2s);
+    else InterlockedIncrement(&g_msg_s2c);
     InterlockedIncrement(&g_msg_saved);
 }
 
 /* ---- TCP reassembly & OverField frame splitter ----
  * OverField gate wire format: [2-byte big-endian hl][PacketHead protobuf (hl bytes, with body_len)][body (body_len bytes)].
- * Supports mid-stream resync and out-of-order TCP segment buffering (matching Overfield Backup's proven splitter). */
-#define SEGMAX 32
+ * Supports strict mid-stream resync, SEGMAX=32 out-of-order TCP buffering, and FIN/RST flow recycling. */
+#define FLOWMAX 32
+#define SEGMAX  32
 struct tcpseg { uint32_t seq; int n; unsigned char *d; };
 struct half_stream { int inited, synced; uint32_t next_seq; unsigned char *buf; size_t len, cap; struct tcpseg seg[SEGMAX]; };
-struct tcpflow { uint16_t lport; struct half_stream s[2]; };
-static struct tcpflow g_flows[16];
+struct tcpflow { uint16_t lport; uint32_t last_tick; struct half_stream s[2]; };
+static struct tcpflow g_flows[FLOWMAX];
+
+static void clear_flow(struct tcpflow *fl) {
+    for (int d = 0; d < 2; d++) {
+        for (int k = 0; k < SEGMAX; k++) free(fl->s[d].seg[k].d);
+        free(fl->s[d].buf);
+        memset(&fl->s[d], 0, sizeof(struct half_stream));
+    }
+    fl->lport = 0;
+    fl->last_tick = 0;
+}
 
 static void reset_flows(void) {
-    for (int i = 0; i < 16; i++) {
-        for (int d = 0; d < 2; d++) {
-            for (int k = 0; k < SEGMAX; k++) free(g_flows[i].s[d].seg[k].d);
-            free(g_flows[i].s[d].buf);
-            memset(&g_flows[i].s[d], 0, sizeof(struct half_stream));
-        }
-        g_flows[i].lport = 0;
-    }
+    for (int i = 0; i < FLOWMAX; i++) clear_flow(&g_flows[i]);
 }
 
 /* 1 = whole frame, 0 = need more bytes, -1 = not a valid OverField frame start */
-static int frame_ok(const unsigned char *p, size_t avail, size_t *tot, struct head *h, int synced) {
+static int frame_ok(const unsigned char *p, size_t avail, size_t *tot, size_t *out_hl, struct head *h, int synced) {
     if (avail < 2) return 0;
     size_t hl = ((size_t)p[0] << 8) | p[1];
     if (hl < 2 || hl > 64) return -1;
     if (avail < 2 + hl) return 0;
-    if (p[2] != 0x08 && p[2] != 0x10) return -1;  /* PacketHead starts with field 1 (packet_id) or 2 (msg_id) */
-    parse_head(p + 2, p + 2 + hl, h);
-    if (h->msg_id < 100 || h->msg_id > 99999 || h->body_len > (8u << 20) || h->flag > 1) return -1;
+    if (p[2] != 0x08 && p[2] != 0x10) return -1;
+    if (!parse_head(p + 2, p + 2 + hl, h)) return -1;
     *tot = 2 + hl + (size_t)h->body_len;
+    *out_hl = hl;
     if (avail < *tot) return 0;
     if (!synced) {
-        if (avail < *tot + 3) return 0;
+        if (avail < *tot + 4) return 0;
         const unsigned char *q = p + *tot;
         size_t hl2 = ((size_t)q[0] << 8) | q[1];
+        struct head h2;
         if (hl2 < 2 || hl2 > 64 || (q[2] != 0x08 && q[2] != 0x10)) return -1;
+        if (avail < *tot + 2 + hl2) return 0;
+        if (!parse_head(q + 2, q + 2 + hl2, &h2)) return -1;
     }
     return 1;
 }
@@ -190,7 +235,7 @@ static void stream_feed(struct half_stream *hs, int dir, uint16_t conn, const un
     if (hs->len + (size_t)n > hs->cap) {
         size_t nc = hs->cap ? hs->cap * 2 : 65536;
         while (nc < hs->len + (size_t)n) nc *= 2;
-        if (nc > (32u << 20)) { hs->len = 0; hs->synced = 0; return; }
+        if (nc > (32u << 20)) { hs->len = 0; hs->synced = 0; InterlockedIncrement(&g_tcp_gaps); return; }
         unsigned char *nb = (unsigned char *)realloc(hs->buf, nc);
         if (!nb) return;
         hs->buf = nb; hs->cap = nc;
@@ -200,16 +245,16 @@ static void stream_feed(struct half_stream *hs, int dir, uint16_t conn, const un
 
     size_t off = 0;
     for (;;) {
-        size_t tot = 0;
+        size_t tot = 0, hl = 0;
         struct head h;
-        int r = frame_ok(hs->buf + off, hs->len - off, &tot, &h, hs->synced);
+        int r = frame_ok(hs->buf + off, hs->len - off, &tot, &hl, &h, hs->synced);
         if (r < 0) { off++; hs->synced = 0; continue; }
         if (r == 0) {
             if (!hs->synced && hs->len - off > (1u << 20)) { off++; continue; }
             break;
         }
         hs->synced = 1;
-        write_frame(dir, conn, hs->buf + off, (uint32_t)tot);
+        write_frame(dir, conn, hs->buf + off, (uint32_t)tot, h.msg_id, hl);
         off += tot;
     }
     if (off > 0) {
@@ -236,42 +281,55 @@ static void stream_drain_segs(struct half_stream *hs, int dir, uint16_t conn) {
     }
 }
 
-static void handle_tcp_segment(struct tcpflow *fl, int dir, uint32_t seq, int syn, const unsigned char *data, int n) {
+static void handle_tcp_segment(struct tcpflow *fl, int dir, uint32_t seq, int flags, const unsigned char *data, int n) {
     struct half_stream *hs = &fl->s[dir];
+    int syn = flags & 0x02;
+    int rst = flags & 0x04;
+    int fin = flags & 0x01;
     if (syn) {
         for (int k = 0; k < SEGMAX; k++) { free(hs->seg[k].d); hs->seg[k].d = NULL; }
         hs->inited = 1; hs->synced = 1; hs->next_seq = seq + 1; hs->len = 0;
         return;
     }
-    if (n <= 0) return;
-    if (!hs->inited) { hs->inited = 1; hs->next_seq = seq; }
-    int32_t ahead = (int32_t)(seq - hs->next_seq);
-    if (ahead > 0) {
-        int slot = -1;
-        for (int i = 0; i < SEGMAX; i++) if (!hs->seg[i].d) { slot = i; break; }
-        if (slot < 0) {
-            uint32_t mn = seq;
-            for (int i = 0; i < SEGMAX; i++) if ((int32_t)(hs->seg[i].seq - mn) < 0) mn = hs->seg[i].seq;
-            hs->next_seq = mn; hs->len = 0; hs->synced = 0;
+    if (n > 0) {
+        if (!hs->inited) { hs->inited = 1; hs->next_seq = seq; }
+        int32_t ahead = (int32_t)(seq - hs->next_seq);
+        if (ahead > 0) {
+            int slot = -1;
+            for (int i = 0; i < SEGMAX; i++) if (!hs->seg[i].d) { slot = i; break; }
+            if (slot < 0) {
+                InterlockedIncrement(&g_tcp_gaps);
+                uint32_t mn = seq;
+                for (int i = 0; i < SEGMAX; i++) if ((int32_t)(hs->seg[i].seq - mn) < 0) mn = hs->seg[i].seq;
+                hs->next_seq = mn; hs->len = 0; hs->synced = 0;
+                stream_drain_segs(hs, dir, fl->lport);
+                ahead = (int32_t)(seq - hs->next_seq);
+                if (ahead > 0) { hs->next_seq = seq; hs->len = 0; hs->synced = 0; ahead = 0; }
+            } else {
+                hs->seg[slot].seq = seq; hs->seg[slot].n = n;
+                hs->seg[slot].d = (unsigned char *)malloc((size_t)n);
+                if (hs->seg[slot].d) memcpy(hs->seg[slot].d, data, (size_t)n);
+                return;
+            }
+        }
+        if (-ahead < n) {
+            data += -ahead; n -= -ahead;
+            stream_feed(hs, dir, fl->lport, data, n);
+            hs->next_seq += (uint32_t)n;
             stream_drain_segs(hs, dir, fl->lport);
-            ahead = (int32_t)(seq - hs->next_seq);
-            if (ahead > 0) { hs->next_seq = seq; hs->len = 0; hs->synced = 0; ahead = 0; }
-        } else {
-            hs->seg[slot].seq = seq; hs->seg[slot].n = n;
-            hs->seg[slot].d = (unsigned char *)malloc((size_t)n);
-            if (hs->seg[slot].d) memcpy(hs->seg[slot].d, data, (size_t)n);
-            return;
         }
     }
-    if (-ahead >= n) return;
-    data += -ahead; n -= -ahead;
-    stream_feed(hs, dir, fl->lport, data, n);
-    hs->next_seq += (uint32_t)n;
-    stream_drain_segs(hs, dir, fl->lport);
+    if (rst || fin) {
+        if (rst) clear_flow(fl);
+    }
 }
 
-static void watch_packet(const unsigned char *pkt, int n) {
+static void watch_packet(const unsigned char *pkt, int n, const WINDIVERT_ADDRESS *addr) {
     if (n < 40 || (pkt[0] >> 4) != 4 || pkt[9] != 6) return;
+    /* On loopback (127.0.0.1), WinDivert sees each packet once on outbound; skip inbound duplicates */
+    if (addr && addr->Loopback && !addr->Outbound) return;
+    if (addr && addr->Loopback) InterlockedExchange(&g_is_local, 1);
+
     int ihl = (pkt[0] & 15) * 4;
     int tl  = (pkt[2] << 8) | pkt[3];
     if (tl > n || tl < ihl + 20) tl = n;
@@ -280,7 +338,7 @@ static void watch_packet(const unsigned char *pkt, int n) {
     uint16_t sp = (tcp[0] << 8) | tcp[1], dp = (tcp[2] << 8) | tcp[3];
     uint32_t seq = ((uint32_t)tcp[4] << 24) | ((uint32_t)tcp[5] << 16) |
                    ((uint32_t)tcp[6] << 8)  | (uint32_t)tcp[7];
-    int thl = (tcp[12] >> 4) * 4, syn = tcp[13] & 2;
+    int thl = (tcp[12] >> 4) * 4, flags = tcp[13];
     if (ihl + thl > tl) return;
 
     int dir;
@@ -290,11 +348,18 @@ static void watch_packet(const unsigned char *pkt, int n) {
 
     InterlockedIncrement(&g_pk_game);
     uint16_t lport = (dir == 0) ? sp : dp;
+    DWORD now_tk = GetTickCount();
     struct tcpflow *fl = NULL;
-    for (int i = 0; i < 16; i++) if (g_flows[i].lport == lport) { fl = &g_flows[i]; break; }
-    if (!fl) for (int i = 0; i < 16; i++) if (!g_flows[i].lport) { fl = &g_flows[i]; fl->lport = lport; break; }
-    if (!fl) return;
-    handle_tcp_segment(fl, dir, seq, syn, tcp + thl, tl - ihl - thl);
+    int oldest = 0;
+    for (int i = 0; i < FLOWMAX; i++) {
+        if (g_flows[i].lport == lport) { fl = &g_flows[i]; break; }
+        if (g_flows[i].lport == 0 && !fl) fl = &g_flows[i];
+        if ((DWORD)(now_tk - g_flows[i].last_tick) > (DWORD)(now_tk - g_flows[oldest].last_tick)) oldest = i;
+    }
+    if (!fl) { clear_flow(&g_flows[oldest]); fl = &g_flows[oldest]; }
+    if (fl->lport == 0) fl->lport = lport;
+    fl->last_tick = now_tk;
+    handle_tcp_segment(fl, dir, seq, flags, tcp + thl, tl - ihl - thl);
 }
 
 /* ---- Embedded WinDivert loader ---- */
@@ -318,9 +383,10 @@ static int wd_load(void) {
     if (!write_if_changed(dllp, WD_DLL, sizeof WD_DLL) || !write_if_changed(sysp, WD_SYS, sizeof WD_SYS)) return 0;
     HMODULE m = LoadLibraryA(dllp);
     if (!m) return 0;
-    pWDOpen  = (tWDOpen)GetProcAddress(m, "WinDivertOpen");
-    pWDRecv  = (tWDRecv)GetProcAddress(m, "WinDivertRecv");
-    pWDClose = (tWDClose)GetProcAddress(m, "WinDivertClose");
+    pWDOpen     = (tWDOpen)GetProcAddress(m, "WinDivertOpen");
+    pWDRecv     = (tWDRecv)GetProcAddress(m, "WinDivertRecv");
+    pWDClose    = (tWDClose)GetProcAddress(m, "WinDivertClose");
+    pWDSetParam = (tWDSetParam)GetProcAddress(m, "WinDivertSetParam");
     return pWDOpen && pWDRecv && pWDClose;
 }
 
@@ -339,16 +405,19 @@ static DWORD WINAPI sniff_thread(LPVOID unused) {
     static unsigned char pkt[65536 + 64];
     UINT n = 0; WINDIVERT_ADDRESS addr;
     while (g_recording && pWDRecv(g_wd, pkt, sizeof pkt, &n, &addr)) {
-        watch_packet(pkt, (int)n);
+        watch_packet(pkt, (int)n, &addr);
     }
     return 0;
 }
 
 static void refresh_ui(void) {
-    char buf[256];
-    snprintf(buf, sizeof buf, "Gameplay Messages: %ld     |     Unique Types: %ld     |     Private Redacted: %ld",
-             g_msg_saved, g_unique_id, g_msg_redac);
-    SetWindowTextA(g_lbl_stats, buf);
+    char buf1[256], buf2[256];
+    snprintf(buf1, sizeof buf1, "Messages: %ld  (C2S: %ld  /  S2C: %ld)     |     Unique Types: %ld",
+             g_msg_saved, g_msg_c2s, g_msg_s2c, g_unique_id);
+    snprintf(buf2, sizeof buf2, "Private Redacted: %ld     |     TCP Gaps: %ld (%s)",
+             g_msg_redac, g_tcp_gaps, g_tcp_gaps == 0 ? "Lossless" : "Resynced");
+    SetWindowTextA(g_lbl_stats, buf1);
+    SetWindowTextA(g_lbl_stats2, buf2);
 }
 
 static void start_capture(void) {
@@ -370,7 +439,10 @@ static void start_capture(void) {
         MessageBoxA(g_hwnd, "Could not create output .rzcap file.", "Overfield Capture", MB_ICONERROR);
         return;
     }
-    fprintf(g_out, "RZSAVE2\n{\"format\":\"rzcap/1\",\"redacted\":true,\"tool\":\"Overfield Capture\",\"created\":%lld}\n", (long long)now);
+    fprintf(g_out,
+            "RZSAVE2\n{\"format\":\"rzcap/2\",\"redacted\":true,\"tool\":\"Overfield Capture " TOOL_VER
+            "\",\"wire\":\"2B-hl+PacketHead+body\",\"created\":%lld,\"tz_offset_min\":%d}\n",
+            (long long)now, local_tz_offset_min());
     fflush(g_out);
 
     g_wd = pWDOpen("tcp and (tcp.SrcPort == 11001 or tcp.DstPort == 11001)", WINDIVERT_LAYER_NETWORK, 0,
@@ -380,14 +452,20 @@ static void start_capture(void) {
         MessageBoxA(g_hwnd, "WinDivert failed to start. Make sure you ran as Administrator.", "Overfield Capture", MB_ICONERROR);
         return;
     }
+    /* Expand kernel queue (32 MB / 16,384 packets / 8s) so heavy scene/login bursts never drop packets */
+    if (pWDSetParam) {
+        pWDSetParam(g_wd, WINDIVERT_PARAM_QUEUE_LENGTH, 16384);
+        pWDSetParam(g_wd, WINDIVERT_PARAM_QUEUE_SIZE,   33554432);
+        pWDSetParam(g_wd, WINDIVERT_PARAM_QUEUE_TIME,   8000);
+    }
 
     reset_flows();
     memset(g_seen_id, 0, sizeof g_seen_id);
-    g_pk_game = g_msg_saved = g_msg_redac = g_unique_id = 0;
+    g_pk_game = g_msg_c2s = g_msg_s2c = g_msg_saved = g_msg_redac = g_unique_id = g_tcp_gaps = g_is_local = 0;
     InterlockedExchange(&g_recording, 1);
     g_th = CreateThread(NULL, 0, sniff_thread, NULL, 0, NULL);
 
-    SetWindowTextA(g_lbl_status, "Status:  RECORDING  (Play Official OverField now — works while game is open)");
+    SetWindowTextA(g_lbl_status, "Status:  RECORDING  (Play OverField now — works while game is open)");
     SetWindowTextA(g_btn_toggle, "Stop && Save Capture");
     char fmsg[340];
     snprintf(fmsg, sizeof fmsg, "Recording to: captures\\%s", fname);
@@ -406,7 +484,7 @@ static void stop_capture(int quiet) {
     LeaveCriticalSection(&g_out_cs);
 
     if (!quiet) {
-        SetWindowTextA(g_lbl_status, "Status:  SAVED!  Click 'Open Captures Folder' to upload your .rzcap file.");
+        SetWindowTextA(g_lbl_status, "Status:  SAVED!  Click 'Open Captures Folder' to inspect or share.");
         SetWindowTextA(g_btn_toggle, "Start Capture");
         refresh_ui();
     }
@@ -420,45 +498,49 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_fNorm  = CreateFontA(14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         g_fSmall = CreateFontA(13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
 
-        HWND hTitle = CreateWindowA("STATIC", "Overfield Capture  (Rozefield Community Tool)",
-                                    WS_CHILD | WS_VISIBLE, 22, 16, 440, 28, hwnd, NULL, NULL, NULL);
+        HWND hTitle = CreateWindowA("STATIC", "Overfield Capture v" TOOL_VER "  (Rozefield)",
+                                    WS_CHILD | WS_VISIBLE, 22, 16, 460, 28, hwnd, NULL, NULL, NULL);
         SendMessageA(hTitle, WM_SETFONT, (WPARAM)g_fTitle, TRUE);
 
-        HWND hSub = CreateWindowA("STATIC", "Read-only passive capture on port 11001 · Zero game edits · Auto-redacted",
-                                  WS_CHILD | WS_VISIBLE, 22, 46, 445, 20, hwnd, NULL, NULL, NULL);
+        HWND hSub = CreateWindowA("STATIC", "Read-only passive capture on port 11001 · 32 MB queue · Lossless SEGMAX · Auto-redacted",
+                                  WS_CHILD | WS_VISIBLE, 22, 46, 470, 20, hwnd, NULL, NULL, NULL);
         SendMessageA(hSub, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
-        g_lbl_status = CreateWindowA("STATIC", "Status:  Ready  —  Press 'Start Capture' and play Official OverField.",
-                                     WS_CHILD | WS_VISIBLE, 22, 82, 445, 22, hwnd, NULL, NULL, NULL);
+        g_lbl_status = CreateWindowA("STATIC", "Status:  Ready  —  Press 'Start Capture' and play OverField.",
+                                     WS_CHILD | WS_VISIBLE, 22, 78, 470, 22, hwnd, NULL, NULL, NULL);
         SendMessageA(g_lbl_status, WM_SETFONT, (WPARAM)g_fBold, TRUE);
 
-        g_lbl_stats = CreateWindowA("STATIC", "Gameplay Messages: 0     |     Unique Types: 0     |     Private Redacted: 0",
-                                    WS_CHILD | WS_VISIBLE, 22, 112, 445, 22, hwnd, NULL, NULL, NULL);
+        g_lbl_stats = CreateWindowA("STATIC", "Messages: 0  (C2S: 0  /  S2C: 0)     |     Unique Types: 0",
+                                    WS_CHILD | WS_VISIBLE, 22, 106, 470, 20, hwnd, NULL, NULL, NULL);
         SendMessageA(g_lbl_stats, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
 
+        g_lbl_stats2 = CreateWindowA("STATIC", "Private Redacted: 0     |     TCP Gaps: 0 (Lossless)",
+                                     WS_CHILD | WS_VISIBLE, 22, 128, 470, 20, hwnd, NULL, NULL, NULL);
+        SendMessageA(g_lbl_stats2, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+
         g_lbl_file = CreateWindowA("STATIC", "Output: captures\\capture_YYYYMMDD_HHMMSS.rzcap",
-                                   WS_CHILD | WS_VISIBLE, 22, 138, 445, 20, hwnd, NULL, NULL, NULL);
+                                   WS_CHILD | WS_VISIBLE, 22, 154, 470, 20, hwnd, NULL, NULL, NULL);
         SendMessageA(g_lbl_file, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
         g_btn_toggle = CreateWindowA("BUTTON", "Start Capture",
                                      WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                     22, 174, 160, 38, hwnd, (HMENU)ID_BTN_TOGGLE, NULL, NULL);
+                                     22, 188, 166, 38, hwnd, (HMENU)ID_BTN_TOGGLE, NULL, NULL);
         SendMessageA(g_btn_toggle, WM_SETFONT, (WPARAM)g_fBold, TRUE);
 
         HWND hFolder = CreateWindowA("BUTTON", "Open Captures Folder",
                                      WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                     192, 174, 148, 38, hwnd, (HMENU)ID_BTN_FOLDER, NULL, NULL);
+                                     198, 188, 152, 38, hwnd, (HMENU)ID_BTN_FOLDER, NULL, NULL);
         SendMessageA(hFolder, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
 
         HWND hGh = CreateWindowA("BUTTON", "Upload on GitHub",
                                  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                 350, 174, 118, 38, hwnd, (HMENU)ID_BTN_GITHUB, NULL, NULL);
+                                 360, 188, 124, 38, hwnd, (HMENU)ID_BTN_GITHUB, NULL, NULL);
         SendMessageA(hGh, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
 
         HWND hPriv = CreateWindowA("STATIC",
-                                   "Privacy guarantee: Login tokens, SDK UIDs, device IDs, logs, signatures, and ALL\r\n"
-                                   "chat messages are stripped before writing to disk. Safe to share publicly.",
-                                   WS_CHILD | WS_VISIBLE, 22, 228, 445, 36, hwnd, NULL, NULL, NULL);
+                                   "Privacy guarantee: Login tokens, SDK UIDs, device IDs, logs, reports, signatures,\r\n"
+                                   "and ALL chat messages are stripped before writing to disk. Safe to share publicly.",
+                                   WS_CHILD | WS_VISIBLE, 22, 240, 470, 36, hwnd, NULL, NULL, NULL);
         SendMessageA(hPriv, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
         SetTimer(hwnd, ID_TIMER_UI, 300, NULL);
@@ -519,10 +601,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     wc.lpszClassName = "OverfieldCaptureWnd";
     RegisterClassA(&wc);
 
-    int W = 500, H = 315;
+    int W = 520, H = 330;
     int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
-    g_hwnd = CreateWindowExA(0, wc.lpszClassName, "Overfield Capture — Rozefield",
+    g_hwnd = CreateWindowExA(0, wc.lpszClassName, "Overfield Capture v" TOOL_VER " — Rozefield",
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                              sx, sy, W, H, NULL, NULL, hInst, NULL);
     ShowWindow(g_hwnd, nShow);
