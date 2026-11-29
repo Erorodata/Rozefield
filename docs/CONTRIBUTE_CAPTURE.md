@@ -1,8 +1,8 @@
-# Contribute Official Gameplay Captures (`Overfield Capture`)
+# Contribute Official Gameplay Captures (`Overfield Capture v1.2`)
 
 Help accelerate **Rozefield** preservation before the official OverField servers close (**8 Feb 2027**)!
 
-By contributing short gameplay captures with **`Overfield Capture.exe`** (lightweight `168 KB` native Windows GUI), the community can verify exact official reward tables, Hidden Chests, and mechanics much faster.
+By contributing short gameplay captures with **`Overfield.Capture.exe`** (standalone `172 KB` native Windows GUI — zero extra files), the community can verify exact official reward tables, Hidden Chests, and mechanics much faster.
 
 ---
 
@@ -10,23 +10,36 @@ By contributing short gameplay captures with **`Overfield Capture.exe`** (lightw
 
 | Guarantee | How It Works |
 |---|---|
-| **Zero Account Risk** | 100% read-only passive sniff on TCP port `11001` (embedded WinDivert). Never edits game files, never injects DLLs, never sends packets. |
-| **Automatic Redaction** | Login tokens, SDK UIDs, device IDs, client logs (`1001–1004`, `2201–2204`), personal signatures (`1513–1514`), and **all world/private chat messages** (`1933–1938`, `2012–2014`) have their bodies stripped **before writing to disk**. |
-| **Zero Setup Required** | Single standalone Windows GUI executable (`168 KB`). No Wireshark, no Npcap, no Python needed. Works even if Official OverField is already open! |
+| **Zero Account Risk** | 100% read-only passive sniff on TCP port `11001` (embedded WinDivert, 32 MB kernel queue). Never edits game files, never injects DLLs, never sends packets. |
+| **Automatic Redaction** | Login tokens, SDK UIDs, device IDs, client logs (`1001–1004`, `2201–2204`), personal signatures (`1513–1514`), reports & account-bind (`2170–2171`, `2263–2264`), and **all world/private chat messages** (`1933–1934`, `1936`, `1938`, `2012–2014`) have their bodies stripped **before writing to disk**. |
+| **Lossless & Lightweight** | Exact `[2B hl][PacketHead][body]` wire framing + `SEGMAX=32` TCP reassembly + live `TCP INTEGRITY` gap counter. Produces ~1–2 MB per 15 min (~30× smaller than raw `.pcapng`). Works even if Official OverField is already open! |
 
 ---
 
 ## How to Use (3 Clicks)
 
-1. **Download `Overfield-Capture.zip`** from the [Latest GitHub Release](https://github.com/Erorodata/Rozefield/releases/latest) and extract it anywhere.
-2. **Double-click `Overfield Capture.exe`** (click **Yes** on the Administrator prompt), then click **`Start Capture`** and play Official OverField as normal.
-3. Click **`Stop & Save Capture`** when finished:
+1. **Download `Overfield.Capture.exe`** directly from the [Latest GitHub Release (`capture-v1.2`)](https://github.com/Erorodata/Rozefield/releases/latest) — standalone single `.exe`, no extraction needed.
+2. **Double-click `Overfield.Capture.exe`** (click **Yes** on the Administrator prompt), click **`Start Capture`**, and play Official OverField as normal.
+3. Click **`Stop & Save`** when finished:
    - Click **`Open Captures Folder`** to find `captures\capture_YYYYMMDD_HHMMSS.rzcap`.
    - Click **`Upload on GitHub`** to open [GitHub Issues](https://github.com/Erorodata/Rozefield/issues) and drag & drop your `.rzcap` file (zip it if GitHub asks for `.zip`) with a short note of what you played!
 
-*(Optional)* Verify your `.rzcap` file locally before uploading:
+---
+
+## Inspecting, Tracing & Diffing Captures (`inspect_rzcap.py`)
+
 ```bash
+# 1. Summary, C2S/S2C counts, privacy audit & brand-new opcodes
 py devtools/inspect_rzcap.py captures/capture_YYYYMMDD_HHMMSS.rzcap
+
+# 2. Transaction tree: pairs each C2S Req with its S2C Rsp + Notices within 500ms
+py devtools/inspect_rzcap.py captures/capture_YYYYMMDD_HHMMSS.rzcap --tx [FILTER]
+
+# 3. Auto-harvest dungeon starts, rewards, instruments, campfires & unseen opcodes
+py devtools/inspect_rzcap.py captures/capture_YYYYMMDD_HHMMSS.rzcap --harvest [out.json]
+
+# 4. Field-by-field Official vs Local Rozefield transaction diff
+py devtools/inspect_rzcap.py --diff official.rzcap local.rzcap [FILTER]
 ```
 
 ---
