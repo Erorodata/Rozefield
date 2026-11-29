@@ -79,17 +79,10 @@ def main_data(ctx, req):
     ctx.server.__dict__.setdefault('seen_players', set()).add(p.s['player_id'])
     Q.login(p)
     _life_mod().daily_energy(p)
-    # Unlock Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) in World Selection (Para1=9001).
-    # The client checks quest_detail (p.s['quests']) for quest 9001 with QuestStatus_Finish.
-    q9001 = p.s.setdefault('quests', {}).get('9001')
-    if not q9001 or q9001.get('status') != 'QuestStatus_Finish':
-        p.s['quests']['9001'] = {
-            'questId': 9001,
-            'conditions': [{'conditionId': 10090011, 'progress': 1, 'status': 'QuestStatus_Finish'}],
-            'status': 'QuestStatus_Finish',
-            'completeCount': 1,
-            'bonusTimes': 1,
-        }
+    # Clean up any legacy synthetic 9001 quest entry (its fake conditionId 10090011 caused ConditionSystem NRE);
+    # Behaim - Reverse (Scene 4) and Cake - Night (Scene 6) are unlocked cleanly in overfield_native.dll.
+    if '9001' in (p.s.get('quests') or {}):
+        del p.s['quests']['9001']
         p.dirty = True
     ctx.reply(p.main_data())
     p.s['last_login'] = int(time.time())
