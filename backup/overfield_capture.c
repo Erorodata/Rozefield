@@ -67,11 +67,15 @@ static char g_outpath[MAX_PATH];
 
 static HWND g_hwnd = NULL;
 static HWND g_lbl_status = NULL;
-static HWND g_lbl_stats  = NULL;
-static HWND g_lbl_stats2 = NULL;
+static HWND g_lbl_c2s    = NULL;
+static HWND g_lbl_uniq   = NULL;
+static HWND g_lbl_redac  = NULL;
+static HWND g_lbl_gaps   = NULL;
 static HWND g_lbl_file   = NULL;
 static HWND g_btn_toggle = NULL;
-static HFONT g_fTitle = NULL, g_fBold = NULL, g_fNorm = NULL, g_fSmall = NULL;
+static HFONT g_fTitle = NULL, g_fSub = NULL, g_fBold = NULL, g_fVal = NULL, g_fNorm = NULL, g_fSmall = NULL;
+static HBRUSH g_brBg = NULL, g_brCard = NULL, g_brHdr = NULL;
+static int g_state = 0; /* 0 = Ready, 1 = Recording, 2 = Saved */
 
 /* ---- Strict Protobuf PacketHead parser ---- */
 static int rd_varint(const unsigned char **p, const unsigned char *e, uint64_t *out) {
@@ -411,13 +415,15 @@ static DWORD WINAPI sniff_thread(LPVOID unused) {
 }
 
 static void refresh_ui(void) {
-    char buf1[256], buf2[256];
-    snprintf(buf1, sizeof buf1, "Messages: %ld  (C2S: %ld  /  S2C: %ld)     |     Unique Types: %ld",
-             g_msg_saved, g_msg_c2s, g_msg_s2c, g_unique_id);
-    snprintf(buf2, sizeof buf2, "Private Redacted: %ld     |     TCP Gaps: %ld (%s)",
-             g_msg_redac, g_tcp_gaps, g_tcp_gaps == 0 ? "Lossless" : "Resynced");
-    SetWindowTextA(g_lbl_stats, buf1);
-    SetWindowTextA(g_lbl_stats2, buf2);
+    char b1[96], b2[64], b3[64], b4[64];
+    snprintf(b1, sizeof b1, "%ld  (%ld / %ld)", g_msg_saved, g_msg_c2s, g_msg_s2c);
+    snprintf(b2, sizeof b2, "%ld", g_unique_id);
+    snprintf(b3, sizeof b3, "%ld", g_msg_redac);
+    snprintf(b4, sizeof b4, "%ld  (%s)", g_tcp_gaps, g_tcp_gaps == 0 ? "Lossless" : "Resynced");
+    SetWindowTextA(g_lbl_c2s,   b1);
+    SetWindowTextA(g_lbl_uniq,  b2);
+    SetWindowTextA(g_lbl_redac, b3);
+    SetWindowTextA(g_lbl_gaps,  b4);
 }
 
 static void start_capture(void) {
@@ -463,14 +469,16 @@ static void start_capture(void) {
     memset(g_seen_id, 0, sizeof g_seen_id);
     g_pk_game = g_msg_c2s = g_msg_s2c = g_msg_saved = g_msg_redac = g_unique_id = g_tcp_gaps = g_is_local = 0;
     InterlockedExchange(&g_recording, 1);
+    g_state = 1;
     g_th = CreateThread(NULL, 0, sniff_thread, NULL, 0, NULL);
 
-    SetWindowTextA(g_lbl_status, "Status:  RECORDING  (Play OverField now — works while game is open)");
-    SetWindowTextA(g_btn_toggle, "Stop && Save Capture");
+    SetWindowTextA(g_lbl_status, "RECORDING  -  Play OverField now (works while game is open)");
+    SetWindowTextA(g_btn_toggle, "Stop && Save");
     char fmsg[340];
-    snprintf(fmsg, sizeof fmsg, "Recording to: captures\\%s", fname);
+    snprintf(fmsg, sizeof fmsg, "Saving to:  captures\\%s", fname);
     SetWindowTextA(g_lbl_file, fmsg);
     refresh_ui();
+    InvalidateRect(g_hwnd, NULL, TRUE);
 }
 
 static void stop_capture(int quiet) {
@@ -483,68 +491,155 @@ static void stop_capture(int quiet) {
     if (g_out) { fflush(g_out); fclose(g_out); g_out = NULL; }
     LeaveCriticalSection(&g_out_cs);
 
+    g_state = 2;
     if (!quiet) {
-        SetWindowTextA(g_lbl_status, "Status:  SAVED!  Click 'Open Captures Folder' to inspect or share.");
+        SetWindowTextA(g_lbl_status, "SAVED  -  Click 'Open Captures Folder' to inspect or share.");
         SetWindowTextA(g_btn_toggle, "Start Capture");
         refresh_ui();
+        InvalidateRect(g_hwnd, NULL, TRUE);
     }
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
-        g_fTitle = CreateFontA(22, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fBold  = CreateFontA(15, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fNorm  = CreateFontA(14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fSmall = CreateFontA(13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_brBg   = CreateSolidBrush(RGB(244, 246, 250));
+        g_brCard = CreateSolidBrush(RGB(255, 255, 255));
+        g_brHdr  = CreateSolidBrush(RGB(30, 36, 51));
 
+        g_fTitle = CreateFontA(-20, 0, 0, 0, FW_BOLD,     0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fSub   = CreateFontA(-12, 0, 0, 0, FW_NORMAL,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fBold  = CreateFontA(-14, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fVal   = CreateFontA(-15, 0, 0, 0, FW_BOLD,     0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fNorm  = CreateFontA(-13, 0, 0, 0, FW_NORMAL,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fSmall = CreateFontA(-12, 0, 0, 0, FW_NORMAL,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+
+        /* Header text (rendered over dark #1E2433 banner) */
         HWND hTitle = CreateWindowA("STATIC", "Overfield Capture v" TOOL_VER "  (Rozefield)",
-                                    WS_CHILD | WS_VISIBLE, 22, 16, 460, 28, hwnd, NULL, NULL, NULL);
+                                    WS_CHILD | WS_VISIBLE, 24, 16, 490, 26, hwnd, (HMENU)301, NULL, NULL);
         SendMessageA(hTitle, WM_SETFONT, (WPARAM)g_fTitle, TRUE);
 
-        HWND hSub = CreateWindowA("STATIC", "Read-only passive capture on port 11001 · 32 MB queue · Lossless SEGMAX · Auto-redacted",
-                                  WS_CHILD | WS_VISIBLE, 22, 46, 470, 20, hwnd, NULL, NULL, NULL);
-        SendMessageA(hSub, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+        HWND hSub = CreateWindowA("STATIC", "Passive port 11001 sniffer  |  32 MB queue  |  Lossless SEGMAX  |  Auto-redacted",
+                                  WS_CHILD | WS_VISIBLE, 24, 46, 510, 18, hwnd, (HMENU)302, NULL, NULL);
+        SendMessageA(hSub, WM_SETFONT, (WPARAM)g_fSub, TRUE);
 
-        g_lbl_status = CreateWindowA("STATIC", "Status:  Ready  —  Press 'Start Capture' and play OverField.",
-                                     WS_CHILD | WS_VISIBLE, 22, 78, 470, 22, hwnd, NULL, NULL, NULL);
+        /* Status line inside white card (x=20..540, y=90..236) */
+        g_lbl_status = CreateWindowA("STATIC", "Ready  -  Press 'Start Capture' and play OverField.",
+                                     WS_CHILD | WS_VISIBLE, 52, 104, 470, 22, hwnd, (HMENU)310, NULL, NULL);
         SendMessageA(g_lbl_status, WM_SETFONT, (WPARAM)g_fBold, TRUE);
 
-        g_lbl_stats = CreateWindowA("STATIC", "Messages: 0  (C2S: 0  /  S2C: 0)     |     Unique Types: 0",
-                                    WS_CHILD | WS_VISIBLE, 22, 106, 470, 20, hwnd, NULL, NULL, NULL);
-        SendMessageA(g_lbl_stats, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+        /* 2x2 clean telemetry grid inside white card */
+        HWND l1 = CreateWindowA("STATIC", "MESSAGES  (C2S / S2C)", WS_CHILD | WS_VISIBLE, 36, 138, 220, 16, hwnd, (HMENU)311, NULL, NULL);
+        HWND l2 = CreateWindowA("STATIC", "UNIQUE TYPES",          WS_CHILD | WS_VISIBLE, 290, 138, 120, 16, hwnd, (HMENU)312, NULL, NULL);
+        HWND l3 = CreateWindowA("STATIC", "PRIVATE REDACTED",      WS_CHILD | WS_VISIBLE, 415, 138, 120, 16, hwnd, (HMENU)313, NULL, NULL);
+        SendMessageA(l1, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+        SendMessageA(l2, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+        SendMessageA(l3, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
-        g_lbl_stats2 = CreateWindowA("STATIC", "Private Redacted: 0     |     TCP Gaps: 0 (Lossless)",
-                                     WS_CHILD | WS_VISIBLE, 22, 128, 470, 20, hwnd, NULL, NULL, NULL);
-        SendMessageA(g_lbl_stats2, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
+        g_lbl_c2s   = CreateWindowA("STATIC", "0  (0 / 0)", WS_CHILD | WS_VISIBLE, 36,  156, 230, 22, hwnd, (HMENU)314, NULL, NULL);
+        g_lbl_uniq  = CreateWindowA("STATIC", "0",          WS_CHILD | WS_VISIBLE, 290, 156, 110, 22, hwnd, (HMENU)315, NULL, NULL);
+        g_lbl_redac = CreateWindowA("STATIC", "0",          WS_CHILD | WS_VISIBLE, 415, 156, 110, 22, hwnd, (HMENU)316, NULL, NULL);
+        SendMessageA(g_lbl_c2s,   WM_SETFONT, (WPARAM)g_fVal, TRUE);
+        SendMessageA(g_lbl_uniq,  WM_SETFONT, (WPARAM)g_fVal, TRUE);
+        SendMessageA(g_lbl_redac, WM_SETFONT, (WPARAM)g_fVal, TRUE);
 
-        g_lbl_file = CreateWindowA("STATIC", "Output: captures\\capture_YYYYMMDD_HHMMSS.rzcap",
-                                   WS_CHILD | WS_VISIBLE, 22, 154, 470, 20, hwnd, NULL, NULL, NULL);
+        HWND l4 = CreateWindowA("STATIC", "TCP INTEGRITY:", WS_CHILD | WS_VISIBLE, 36, 190, 105, 18, hwnd, (HMENU)317, NULL, NULL);
+        g_lbl_gaps = CreateWindowA("STATIC", "0  (Lossless)", WS_CHILD | WS_VISIBLE, 142, 189, 160, 20, hwnd, (HMENU)318, NULL, NULL);
+        SendMessageA(l4,         WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+        SendMessageA(g_lbl_gaps, WM_SETFONT, (WPARAM)g_fBold,  TRUE);
+
+        g_lbl_file = CreateWindowA("STATIC", "Output:  captures\\capture_YYYYMMDD_HHMMSS.rzcap",
+                                   WS_CHILD | WS_VISIBLE, 36, 214, 490, 18, hwnd, (HMENU)319, NULL, NULL);
         SendMessageA(g_lbl_file, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
+        /* Action buttons */
         g_btn_toggle = CreateWindowA("BUTTON", "Start Capture",
                                      WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                     22, 188, 166, 38, hwnd, (HMENU)ID_BTN_TOGGLE, NULL, NULL);
+                                     20, 254, 174, 38, hwnd, (HMENU)ID_BTN_TOGGLE, NULL, NULL);
         SendMessageA(g_btn_toggle, WM_SETFONT, (WPARAM)g_fBold, TRUE);
 
         HWND hFolder = CreateWindowA("BUTTON", "Open Captures Folder",
                                      WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                     198, 188, 152, 38, hwnd, (HMENU)ID_BTN_FOLDER, NULL, NULL);
+                                     206, 254, 174, 38, hwnd, (HMENU)ID_BTN_FOLDER, NULL, NULL);
         SendMessageA(hFolder, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
 
         HWND hGh = CreateWindowA("BUTTON", "Upload on GitHub",
                                  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                 360, 188, 124, 38, hwnd, (HMENU)ID_BTN_GITHUB, NULL, NULL);
+                                 392, 254, 148, 38, hwnd, (HMENU)ID_BTN_GITHUB, NULL, NULL);
         SendMessageA(hGh, WM_SETFONT, (WPARAM)g_fNorm, TRUE);
 
+        /* Privacy footer */
         HWND hPriv = CreateWindowA("STATIC",
                                    "Privacy guarantee: Login tokens, SDK UIDs, device IDs, logs, reports, signatures,\r\n"
                                    "and ALL chat messages are stripped before writing to disk. Safe to share publicly.",
-                                   WS_CHILD | WS_VISIBLE, 22, 240, 470, 36, hwnd, NULL, NULL, NULL);
+                                   WS_CHILD | WS_VISIBLE, 22, 306, 518, 34, hwnd, (HMENU)320, NULL, NULL);
         SendMessageA(hPriv, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
         SetTimer(hwnd, ID_TIMER_UI, 300, NULL);
         return 0;
+    }
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hwnd, &ps);
+        RECT rc; GetClientRect(hwnd, &rc);
+
+        /* Page background */
+        FillRect(hdc, &rc, g_brBg);
+
+        /* Dark header banner */
+        RECT hdr = { 0, 0, rc.right, 76 };
+        FillRect(hdc, &hdr, g_brHdr);
+
+        /* White telemetry card with subtle border */
+        HPEN pen = CreatePen(PS_SOLID, 1, RGB(214, 221, 232));
+        HGDIOBJ oldP = SelectObject(hdc, pen);
+        HGDIOBJ oldB = SelectObject(hdc, g_brCard);
+        RoundRect(hdc, 20, 90, rc.right - 20, 240, 10, 10);
+
+        /* Subtle divider under status line */
+        HPEN div = CreatePen(PS_SOLID, 1, RGB(235, 239, 245));
+        SelectObject(hdc, div);
+        MoveToEx(hdc, 34, 130, NULL);
+        LineTo(hdc, rc.right - 34, 130);
+
+        /* Status indicator dot */
+        COLORREF dotCol = (g_state == 1) ? RGB(229, 57, 53) : (g_state == 2 ? RGB(46, 125, 50) : RGB(158, 167, 179));
+        HBRUSH brDot = CreateSolidBrush(dotCol);
+        HPEN penDot  = CreatePen(PS_SOLID, 1, dotCol);
+        SelectObject(hdc, brDot);
+        SelectObject(hdc, penDot);
+        Ellipse(hdc, 34, 108, 44, 118);
+
+        SelectObject(hdc, oldP);
+        SelectObject(hdc, oldB);
+        DeleteObject(pen);
+        DeleteObject(div);
+        DeleteObject(brDot);
+        DeleteObject(penDot);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    case WM_CTLCOLORSTATIC: {
+        HDC hdc = (HDC)wp;
+        int id = GetDlgCtrlID((HWND)lp);
+        SetBkMode(hdc, TRANSPARENT);
+        if (id == 301) { SetTextColor(hdc, RGB(255, 255, 255)); return (LRESULT)g_brHdr; }
+        if (id == 302) { SetTextColor(hdc, RGB(176, 190, 212)); return (LRESULT)g_brHdr; }
+        if (id == 320) { SetTextColor(hdc, RGB(96, 108, 126));  return (LRESULT)g_brBg;  }
+        if (id == 311 || id == 312 || id == 313 || id == 317 || id == 319) {
+            SetTextColor(hdc, RGB(110, 122, 140));
+            return (LRESULT)g_brCard;
+        }
+        if (id == 310) {
+            SetTextColor(hdc, g_state == 1 ? RGB(198, 40, 40) : (g_state == 2 ? RGB(46, 125, 50) : RGB(30, 36, 51)));
+            return (LRESULT)g_brCard;
+        }
+        if (id == 318) {
+            SetTextColor(hdc, g_tcp_gaps == 0 ? RGB(46, 125, 50) : RGB(198, 115, 0));
+            return (LRESULT)g_brCard;
+        }
+        SetTextColor(hdc, RGB(24, 30, 42));
+        return (LRESULT)g_brCard;
     }
     case WM_TIMER:
         if (wp == ID_TIMER_UI && g_recording) refresh_ui();
@@ -570,6 +665,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_DESTROY:
         KillTimer(hwnd, ID_TIMER_UI);
+        if (g_brBg) DeleteObject(g_brBg);
+        if (g_brCard) DeleteObject(g_brCard);
+        if (g_brHdr) DeleteObject(g_brHdr);
         PostQuitMessage(0);
         return 0;
     }
@@ -578,14 +676,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     (void)hPrev; (void)lpCmd;
+    SetProcessDPIAware();
     GetModuleFileNameA(NULL, g_exedir, MAX_PATH);
     char *sl = strrchr(g_exedir, '\\'); if (sl) *sl = 0;
     snprintf(g_capdir, sizeof g_capdir, "%s\\captures", g_exedir);
 
     if (!is_admin()) {
         wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
-        SHELLEXECUTEINFOW ei = { sizeof ei };
-        ei.lpVerb = L"runas"; ei.lpFile = me; ei.nShow = SW_SHOWNORMAL;
+        SHELLEXECUTEINFOW ei; memset(&ei, 0, sizeof ei);
+        ei.cbSize = sizeof ei; ei.lpVerb = L"runas"; ei.lpFile = me; ei.nShow = SW_SHOWNORMAL;
         if (ShellExecuteExW(&ei)) return 0;
         MessageBoxA(NULL, "Administrator rights are required to passively capture game packets.", "Overfield Capture", MB_ICONWARNING);
         return 1;
@@ -597,14 +696,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     wc.lpfnWndProc   = WndProc;
     wc.hInstance     = hInst;
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.hbrBackground = NULL;
     wc.lpszClassName = "OverfieldCaptureWnd";
     RegisterClassA(&wc);
 
-    int W = 520, H = 330;
+    int W = 576, H = 392;
     int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
-    g_hwnd = CreateWindowExA(0, wc.lpszClassName, "Overfield Capture v" TOOL_VER " — Rozefield",
+    g_hwnd = CreateWindowExA(0, wc.lpszClassName, "Overfield Capture v" TOOL_VER " - Rozefield",
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                              sx, sy, W, H, NULL, NULL, hInst, NULL);
     ShowWindow(g_hwnd, nShow);
