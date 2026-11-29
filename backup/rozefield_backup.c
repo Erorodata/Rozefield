@@ -92,28 +92,42 @@ static void ui_log(const char *fmt, ...) {
     PostMessageW(g_win, WM_LOG, 0, (LPARAM)w);
 }
 
-struct check { const char *label; const char *how; int msg_id; int done; const char *icon; COLORREF tint; };
-#define MSG_FIELDS -2   /* not a message: a map's SceneDataNotice with its Sequence / Aberrant Field progress */
+struct check { const char *label; int msg_id; int count; int done; COLORREF tint; };
 static struct check CHECKS[] = {
-    {"Account & bag", "log in", 1006, 0, "account", RGB(163, 204, 74)},
-    {"Achievements", "automatic", 1762, 0, "achieve", RGB(255, 112, 32)},
-    {"Life skills", "automatic", 1370, 0, "life", RGB(240, 70, 90)},
-    {"Collection book", "automatic", 1366, 0, "lifebook", RGB(80, 170, 240)},
-    {"Exploration", "automatic", 1862, 0, "explore", RGB(60, 140, 240)},
-    {"Poster album", "automatic", 1424, 0, "poster", RGB(250, 196, 40)},
-    {"Friends", "automatic", 1740, 0, "friend", RGB(240, 90, 150)},
-    {"Mail", "automatic", 1122, 0, "g_mail", RGB(255, 140, 60)},
-    {"Plaza layout", "automatic (be in your own Plaza)", 1016, 0, "g_plaza", RGB(70, 190, 160)},
-    {"Plaza presets", "automatic", 2624, 0, "preset", RGB(150, 110, 230)},
-    {"Salvager records", "automatic", 1480, 0, "charach", RGB(20, 110, 220)},
-    {"Field stages", "map tour", MSG_FIELDS, 0, "g_fields", RGB(220, 60, 70)},
+    {"Salvagers",        1006, 0, 0, RGB(120, 185, 65)},
+    {"Bag Items",        1400, 0, 0, RGB(60, 165, 220)},
+    {"Weapons",          1402, 0, 0, RGB(230, 120, 45)},
+    {"Armors",           1404, 0, 0, RGB(150, 110, 225)},
+    {"Imprints",         1406, 0, 0, RGB(235, 175, 35)},
+    {"Imprint Album",    1424, 0, 0, RGB(240, 155, 45)},
+    {"Quests",           -101, 0, 0, RGB(70, 175, 150)},
+    {"Achievements",     1762, 0, 0, RGB(245, 110, 40)},
+    {"Salvager Records", 1480, 0, 0, RGB(40, 125, 220)},
+    {"Life Skills",      1370, 0, 0, RGB(230, 75, 95)},
+    {"Life Catalog",     1366, 0, 0, RGB(80, 165, 235)},
+    {"Collectibles",     1998, 0, 0, RGB(55, 180, 130)},
+    {"Manual / Stages",  1862, 0, 0, RGB(115, 135, 225)},
+    {"Exploration",      1820, 0, 0, RGB(60, 145, 235)},
+    {"Abyss",            2112, 0, 0, RGB(165, 75, 210)},
+    {"Boss Rush",        2702, 0, 0, RGB(215, 65, 75)},
+    {"Friends",          1740, 0, 0, RGB(235, 90, 145)},
+    {"Mail",             1122, 0, 0, RGB(245, 140, 55)},
+    {"Plaza Furniture",  -102, 0, 0, RGB(55, 185, 155)},
+    {"Plaza Presets",    2620, 0, 0, RGB(145, 105, 225)},
 };
 #define NCHECK (int)(sizeof CHECKS / sizeof CHECKS[0])
+#define MSG_FIELDS -2
 
-static void mark_check(int msg_id) {
-    for (int i = 0; i < NCHECK; i++)
-        if (!CHECKS[i].done && CHECKS[i].msg_id == msg_id) { CHECKS[i].done = 1; g_flash[i] = GetTickCount(); PostMessageW(g_win, WM_CHECK, 0, 0); }
+static void set_check_count(int idx, int val, int add) {
+    if (idx < 0 || idx >= NCHECK || val <= 0) return;
+    int nv = add ? (CHECKS[idx].count + val) : (val > CHECKS[idx].count ? val : CHECKS[idx].count);
+    if (nv != CHECKS[idx].count) {
+        CHECKS[idx].count = nv;
+        if (!CHECKS[idx].done && nv > 0) { CHECKS[idx].done = 1; g_flash[idx] = GetTickCount(); }
+        PostMessageW(g_win, WM_CHECK, 0, 0);
+    }
 }
+static void mark_check(int msg_id) { (void)msg_id; } /* replaced by inspect_backup_msg() so 0-value items never get a tick */
 
 /* ------------------------------------------------------------------ settings */
 static void ini_path(char *out) {
@@ -581,6 +595,174 @@ static int to_server(struct gconn *g, uint64_t msg_id, const unsigned char *head
     return ok;
 }
 
+/* Per-realm live collection counts parsed directly from SceneDataNotice (1016):
+ * ECollectionType: 8=Crystal, 1=Document, 4=Tape, 5=Book, 2=Collectible, 6=File */
+struct realm_stat { int crystal, doc, tape, book, coll, file, furniture, areas, boxes, total; };
+static struct realm_stat g_realms[10];
+
+/* Count repeated elements of target_field (supports both length-delimited messages and packed varints). */
+static int pb_count_field(const unsigned char *p, const unsigned char *e, int target_field) {
+    int cnt = 0;
+    while (p < e) {
+        uint64_t k = rd_varint(&p, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+        if (wt == 0) { rd_varint(&p, e); if (f == target_field) cnt++; }
+        else if (wt == 2) {
+            uint64_t l = rd_varint(&p, e);
+            if (p + l > e) break;
+            if (f == target_field) cnt++;
+            p += l;
+        } else if (wt == 1) p += 8;
+        else if (wt == 5) p += 4;
+        else break;
+    }
+    return cnt;
+}
+
+static int pb_count_packed_varints(const unsigned char *p, const unsigned char *e, int target_field) {
+    int cnt = 0;
+    while (p < e) {
+        uint64_t k = rd_varint(&p, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+        if (wt == 0) { rd_varint(&p, e); if (f == target_field) cnt++; }
+        else if (wt == 2) {
+            uint64_t l = rd_varint(&p, e);
+            if (p + l > e) break;
+            if (f == target_field) {
+                const unsigned char *q = p, *qe = p + l;
+                while (q < qe) { rd_varint(&q, qe); cnt++; }
+            }
+            p += l;
+        } else if (wt == 1) p += 8;
+        else if (wt == 5) p += 4;
+        else break;
+    }
+    return cnt;
+}
+
+/* Parse real counts from S2C protobuf responses for granular checklist & per-realm verification. */
+static void inspect_backup_msg(int msg_id, const unsigned char *body, size_t n, int compressed) {
+    if (!body || n == 0) return;
+    /* Only decompress/parse messages we track */
+    switch (msg_id) {
+        case 1006: case 1016: case 1122: case 1366: case 1370: case 1400: case 1402: case 1404:
+        case 1406: case 1424: case 1480: case 1740: case 1762: case 1820: case 1862: case 1998:
+        case 2112: case 2620: case 2702:
+            break;
+        default: return;
+    }
+    size_t len = n; unsigned char *buf = NULL; const unsigned char *p = body;
+    if (compressed) { buf = snappy_raw(body, n, &len); if (!buf) return; p = buf; }
+    const unsigned char *e = p + len;
+
+    if (msg_id == 1006) { /* PlayerMainDataRsp: field 14 = characters, field 19 = quest_detail (field 5 = quests) */
+        int chs = pb_count_field(p, e, 14);
+        set_check_count(0, chs, 0);
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 19) set_check_count(6, pb_count_field(q, q + l, 5), 0);
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+    } else if (msg_id == 1400) { set_check_count(1, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1402)   { set_check_count(2, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1404)   { set_check_count(3, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1406)   { set_check_count(4, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1424)   { set_check_count(5, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1762) { /* GetAchieveOneGroupRsp: field 2 = AchieveGroupInfo (field 3 = achieveLst) */
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 2) {
+                    int ac = pb_count_field(q, q + l, 3) + pb_count_packed_varints(q, q + l, 2);
+                    set_check_count(7, ac, 1);
+                }
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+    } else if (msg_id == 1480) { set_check_count(8, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1370)   { if (pb_count_field(p, e, 2) > 0) set_check_count(9, 1, 1); }
+    else if (msg_id == 1366)   { set_check_count(10, pb_count_field(p, e, 2), 1); }
+    else if (msg_id == 1998)   { set_check_count(11, pb_count_packed_varints(p, e, 2), 0); }
+    else if (msg_id == 1862)   { set_check_count(12, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1820)   { set_check_count(13, pb_count_field(p, e, 2) + pb_count_field(p, e, 3), 0); }
+    else if (msg_id == 2112) { /* AbyssInfoRsp: field 2 = AbyssInfo (field 1 = seasonInfo entries) */
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 2) set_check_count(14, pb_count_field(q, q + l, 1), 0);
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+    } else if (msg_id == 2702) { set_check_count(15, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1740)   { set_check_count(16, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 1122)   { set_check_count(17, pb_count_field(p, e, 2), 0); }
+    else if (msg_id == 2620)   { set_check_count(19, pb_count_field(p, e, 3), 1); }
+    else if (msg_id == 1016) { /* SceneDataNotice: field 2 = SceneData */
+        const unsigned char *q = p;
+        while (q < e) {
+            uint64_t k = rd_varint(&q, e); int f = (int)(k >> 3), wt = (int)(k & 7);
+            if (wt == 0) rd_varint(&q, e);
+            else if (wt == 2) {
+                uint64_t l = rd_varint(&q, e); if (q + l > e) break;
+                if (f == 2) {
+                    const unsigned char *sd = q, *sde = q + l;
+                    uint32_t sid = 0;
+                    struct realm_stat rs; memset(&rs, 0, sizeof rs);
+                    while (sd < sde) {
+                        uint64_t k2 = rd_varint(&sd, sde); int f2 = (int)(k2 >> 3), w2 = (int)(k2 & 7);
+                        if (w2 == 0) { uint64_t v = rd_varint(&sd, sde); if (f2 == 1) sid = (uint32_t)v; }
+                        else if (w2 == 2) {
+                            uint64_t l2 = rd_varint(&sd, sde); if (sd + l2 > sde) break;
+                            if (f2 == 5) rs.areas++;
+                            else if (f2 == 8) rs.boxes++;
+                            else if (f2 == 6) { /* CollectionData: field 1 = type, field 2 = itemMap entries */
+                                const unsigned char *cd = sd, *cde = sd + l2;
+                                uint32_t ctype = 0; int icnt = 0;
+                                while (cd < cde) {
+                                    uint64_t k3 = rd_varint(&cd, cde); int f3 = (int)(k3 >> 3), w3 = (int)(k3 & 7);
+                                    if (w3 == 0) { uint64_t v3 = rd_varint(&cd, cde); if (f3 == 1) ctype = (uint32_t)v3; }
+                                    else if (w3 == 2) { uint64_t l3 = rd_varint(&cd, cde); if (cd + l3 > cde) break; if (f3 == 2) icnt++; cd += l3; }
+                                    else if (w3 == 1) cd += 8; else if (w3 == 5) cd += 4; else break;
+                                }
+                                if (ctype == 8) rs.crystal += icnt;
+                                else if (ctype == 1) rs.doc += icnt;
+                                else if (ctype == 4) rs.tape += icnt;
+                                else if (ctype == 5) rs.book += icnt;
+                                else if (ctype == 2) rs.coll += icnt;
+                                else if (ctype == 6) rs.file += icnt;
+                            } else if (f2 == 19) { /* SceneGardenData: field 1 = gardenFurnitureInfoMap */
+                                rs.furniture += pb_count_field(sd, sd + l2, 1);
+                            }
+                            sd += l2;
+                        } else if (w2 == 1) sd += 8; else if (w2 == 5) sd += 4; else break;
+                    }
+                    rs.total = rs.crystal + rs.doc + rs.tape + rs.book + rs.coll + rs.file + rs.furniture + rs.areas + rs.boxes;
+                    if (sid == 9999 && rs.furniture > 0) set_check_count(18, rs.furniture, 0);
+                    /* Store per-realm stats (indices match TOUR[] = {9999,1,2,3,4,5,6,1001,1002,1003}) */
+                    const uint32_t tids[10] = {9999, 1, 2, 3, 4, 5, 6, 1001, 1002, 1003};
+                    for (int ti = 0; ti < 10; ti++) {
+                        if (tids[ti] == sid && rs.total >= g_realms[ti].total) {
+                            g_realms[ti] = rs;
+                            PostMessageW(g_win, WM_CHECK, 0, 0);
+                        }
+                    }
+                }
+                q += l;
+            } else if (wt == 1) q += 8; else if (wt == 5) q += 4; else break;
+        }
+    }
+    free(buf);
+}
+
 /* sceneId (1) and channel_label (27) from a SceneDataNotice body (SceneData is field 2) */
 static void scene_of(const unsigned char *body, size_t n, int compressed, uint32_t *sid, uint32_t *label) {
     size_t len = n; unsigned char *buf = NULL; const unsigned char *p = body;
@@ -796,7 +978,7 @@ static DWORD WINAPI server_to_game(LPVOID a) {
             if ((h.msg_id == 1006 || h.msg_id == 1004) && !InterlockedExchange(&g->logged_in, 1))
                 CloseHandle(CreateThread(NULL, 0, fetch_rest, g, 0, NULL));
             if (ours) InterlockedIncrement(&g_fetch_got);
-            mark_check((int)h.msg_id);
+            inspect_backup_msg((int)h.msg_id, frame + 2 + hl, h.body_len, h.flag == 1);
             off += tot;
         }
         if (r < 0) break;
@@ -1113,7 +1295,7 @@ static void watch_feed(struct tcpdir *t, int dir, int conn, const unsigned char 
                 if (g_player[0]) ui_log("Caught the login: %s. Open the screens the checklist still shows.", g_player);
                 PostMessageW(g_win, WM_CHECK, 0, 0);
             }
-            mark_check((int)h.msg_id);
+            inspect_backup_msg((int)h.msg_id, f + 2 + hl, h.body_len, h.flag == 1);
         }
         off += tot;
     }
@@ -1496,7 +1678,6 @@ static void img_fit(HDC dc, void *img, RECT r) {
 static void *g_icon[16], *g_map[16]; static int g_imgs_loaded;
 static void load_images(void) {
     if (g_imgs_loaded) return; g_imgs_loaded = 1;
-    for (int i = 0; i < (int)(sizeof CHECKS / sizeof CHECKS[0]) && i < 16; i++) { char n[64]; snprintf(n, 64, "icon_%s", CHECKS[i].icon); g_icon[i] = img_load(n); }
     for (int i = 0; i < NTOUR && i < 16; i++) { char n[64]; snprintf(n, 64, "map_%u", TOUR[i]); g_map[i] = img_load(n); }
 }
 static void load_background(void) {   /* background.jpg / .png next to the exe: a screenshot of your own Plaza */
@@ -1553,15 +1734,12 @@ static void pill(HDC dc, RECT r, int primary, int hover, int enabled, const wcha
 }
 
 static int target_pct(void) {
-    int done = 0; for (int i = 0; i < NCHECK; i++) done += CHECKS[i].done;
-    switch (g_mode) {
-    case M_STARTING: return 2;
-    case M_LOGIN: return g_player[0] ? 10 : 5;
-    case M_FETCH: { int v = 10 + (int)(78.0 * (g_fetch_got > NQUERY ? NQUERY : g_fetch_got) / NQUERY) + (int)(10.0 * g_tour_done_n / NTOUR_REAL); return v > 98 ? 98 : v; }
-    case M_DONE: return 100;
-    case M_WATCH: return (int)(100.0 * done / NCHECK);
-    default: return g_player[0] ? 100 : 0;
-    }
+    /* Strict zero-value rule: only items/realms with count > 0 count toward backup percentage */
+    int done_c = 0; for (int i = 0; i < NCHECK; i++) if (CHECKS[i].count > 0) done_c++;
+    int done_r = 0; for (int i = 0; i < NTOUR; i++) if (!TOUR_UNRELEASED[i] && g_realms[i].total > 0) done_r++;
+    int tot = NCHECK + NTOUR_REAL;
+    if (!g_player[0] && done_c == 0 && done_r == 0) return g_mode == M_STARTING ? 2 : (g_mode == M_LOGIN ? 5 : 0);
+    return (int)(100.0 * (done_c + done_r) / (tot > 0 ? tot : 1));
 }
 
 
@@ -1580,7 +1758,7 @@ static HWND g_psrv;
 static wchar_t g_pmsg[400] = L"";
 static COLORREF g_pmsgc = RGB(122, 126, 142);
 static volatile LONG g_pbusy; static volatile LONGLONG g_pdone, g_ptotal;
-static RECT r_tab0 = {WW - 420, 34, WW - 300, 70}, r_tab1 = {WW - 292, 34, WW - 110, 70};
+static RECT r_tab0 = {WW - 510, 34, WW - 396, 70}, r_tab1 = {WW - 388, 34, WW - 210, 70};
 static RECT r_pchange = {WW - 250, 186, WW - 140, 218}, r_pfound[2] = {{124, 226, 330, 254}, {338, 226, 560, 254}};
 static RECT r_pcopy = {124, 286, 640, 322}, r_pdestbox = {150, 328, WW - 260, 358}, r_pdest = {WW - 250, 327, WW - 140, 359}, r_pinplace = {124, 366, 640, 402};
 static RECT r_pgo = {124, 556, 470, 604}, r_pundo = {486, 556, 700, 604};
@@ -1902,98 +2080,118 @@ static void paint(HWND h) {
       fill_round(dc, t0, g_tab == 0 ? C_ACC : C_CARD, 18); if (g_tab) outline_round(dc, t0, C_LINE, 18);
       fill_round(dc, t1, g_tab == 1 ? C_ACC : C_CARD, 18); if (!g_tab) outline_round(dc, t1, C_LINE, 18);
       txt(dc, f_body, g_tab == 0 ? RGB(255, 255, 255) : C_TXT, t0, L"Back up", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-      txt(dc, f_body, g_tab == 1 ? RGB(255, 255, 255) : C_TXT, t1, L"Play on Rozefield", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+      txt(dc, f_body, g_tab == 1 ? RGB(255, 255, 255) : C_TXT, t1, L"Play on Rozefield", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+      /* Compact percentage badge right beside "Play on Rozefield" */
+      int pct_i = (int)(g_pct_shown + 0.5);
+      RECT rp = {WW - 200, 34, WW - 110, 70};
+      fill_round(dc, rp, pct_i >= 100 ? RGB(224, 246, 232) : C_CARD, 18);
+      outline_round(dc, rp, pct_i >= 100 ? C_OK : C_LINE, 18);
+      wchar_t pcb[16]; swprintf(pcb, 16, L"%d%%", pct_i);
+      txt(dc, f_h, pct_i >= 100 ? C_OK : (pct_i > 0 ? C_ACC : C_MUTE), rp, pcb, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (g_tab == 1) { paint_patch(dc); goto blit; }
 
-    /* status card */
-    RECT card = {104, 132, 560, 408}; fill_round(dc, card, C_CARD, 22); outline_round(dc, card, C_LINE, 22);
+    /* Compact live status strip (y = 88..116) */
     const wchar_t *st; COLORREF sc;
     switch (g_mode) {
     case M_STARTING: st = L"Starting the game"; sc = C_WARN; break;
-    case M_LOGIN: st = g_up_bound ? L"Reconnecting the game through this window" : (g_player[0] ? L"Logged in" : L"Waiting for you to log in"); sc = C_WARN; break;
-    case M_FETCH: st = g_tour_active ? L"Visiting every map on official" : L"Collecting your account"; sc = C_OK; break;
-    case M_DONE: st = L"Everything collected"; sc = C_OK; break;
-    case M_WATCH: st = L"Watching your running game"; sc = C_OK; break;
+    case M_LOGIN: st = g_up_bound ? L"Reconnecting through this window" : (g_player[0] ? L"Logged in" : L"Waiting for login"); sc = C_WARN; break;
+    case M_FETCH: st = g_tour_active ? L"Touring realms on official" : L"Collecting account data"; sc = C_OK; break;
+    case M_DONE: st = L"Backup scan complete"; sc = C_OK; break;
+    case M_WATCH: st = L"Watching running game"; sc = C_OK; break;
     default: st = g_player[0] ? L"Ready to save" : L"Not started"; sc = C_MUTE;
     }
     int pulse = (g_mode == M_FETCH || g_mode == M_WATCH || g_mode == M_LOGIN) ? (int)(3 + 2 * sin(now / 260.0)) : 4;
-    circle(dc, 132, 164, pulse, sc);
-    RECT rst = {146, 152, 540, 176}; txt(dc, f_small, sc, rst, st, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    wchar_t nm[160]; if (g_player[0]) MultiByteToWideChar(CP_UTF8, 0, g_player, -1, nm, 160); else wcscpy(nm, L"No account yet");
-    RECT rn = {128, 182, 540, 230}; txt(dc, f_big, C_TXT, rn, nm, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
-    /* percentage + animated bar */
-    wchar_t pc[16]; swprintf(pc, 16, L"%d%%", (int)(g_pct_shown + 0.5));
-    RECT rp = {128, 238, 400, 306}; txt(dc, f_pct, g_mode == M_IDLE && !g_player[0] ? C_MUTE : C_TXT, rp, pc, DT_LEFT | DT_SINGLELINE);
-    wchar_t sub[160];
-    if (g_mode == M_FETCH && g_tour_active) swprintf(sub, 160, L"%ld of %d maps saved", (long)g_tour_done_n, NTOUR_REAL);
-    else if (g_mode == M_FETCH) swprintf(sub, 160, L"%ld of %d look-ups answered", (long)(g_fetch_got > NQUERY ? NQUERY : g_fetch_got), NQUERY);
-    else if (g_mode == M_WATCH) { int d = 0; for (int i = 0; i < NCHECK; i++) d += CHECKS[i].done; swprintf(sub, 160, L"%d of %d parts seen", d, NCHECK); }
-    else if (g_mode == M_DONE) wcscpy(sub, g_saved_once ? L"Saved. Back up again any time your account changes." : L"Press Save backup, or close the game.");
-    else if (g_mode == M_LOGIN) wcscpy(sub, L"Log in with your official account");
-    else wcscpy(sub, L"Press Open game to begin");
-    RECT rsub = {300, 262, 540, 298}; txt(dc, f_small, C_MUTE, rsub, sub, DT_RIGHT | DT_BOTTOM | DT_SINGLELINE);
-    RECT track = {128, 312, 536, 322}; fill_round(dc, track, C_TILE, 10);
-    int fw = (int)((track.right - track.left) * g_pct_shown / 100.0);
-    if (fw > 0) {
-        RECT fill = {track.left, track.top, track.left + fw, track.bottom}; fill_round(dc, fill, g_mode == M_DONE ? C_OK : C_ACC, 10);
-        if (g_mode == M_FETCH || g_mode == M_LOGIN || g_mode == M_WATCH) {   /* shimmer travels along the filled part */
-            int span = fw + 90, x = track.left - 90 + (int)((now / 4) % (DWORD)span);
-            HRGN clip = CreateRoundRectRgn(fill.left, fill.top, fill.right + 1, fill.bottom + 1, 10, 10);
-            SelectClipRgn(dc, clip);
-            for (int i = 0; i < 6; i++) { RECT sh = {x + i * 10, track.top, x + i * 10 + 10, track.bottom}; fill_alpha(dc, sh, RGB(255, 255, 255), (BYTE)(18 + 14 * (i < 3 ? i : 5 - i)), 0); }
-            SelectClipRgn(dc, NULL); DeleteObject(clip);
+    circle(dc, 114, 102, pulse, sc);
+    wchar_t nm[160], sline[320];
+    if (g_player[0]) MultiByteToWideChar(CP_UTF8, 0, g_player, -1, nm, 160); else wcscpy(nm, L"No account yet");
+    swprintf(sline, 320, L"%ls   |   %ls   |   %ld / %d look-ups", nm, st, (long)(g_fetch_got > NQUERY ? NQUERY : g_fetch_got), NQUERY);
+    RECT rst = {128, 90, WW - 36, 114}; txt(dc, f_body, C_TXT, rst, sline, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+    /* Expanded Granular Account Checklist (5 cols x 4 rows = 20 items; 0 = NO tick, not counted) */
+    RECT cl = {104, 122, WW - 36, 356}; fill_round(dc, cl, C_CARD, 18); outline_round(dc, cl, C_LINE, 18);
+    int done_c = 0; for (int i = 0; i < NCHECK; i++) if (CHECKS[i].count > 0) done_c++;
+    RECT rch = {cl.left + 16, cl.top + 8, cl.right - 16, cl.top + 32};
+    txt(dc, f_h, RGB(40, 42, 54), rch, L"Account Checklist", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    wchar_t cnt[80]; swprintf(cnt, 80, L"%d of %d backed up  (0 = not counted / no tick)", done_c, NCHECK);
+    txt(dc, f_small, RGB(110, 112, 126), rch, cnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    int cols = 5, gap = 8;
+    int tw = (cl.right - cl.left - 32 - (cols - 1) * gap) / cols;
+    int th = 44;
+    for (int i = 0; i < NCHECK; i++) {
+        int c = i % cols, r = i / cols;
+        RECT t = {cl.left + 16 + c * (tw + gap), cl.top + 38 + r * (th + 6),
+                  cl.left + 16 + c * (tw + gap) + tw, cl.top + 38 + r * (th + 6) + th};
+        int ok = CHECKS[i].count > 0;
+        DWORD age = ok ? now - g_flash[i] : 99999;
+        fill_round(dc, t, ok && age < 700 ? RGB(214, 244, 236) : C_TILE, 10);
+        RECT barc = {t.left + 4, t.top + 8, t.left + 8, t.bottom - 8};
+        fill_round(dc, barc, ok ? CHECKS[i].tint : RGB(196, 200, 210), 2);
+        wchar_t lb[80], valb[32];
+        MultiByteToWideChar(CP_UTF8, 0, CHECKS[i].label, -1, lb, 80);
+        swprintf(valb, 32, L"%d", CHECKS[i].count);
+        RECT rl = {t.left + 14, t.top + 4, t.right - 26, t.top + 22};
+        txt(dc, f_small, ok ? RGB(36, 40, 52) : C_MUTE, rl, lb, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        RECT rv = {t.left + 14, t.top + 22, t.right - 26, t.bottom - 3};
+        txt(dc, f_body, ok ? RGB(22, 130, 75) : RGB(180, 125, 45), rv, valb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        if (ok) {
+            circle(dc, t.right - 14, (t.top + t.bottom) / 2, 8, C_OK);
+            tick(dc, t.right - 14, (t.top + t.bottom) / 2, RGB(255, 255, 255));
         }
     }
-    RECT rnote = {128, 340, 540, 396};
-    txt(dc, f_small, C_MUTE, rnote, L"Look-ups are read-only. The map tour moves your character through each map on official and back home; nothing else in your account changes. Your login token and device details are not saved.", DT_LEFT | DT_WORDBREAK);
 
-    load_images();
-    /* checklist (right): the in-game phone menu - icon tiles, ticked when saved */
-    RECT cl = {WW - 392, 84, WW - 36, 520}; fill_round(dc, cl, C_CARD, 22); outline_round(dc, cl, C_LINE, 22);
-    int done = 0; for (int i = 0; i < NCHECK; i++) done += CHECKS[i].done;
-    RECT rch = {cl.left + 20, cl.top + 14, cl.right - 20, cl.top + 40}; txt(dc, f_h, RGB(40, 42, 54), rch, L"Checklist", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    wchar_t cnt[40]; swprintf(cnt, 40, L"%d of %d saved", done, NCHECK); txt(dc, f_small, RGB(110, 112, 126), rch, cnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    for (int i = 0; i < NCHECK; i++) {
-        int c = i % 4, r = i / 4, tw = 77, th = 120;
-        RECT t = {cl.left + 14 + c * (tw + 5), cl.top + 50 + r * (th + 6), cl.left + 14 + c * (tw + 5) + tw, cl.top + 50 + r * (th + 6) + th};
-        DWORD age = CHECKS[i].done ? now - g_flash[i] : 99999;
-        fill_round(dc, t, CHECKS[i].done && age < 700 ? RGB(214, 244, 236) : C_TILE, 14);
-        int cx = (t.left + t.right) / 2, cy = t.top + 40;
-        RECT ic = {cx - 30, cy - 30, cx + 30, cy + 30};
-        if (g_icon[i]) {
-            if (!strncmp(CHECKS[i].icon, "g_", 2)) { circle(dc, cx, cy, 29, CHECKS[i].tint); RECT gi = {cx - 16, cy - 16, cx + 16, cy + 16}; img_fit(dc, g_icon[i], gi); }   /* white glyph on colour */
-            else img_fit(dc, g_icon[i], ic);
-        } else circle(dc, cx, cy, 29, CHECKS[i].tint);
-        if (!CHECKS[i].done) fill_alpha(dc, ic, C_TILE, 120, 60);   /* not saved yet: faded */
-        wchar_t lb[80]; MultiByteToWideChar(CP_UTF8, 0, CHECKS[i].label, -1, lb, 80);
-        RECT rl = {t.left + 2, t.top + 76, t.right - 2, t.top + 96}; txt(dc, f_small, RGB(40, 42, 54), rl, lb, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        const wchar_t *tag; COLORREF tc = RGB(130, 132, 146);
-        if (CHECKS[i].done) { tag = L"saved"; tc = RGB(40, 160, 80); }
-        else if (g_mode == M_FETCH) { tag = CHECKS[i].msg_id == MSG_FIELDS ? L"map tour" : L"collecting"; tc = RGB(220, 140, 20); }
-        else if (g_mode == M_WATCH) { tag = L"open in game"; tc = RGB(220, 140, 20); }
-        else tag = L"after login";
-        RECT rtg = {t.left + 2, t.top + 96, t.right - 2, t.top + 114}; txt(dc, f_small, tc, rtg, tag, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        if (CHECKS[i].done) { int r2 = age < 220 ? 4 + (int)(age / 40) : 10; circle(dc, t.right - 14, t.top + 14, r2, C_OK); if (age >= 160) tick(dc, t.right - 14, t.top + 14, RGB(255, 255, 255)); }
+    /* Detailed Realms & Collections Table (every Global realm: Crystal, Document, Tape, Book, Collectible, File) */
+    RECT mc = {104, 366, WW - 36, WH - 122}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
+    int done_r = 0; for (int i = 0; i < NTOUR; i++) if (!TOUR_UNRELEASED[i] && g_realms[i].total > 0) done_r++;
+    RECT mh = {mc.left + 16, mc.top + 8, mc.right - 16, mc.top + 32};
+    txt(dc, f_h, C_TXT, mh, L"Realms & Collections Detail", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    wchar_t mcnt[80]; swprintf(mcnt, 80, L"%d of %d realms backed up  (0 = no tick)", done_r, NTOUR_REAL);
+    txt(dc, f_small, C_MUTE, mh, mcnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
+    /* Table column x-offsets inside mc */
+    int x0 = mc.left + 16;
+    int col_x[8] = { x0, x0 + 160, x0 + 250, x0 + 345, x0 + 430, x0 + 515, x0 + 620, x0 + 710 };
+    int col_w[8] = { 154, 86, 90, 80, 80, 100, 84, mc.right - 16 - (x0 + 710) };
+    const wchar_t *hdrs[8] = { L"Realm", L"Crystal", L"Document", L"Tape", L"Book", L"Collectible", L"File", L"Status" };
+    RECT rhdr = {mc.left + 12, mc.top + 36, mc.right - 12, mc.top + 56};
+    fill_round(dc, rhdr, C_TILE, 6);
+    for (int c = 0; c < 8; c++) {
+        RECT hc = {col_x[c], rhdr.top, col_x[c] + col_w[c], rhdr.bottom};
+        txt(dc, f_small, C_MUTE, hc, hdrs[c], (c == 0 ? DT_LEFT : DT_CENTER) | DT_VCENTER | DT_SINGLELINE);
     }
 
-    /* world maps (map tour): World Selection pictures */
-    RECT mc = {104, 532, WW - 36, WH - 122}; fill_round(dc, mc, C_CARD, 18); outline_round(dc, mc, C_LINE, 18);
-    RECT mh = {124, 538, WW - 56, 560}; txt(dc, f_small, C_TXT, mh, L"World maps", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    wchar_t mcnt[60]; swprintf(mcnt, 60, L"%ld of %d saved", (long)g_tour_done_n, NTOUR_REAL); txt(dc, f_small, C_MUTE, mh, mcnt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    int cw = (mc.right - mc.left - 20 - (NTOUR - 1) * 6) / NTOUR;
+    int row_y = mc.top + 60, row_h = 30;
     for (int i = 0; i < NTOUR; i++) {
-        RECT card = {mc.left + 10 + i * (cw + 6), 564, mc.left + 10 + i * (cw + 6) + cw, mc.bottom - 26};
-        LONG stt = TOUR_UNRELEASED[i] ? 4 : g_tour_state[i];
-        HRGN clip = CreateRoundRectRgn(card.left, card.top, card.right + 1, card.bottom + 1, 12, 12); SelectClipRgn(dc, clip);
-        if (g_map[i]) img_draw(dc, g_map[i], card, 1); else fill_alpha(dc, card, RGB(40, 42, 54), 255, 0);
-        if (stt == 4 || stt == 3) fill_alpha(dc, card, RGB(10, 10, 14), 170, 0);
-        else if (stt == 0) fill_alpha(dc, card, RGB(10, 10, 14), 90, 0);
-        SelectClipRgn(dc, NULL); DeleteObject(clip);
-        if (stt == 1) { int a = (int)(150 + 100 * sin(now / 180.0)); outline_round(dc, card, C_ACC, 12); (void)a; RECT in2 = {card.left + 1, card.top + 1, card.right - 1, card.bottom - 1}; outline_round(dc, in2, C_ACC, 12); }
-        if (stt == 2) { circle(dc, card.right - 13, card.top + 13, 10, C_OK); tick(dc, card.right - 13, card.top + 13, RGB(255, 255, 255)); }
-        if (stt == 4 || stt == 3) { RECT rn2 = card; txt(dc, f_small, RGB(220, 222, 232), rn2, stt == 4 ? L"Not on\nGlobal" : L"Not open", DT_CENTER | DT_VCENTER | DT_WORDBREAK); }
-        RECT rl = {card.left - 2, card.bottom + 2, card.right + 2, card.bottom + 22};
-        txt(dc, f_small, stt >= 3 ? C_MUTE : C_TXT, rl, TOUR_NAME[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (TOUR_UNRELEASED[i]) continue; /* skip dev-unfinished Behaim Reverse / Cake Night on Global */
+        struct realm_stat *rs = &g_realms[i];
+        int has_data = rs->total > 0;
+        RECT rr = {mc.left + 12, row_y, mc.right - 12, row_y + row_h - 2};
+        if (g_tour_state[i] == 1) fill_round(dc, rr, RGB(232, 248, 250), 6);
+        else if (has_data) fill_round(dc, rr, RGB(246, 252, 248), 6);
+        /* Realm name */
+        RECT c0 = {col_x[0], rr.top, col_x[0] + col_w[0], rr.bottom};
+        txt(dc, f_small, has_data ? C_TXT : C_MUTE, c0, TOUR_NAME[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        /* 6 collection columns: Crystal(8), Document(1), Tape(4), Book(5), Collectible(2), File(6) */
+        int vals[6] = { rs->crystal, rs->doc, rs->tape, rs->book, rs->coll, rs->file };
+        for (int k = 0; k < 6; k++) {
+            wchar_t nb[24];
+            if (TOUR[i] == 9999 && k == 0 && rs->furniture > 0) swprintf(nb, 24, L"%d (Furn:%d)", vals[k], rs->furniture);
+            else swprintf(nb, 24, L"%d", vals[k]);
+            RECT ck = {col_x[k + 1], rr.top, col_x[k + 1] + col_w[k + 1], rr.bottom};
+            txt(dc, f_small, vals[k] > 0 ? RGB(30, 40, 56) : RGB(176, 180, 192), ck, nb, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+        /* Status column: green tick ONLY if total > 0 */
+        RECT cs = {col_x[7], rr.top, col_x[7] + col_w[7], rr.bottom};
+        if (has_data) {
+            int cx = cs.left + 22, cy = (cs.top + cs.bottom) / 2;
+            circle(dc, cx, cy, 7, C_OK); tick(dc, cx, cy, RGB(255, 255, 255));
+            RECT cst = {cx + 12, cs.top, cs.right, cs.bottom};
+            wchar_t sb[40]; swprintf(sb, 40, L"Saved (%d)", rs->total);
+            txt(dc, f_small, C_OK, cst, sb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        } else {
+            const wchar_t *stx = (g_tour_state[i] == 1) ? L"Visiting..." : (g_tour_state[i] == 3 ? L"0 (Not open)" : L"0 (Not saved)");
+            txt(dc, f_small, g_tour_state[i] == 1 ? C_ACC : RGB(180, 125, 45), cs, stx, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+        row_y += row_h;
     }
 
     /* bottom bar */
@@ -2032,7 +2230,8 @@ blit:
 static void rebackup(void) {
     struct gconn *g = (struct gconn *)g_cur;
     if (g && !g->done) {
-        for (int i = 0; i < NCHECK; i++) { CHECKS[i].done = 0; g_flash[i] = 0; }
+        for (int i = 0; i < NCHECK; i++) { CHECKS[i].count = 0; CHECKS[i].done = 0; g_flash[i] = 0; }
+        memset(g_realms, 0, sizeof g_realms);
         g_saved_once = 0; g_pct_shown = 10;
         InterlockedExchange(&g_rebackup, 1); for (int i = 0; i < NTOUR; i++) g_tour_state[i] = 0; g_tour_done_n = 0;
         ui_log("Backing up again - collecting your latest data from official...");
