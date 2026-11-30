@@ -348,23 +348,17 @@ def plaza_stage(g):
     out = [f'{n} off']
     tid = cfg.get('theme_id')
     rot = cfg.get('rotation') or {}
-    if tid and int(tid) in by_id:
-        # windows never overlap, so the stage is the same whichever matching row the game takes (first or last):
-        # with a rotation, the chosen stage starts when the rotation ends
-        opening = '2000-01-01 00:00:00'
-        if rot.get('enabled') and rot.get('themes'):
-            import datetime as _dt
-            st = _dt.datetime.strptime(rot['start'], '%Y-%m-%d %H:%M:%S')
-            opening = (st + _dt.timedelta(days=int(rot.get('days', 1)))).strftime('%Y-%m-%d %H:%M:%S')
-        by_id[int(tid)]['OpeningTime'], by_id[int(tid)]['ClosingTime'] = opening, '2099-12-31 23:59:59'
-        out.append(f'stage {tid} on from {opening}')
+    rotating = bool(rot.get('enabled') and rot.get('themes'))
+    if tid and int(tid) in by_id and not rotating:   # with a rotation: default stage after it ends
+        by_id[int(tid)]['OpeningTime'], by_id[int(tid)]['ClosingTime'] = '2000-01-01 00:00:00', '2099-12-31 23:59:59'
+        out.append(f'stage {tid} on')
     if rot.get('enabled') and rot.get('themes'):
         fmt = '%Y-%m-%d %H:%M:%S'
         t = datetime.datetime.strptime(rot['start'], fmt)
         step = datetime.timedelta(minutes=int(rot.get('minutes', 10)))
         end = t + datetime.timedelta(days=int(rot.get('days', 1)))
         rid, k, added = int(rot.get('first_row_id', 90000)), 0, 0
-        rows[:] = [r for r in rows if not (rid <= int(r.get('ID', 0)) < rid + 100000)]   # earlier rotation rows
+        rows[:] = [r for r in rows if int(r.get('ID', 0)) < rid]   # earlier rotation rows (ids from first_row_id up)
         while t < end:
             src = by_id.get(int(rot['themes'][k % len(rot['themes'])]))
             if src:   # appended after the permanent row: the game takes the last row whose window holds now
