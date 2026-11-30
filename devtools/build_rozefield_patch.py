@@ -321,14 +321,34 @@ def apply_remove_outfit_gender(g):
 def plaza_stage(g):
     """Plaza stage (qol.json plaza_stage): every event stage's dates removed (default stage), then the chosen
     SceneTheme row gets a permanent date window, so the game shows it (it picks the last row whose window holds today)."""
+    import datetime
     n = clear_event_themes(g)
-    tid = (QOL.get('plaza_stage') or {}).get('theme_id')
-    if tid:
-        for r in g.get('SceneTheme', {}).get('datas', []):
-            if int(r.get('ID', 0)) == int(tid):
-                r['OpeningTime'], r['ClosingTime'] = '2000-01-01 00:00:00', '2099-12-31 23:59:59'
-                return f'{n} off, stage {tid} on'
-    return n
+    cfg = QOL.get('plaza_stage') or {}
+    rows = g.setdefault('SceneTheme', {}).setdefault('datas', [])
+    by_id = {int(r.get('ID', 0)): r for r in rows}
+    out = [f'{n} off']
+    tid = cfg.get('theme_id')
+    if tid and int(tid) in by_id:
+        by_id[int(tid)]['OpeningTime'], by_id[int(tid)]['ClosingTime'] = '2000-01-01 00:00:00', '2099-12-31 23:59:59'
+        out.append(f'stage {tid} on')
+    rot = cfg.get('rotation') or {}
+    if rot.get('enabled') and rot.get('themes'):
+        fmt = '%Y-%m-%d %H:%M:%S'
+        t = datetime.datetime.strptime(rot['start'], fmt)
+        step = datetime.timedelta(minutes=int(rot.get('minutes', 10)))
+        end = t + datetime.timedelta(days=int(rot.get('days', 1)))
+        rid, k, added = int(rot.get('first_row_id', 90000)), 0, 0
+        rows[:] = [r for r in rows if not (rid <= int(r.get('ID', 0)) < rid + 100000)]   # earlier rotation rows
+        while t < end:
+            src = by_id.get(int(rot['themes'][k % len(rot['themes'])]))
+            if src:   # appended after the permanent row: the game takes the last row whose window holds now
+                rows.append({'ID': rid + added, 'AssetPath': src['AssetPath'],
+                             'OpeningTime': t.strftime(fmt), 'ClosingTime': (t + step - datetime.timedelta(seconds=1)).strftime(fmt)})
+                added += 1
+            t += step
+            k += 1
+        out.append(f"rotation {added} slots of {rot.get('minutes', 10)} min")
+    return ', '.join(out)
 
 
 def clear_dates(table, skip_field=None, skip_values=()):
