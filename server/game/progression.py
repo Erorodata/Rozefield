@@ -44,18 +44,25 @@ def aidx(d):
         for row in d.table('character', 'CharacterAchieve').values():   # character badge achievements count the same way
             for it in row.get('AchieveInfo', []):
                 reward.setdefault(it['AchieveID'], None)
-        badge_aids = []
+        badge_aids, key_aids = [], set()
         for row in d.table('moonstone', 'StoneRewardQuestData').values():   # Laplace Tree / Star Sigil achievements
             for it in row.get('StoneRewardQuestDataGroupInfo', []):
                 aid = it.get('AchieveConditionID')
                 if aid:
                     reward.setdefault(aid, None)
                     badge_aids.append(aid)
+        for row in d.table('moonstone', 'StoneUnlockData').values():   # Astral Atlas key boxes: unlock conditions
+            for it in row.get('StoneUnlockDataGroupInfo', []):
+                for aid in it.get('UnlockAchieveID') or []:
+                    key_aids.add(aid)
+                    if aid not in badge_aids:
+                        reward.setdefault(aid, None)
+                        badge_aids.append(aid)
         for aid in reward:
             t = (ach.get(aid) or {}).get('NewAchieveCondition')
             by_type.setdefault(t, []).append(aid)
         _AIDX[id(d)] = {'groups': groups, 'reward': reward, 'group_reward': group_reward,
-                        'by_type': by_type, 'ach': ach, 'badge_aids': badge_aids}
+                        'by_type': by_type, 'ach': ach, 'badge_aids': badge_aids, 'key_aids': key_aids}
     return _AIDX[id(d)]
 
 
@@ -126,7 +133,14 @@ def badge_achieves(p):
         cur = int(a['count'].get(str(aid), 0))
         ctype = cfg.get('NewAchieveCondition')
         par = cfg.get('Param') or []
-        if par:
+        sv = Q.state_value(p, cfg)   # state conditions (captain level, own an item): official sends min(value, need)
+        if sv is not None:
+            sv = min(need, int(sv))
+            if sv != cur:
+                cur = sv
+                a['count'][str(aid)] = cur
+                p.dirty = True
+        elif par:
             sid = str(par[0])
             w = world.get(sid) if isinstance(world.get(sid), dict) else {}
             calc = 0
@@ -141,6 +155,8 @@ def badge_achieves(p):
                 cur = min(need, calc)
                 a['count'][str(aid)] = cur
                 p.dirty = True
+        if aid in ix['key_aids'] and cur < need:
+            continue   # Atlas key unlocks are only sent once met (the prologue opens page 1 box 31 before level 5)
         if cur > 0:
             out.append({'achieveId': aid, 'count': str(cur)})
     return out

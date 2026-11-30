@@ -133,23 +133,29 @@ def _set_progress(p, q, c, value):
         _changed(p, q)
 
 
+def state_value(p, a):
+    """Current value of a condition that describes a state (own an item, captain level, in a scene, area terminals
+    opened), or None for conditions counted from actions. Shared by quests and achievement lists."""
+    t, par = a.get('NewAchieveCondition'), a.get('Param') or []
+    if t == C['GoSomeScene']:
+        return int(a.get('CountParam', 1) or 1) if par and p.s.get('scene_id') in par else None
+    if t == C['ItemNum'] and par:
+        return p.count(par[0])
+    if t == C['PlayerLv']:
+        return p.s.get('level', 1)
+    if t == C['AreaUlockNum']:   # "Access Area Terminal": an area terminal already opened counts
+        return areas_unlocked(p, par[0] if par else None) or None
+    return None
+
+
 def _check_state_conditions(p, q):
     """Conditions that describe a state rather than an action (in a scene, own items, level) can already be true."""
     for c in q.get('conditions', []):
         if c.get('status') != IN_PROGRESS:
             continue
-        a = idx(p.d)['ach'].get(c['conditionId']) or {}
-        t, par = a.get('NewAchieveCondition'), a.get('Param') or []
-        if t == C['GoSomeScene'] and par and p.s.get('scene_id') in par:
-            _set_progress(p, q, c, _need(p, c['conditionId']))
-        elif t in (C['ItemNum'],) and par:
-            _set_progress(p, q, c, p.count(par[0]))
-        elif t == C['PlayerLv']:
-            _set_progress(p, q, c, p.s.get('level', 1))
-        elif t == C['AreaUlockNum']:   # "Access Area Terminal": an area terminal already opened counts
-            n = areas_unlocked(p, par[0] if par else None)
-            if n:
-                _set_progress(p, q, c, n)
+        v = state_value(p, idx(p.d)['ach'].get(c['conditionId']) or {})
+        if v is not None:
+            _set_progress(p, q, c, v)
     _maybe_complete(p, q)
 
 

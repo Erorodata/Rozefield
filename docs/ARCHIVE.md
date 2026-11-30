@@ -172,6 +172,7 @@ Each row is what the official server did; Rozefield follows it.
 | Field chests (small) | 13 official samples: 10–90 Gold, 0–2 gear (6 / 5 / 2 of 13), sometimes 175 EXP, 10 Starstones or 1–3 materials (5031001–5031004, 3001, 3004) |
 | Handbook | Finding a Sequence / Aberrant pays its unlock reward (1000 Gold); a claimed collectible shows `status: Reward` in the map's collection list |
 | Quests with two branches | Finishing one branch finishes the quest; every condition then shows Finish |
+| Astral Atlas keys | Key boxes unlock by achievement (`StoneUnlockData.UnlockAchieveID`): 50001000 = captain level 5, 50001001 = own Double Jump. The Atlas list reply carries them with the other Atlas achievements (count 5 and 1) |
 | Live content | Only the Global client's events and banners: one Battle Pass (260628074), sign-in 260830105, banners 1000 / 2000 / 3017 / 4000 / 103006 / 903017 |
 
 ## 3. Login SDK protocol (from qgpc_log.txt, Apr 14 – Nov 23 2026)
