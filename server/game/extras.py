@@ -12,6 +12,7 @@ Shapes come from the game's protocol and tables; rift timings from a recorded of
 """
 import random
 import time
+from game import packs
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 
@@ -171,14 +172,11 @@ def register(H, pack):
             if not res:
                 return ctx.reply({'status': FAIL})
         cfg = rift_cfg(d, res['id'])
-        # Official (2026-11-29 capture, exploreId 103 = 8h): 150 Captain EXP (1), 240 Exploration Coin (109), ~2288 Gold (101).
-        # (NeedItemID/CaptainCount/MemberCount in ExploreInterval is the vitality entry cost, not the reward.)
-        scale = (cfg.get('Time', 28800) / 28800.0) * (1.25 if res['captain'] else 1.0)
-        got, changed = p.add_items([
-            (1,   max(50,  int(round(150  * scale)))),
-            (109, max(80,  int(round(240  * scale)))),
-            (101, max(800, int(round(2288 * scale)))),
-        ])
+        rr = packs.system('world', 'rift_rewards', {}) or {}   # official amounts (packs world.json)
+        scale = cfg.get('Time', rr.get('per_seconds', 28800)) / float(rr.get('per_seconds', 28800) or 1)
+        if res['captain']:
+            scale *= rr.get('captain_mult', 1.0)
+        got, changed = p.add_items([(i, max(lo, int(round(n * scale)))) for i, n, lo in rr.get('items', [])])
         p.dirty = True
         ctx.reply({'status': OK, 'friendId': fid, 'exploreId': res['id'], 'rewards': got})
         pack(ctx, changed)

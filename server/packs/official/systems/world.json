@@ -1239,5 +1239,356 @@
     }
    ]
   }
+ },
+ "field_chests": {
+  "_about": "Field chest contents. small = official (13 samples, captures 2026-11-24..27); big and hidden = estimates (no official sample). Gold scales by world level (world_levels.gold_mult) and fatigue.",
+  "small": {
+   "gold": [
+    10,
+    90
+   ],
+   "gear_weights": {
+    "0": 6,
+    "1": 5,
+    "2": 2
+   },
+   "extras": [
+    {
+     "item": 1,
+     "n": 175,
+     "chance": 0.23
+    },
+    {
+     "item": 102,
+     "n": 10,
+     "chance": 0.23
+    }
+   ],
+   "materials": [
+    5031001,
+    5031002,
+    5031003,
+    5031004,
+    3001,
+    3004
+   ],
+   "material_chance": 0.46,
+   "material_n": [
+    1,
+    3
+   ]
+  },
+  "big": {
+   "gold": [
+    400,
+    800
+   ],
+   "starstone": 20,
+   "gear": [
+    1,
+    2
+   ],
+   "_estimate": true
+  },
+  "hidden": {
+   "gold": [
+    400,
+    800
+   ],
+   "starstone": 20,
+   "gear": 2,
+   "_estimate": true
+  },
+  "moon_points": {
+   "chance": 0.5,
+   "id": 1120,
+   "n": 5
+  }
+ },
+ "qol_hidden_chest_unowned_items": {
+  "_about": "QOL (not official): one-time field hidden chests give an item from this per-map list the player does not own yet (items with no other way to get them). Off = official-style estimate above. On/off: qol.json hidden_chest_unowned_items",
+  "pools": {
+   "1": [
+    5041907,
+    4200,
+    4200203,
+    4200202,
+    4200201,
+    1403303,
+    1102304,
+    4100191,
+    4100292,
+    4100293,
+    4057,
+    4100
+   ],
+   "2": [
+    4314,
+    4260,
+    4200283,
+    4200282,
+    4200272,
+    4200273,
+    4100032,
+    4100033,
+    1401304,
+    1302302,
+    1202302,
+    1102303,
+    4610191,
+    4645005,
+    4259,
+    4262,
+    4270,
+    4274,
+    4307,
+    4310,
+    4311,
+    4313,
+    1102507,
+    1104507
+   ],
+   "3": [
+    4354,
+    5041908,
+    4100043,
+    4100042,
+    4062,
+    1302305,
+    1201305,
+    4061,
+    4204,
+    4352,
+    1102508,
+    1103508
+   ],
+   "4": [
+    1201508,
+    1202508,
+    1301503,
+    10250,
+    10560,
+    10780,
+    10800,
+    10820,
+    5044009,
+    5044010,
+    5044011
+   ],
+   "5": [
+    12010,
+    12020,
+    7201,
+    7203,
+    7204,
+    7205,
+    7206,
+    7207,
+    7208,
+    7209
+   ],
+   "6": [
+    7101,
+    7104,
+    7105,
+    7106,
+    7107,
+    7108,
+    7109,
+    7110,
+    7210,
+    7211
+   ],
+   "1001": [
+    1102306,
+    4317,
+    4100102,
+    4100103
+   ],
+   "1002": [
+    1102305,
+    4100073,
+    1202307,
+    4153,
+    4100072,
+    4054
+   ]
+  }
+ },
+ "field_kill_drops": {
+  "_about": "Gear and materials from field monsters (estimate).",
+  "gear": [
+   3,
+   5
+  ],
+  "material_chance": 0.3,
+  "materials": [
+   1030,
+   1032,
+   1020,
+   1022,
+   1010,
+   1012,
+   1000,
+   1002
+  ],
+  "material_n": [
+   1,
+   4
+  ]
+ },
+ "resource_stage_qty": {
+  "_about": "Amounts for resource dungeon stages when ManualShowReward has no ShowNum. Calibrated on captures: 120101 = 9 x 191, 120104 = 6 x 192, 120106 = 10 x 192, 120107 = 13-15 x 192; the rest estimated. Rules checked in order: family = dungeonId // 100, stage = dungeonId % 100.",
+  "rules": [
+   {
+    "families": [
+     1201
+    ],
+    "item": 191,
+    "table": {
+     "1": 9,
+     "2": 12,
+     "3": 15
+    },
+    "linear": [
+     6,
+     3
+    ],
+    "jitter": [
+     -1,
+     1
+    ]
+   },
+   {
+    "families": [
+     1201
+    ],
+    "table": {
+     "4": 6,
+     "5": 8,
+     "6": 10,
+     "7": 14,
+     "8": 17,
+     "9": 20,
+     "10": 24
+    },
+    "linear": [
+     0,
+     2
+    ],
+    "min": 4,
+    "jitter": [
+     -1,
+     1
+    ]
+   },
+   {
+    "families": [
+     1202
+    ],
+    "item": 101,
+    "linear": [
+     2000,
+     2400
+    ],
+    "jitter": [
+     -200,
+     200
+    ]
+   },
+   {
+    "families": [
+     1203,
+     1204,
+     1205,
+     1206
+    ],
+    "linear": [
+     2,
+     1
+    ],
+    "jitter": [
+     0,
+     2
+    ],
+    "min": 2
+   },
+   {
+    "families": [
+     1207
+    ],
+    "linear": [
+     2,
+     1
+    ],
+    "jitter": [
+     0,
+     1
+    ],
+    "min": 2
+   },
+   {
+    "families": [
+     2301,
+     2302
+    ],
+    "table": {
+     "1": 3,
+     "2": 5,
+     "3": 7
+    },
+    "linear": [
+     3,
+     1
+    ]
+   }
+  ],
+  "default": {
+   "linear": [
+    1,
+    1,
+    3
+   ],
+   "jitter": [
+    0,
+    1
+   ]
+  },
+  "_format": "linear = [base, per_stage, divisor (default 1)] -> base + per_stage * stage // divisor; table overrides by stage; jitter adds a random amount; min is the floor (default 1)"
+ },
+ "rift_rewards": {
+  "_about": "Rift (ExploreInterval) reward. Official sample (2026-11-29 capture, rift 103 = 8 h): 150 Captain EXP (1), 240 Exploration Coin (109), 2288 Gold (101). Scaled by the rift's Time against per_seconds; captain_mult is an estimate.",
+  "per_seconds": 28800,
+  "items": [
+   [
+    1,
+    150,
+    50
+   ],
+   [
+    109,
+    240,
+    80
+   ],
+   [
+    101,
+    2288,
+    800
+   ]
+  ],
+  "_items": "[item, amount, minimum]",
+  "captain_mult": 1.25
+ },
+ "collection_scene_codes": {
+  "_about": "CollectionItem id = 10{type}{map code}{seq}; map code -> scene id (checked on all 3,166 collectibles)",
+  "01": 1,
+  "02": 2,
+  "03": 3,
+  "04": 4,
+  "05": 5,
+  "51": 1001,
+  "52": 1002,
+  "53": 1003,
+  "99": 9999
  }
 }

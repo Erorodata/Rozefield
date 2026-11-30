@@ -169,6 +169,10 @@ Each row is what the official server did; Rozefield follows it.
 | Notices | Level / EXP after any EXP gain; life skill proficiency after gathering; new chat emoji after getting one |
 | Character achievements | The screen sends counts, claimed badges and claimed reward steps separately; a reward step needs as many badges as the table says |
 | Abyss | The info reply carries the current season id at the top level |
+| Field chests (small) | 13 official samples: 10–90 Gold, 0–2 gear (6 / 5 / 2 of 13), sometimes 175 EXP, 10 Starstones or 1–3 materials (5031001–5031004, 3001, 3004) |
+| Handbook | Finding a Sequence / Aberrant pays its unlock reward (1000 Gold); a claimed collectible shows `status: Reward` in the map's collection list |
+| Quests with two branches | Finishing one branch finishes the quest; every condition then shows Finish |
+| Live content | Only the Global client's events and banners: one Battle Pass (260628074), sign-in 260830105, banners 1000 / 2000 / 3017 / 4000 / 103006 / 903017 |
 
 ## 3. Login SDK protocol (from qgpc_log.txt, Apr 14 – Nov 23 2026)
 

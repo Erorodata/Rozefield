@@ -60,8 +60,8 @@ class Data:
         return self.row('item', 'Item', item_id)
 
     def item_tag(self, item_id):
-        if 1070000 <= int(item_id) < 1080000:
-            return 'EBagItemTag_Weapon'   # Rozefield Shovel-slot Umbrella Tool (1070000 + umbrella_id)
+        if parasol_tool(item_id):
+            return 'EBagItemTag_Weapon'   # Rozefield patch: Parasol Etiquette tool (base_id + umbrella id)
         r = self.item(item_id)
         return self._tags.get((r or {}).get('NewBagItemTag', 0), 'EBagItemTag_None')
 
@@ -87,3 +87,28 @@ class Data:
                 if n > 0:
                     out.append((it['ItemID'], n))
         return out
+
+
+_GLOBAL = None
+
+
+def is_global(table, key, rid):
+    """True when the row exists in the Global client's own tables (game/global_ids.json)."""
+    global _GLOBAL
+    if _GLOBAL is None:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'global_ids.json')
+        try:
+            _GLOBAL = {k: set(v) for k, v in json.load(open(p, encoding='utf-8')).items() if not k.startswith('_')}
+        except (OSError, ValueError):
+            _GLOBAL = {}
+    ids = _GLOBAL.get(f'{table}.{key}')
+    return True if ids is None else rid in ids
+
+
+def parasol_tool(item_id):
+    """Umbrella id for a Rozefield Parasol Etiquette tool weapon id, else 0 (packs progression.json parasol_tool)."""
+    from game import packs
+    c = packs.system('progression', 'parasol_tool', {}) or {}
+    base, span = int(c.get('base_id', 0) or 0), int(c.get('span', 0) or 0)
+    i = int(item_id or 0)
+    return i - base if base and base <= i < base + span else 0

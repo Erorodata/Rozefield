@@ -46,3 +46,7 @@ server/playit/
 server/packs/*
 !server/packs/official/
 !server/packs/_templates/
+server/out.txt
+server/data
+server/data-merged
+server/logs/

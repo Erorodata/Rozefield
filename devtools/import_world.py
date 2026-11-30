@@ -1,7 +1,7 @@
 """Build the open-world data from a decoded official capture (tools/re/gatedecode.py output):
 
-  data/scene_layout.json             per scene: chests (index -> boxId, type), gather limits, chairs, vehicles
-  data/dungeon_rewards_observed.json dungeon final-chest contents seen on the official server
+  game/scene_layout.json             per scene: chests (index -> boxId, type), gather limits, chairs, vehicles
+  game/dungeon_rewards_observed.json dungeon final-chest contents seen on the official server
 and, with --save, copy the captured player's own world progress (opened chests, riddles, flags, challenges,
 areas, collections, dungeons) into that Rozefield save.
 
@@ -16,8 +16,8 @@ def main():
     ap.add_argument('decoded', nargs='+')
     ap.add_argument('--save')
     a = ap.parse_args()
-    lay_p = os.path.join(HERE, 'data', 'scene_layout.json')
-    obs_p = os.path.join(HERE, 'data', 'dungeon_rewards_observed.json')
+    lay_p = os.path.join(HERE, 'game', 'scene_layout.json')   # shipped: no player data in it
+    obs_p = os.path.join(HERE, 'game', 'dungeon_rewards_observed.json')
     lay = json.load(open(lay_p, encoding='utf-8')) if os.path.exists(lay_p) else {}
     obs = json.load(open(obs_p, encoding='utf-8')) if os.path.exists(obs_p) else {}
     last_scene = {}
@@ -35,7 +35,7 @@ def main():
                     boxes[x.get('index', 0)] = {'index': x.get('index', 0), 'boxId': x.get('boxId', 0), 'type': x.get('type', 'ETreasureBoxType_Normal')}
                 if boxes:
                     L['treasureBoxes'] = sorted(boxes.values(), key=lambda x: x.get('index', 0))
-                for k in ('chairInfoList', 'vehicleInfoList', 'campFires'):
+                for k in ('chairInfoList', 'vehicleInfoList'):   # campFires are other players' (ids): never kept
                     if sd.get(k) and sid != '9999':
                         L[k] = sd[k]
                 if sd.get('gatherLimits'):

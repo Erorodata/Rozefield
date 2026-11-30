@@ -822,6 +822,8 @@ def shop_grids(ctx, shop_id):
     info = ctx.d.row('shop', 'Info', shop_id)
     grid = ctx.d.row('shop', 'Grid', (info or {}).get('GridID', shop_id))
     items = list((grid or {}).get('Items', []))
+    if not _packs.qol('shop_rods_in_chang'):   # QOL off: official shops
+        return items
     rm = set((_packs.system('shops', 'remove_grids', {}) or {}).get(str(shop_id), []))
     if rm:
         items = [g for g in items if g.get('GridID') not in rm]
@@ -848,7 +850,7 @@ def shop_period(g):
 def shop_pool_entry(ctx, sid, g):
     """The pool item a grid shows. Official: poolIndex is the pool item's own Index (not the grid's); a pool with
     several items shows one of them, picked for the current refresh period, within the player's level and dates."""
-    extra = (_packs.system('shops', 'extra_pools', {}) or {}).get(str(g['ShopPoolID']))
+    extra = (_packs.system('shops', 'extra_pools', {}) or {}).get(str(g['ShopPoolID'])) if _packs.qol('shop_rods_in_chang') else None
     pool = extra or ctx.d.row('shop', 'Pool', g['ShopPoolID']) or {'Items': []}
     lv, now = ctx.p.s.get('level', 1), time.strftime('%Y-%m-%d %H:%M:%S')
     ok = [x for x in pool['Items'] if x.get('MinLevel', 1) <= lv <= x.get('MaxLevel', 999)
@@ -946,9 +948,15 @@ def gacha_info(ctx, gid):
 def gacha_list(ctx, req):
     now = time.strftime('%Y-%m-%d %H:%M:%S')
     out = []
+    from game.data import is_global
     for gid, r in ctx.d.table('gacha', 'Info').items():
-        if r.get('ClosingTime') and r['ClosingTime'] < now and not ctx.server.args.all_banners:
-            continue
+        if not ctx.server.args.all_banners:
+            if not is_global('gacha', 'Info', gid):      # China-only banner (never on Global)
+                continue
+            if r.get('ClosingTime') and r['ClosingTime'] < now:
+                continue
+            if r.get('OpeningTime') and r['OpeningTime'] > now:   # not started yet (official lists only open banners)
+                continue
         out.append(gacha_info(ctx, gid))
     ctx.reply({'status': OK, 'gachas': out})
 
@@ -1015,11 +1023,14 @@ def gacha(ctx, req):
             got_sr = True
         results.append(pick)
         st['records'].append({'gachaId': gid, 'itemId': pick, 'gachaTime': str(int(time.time()))})
-    # a new player's first recruit always guarantees Shiika (102001) so the story & team tutorial match official
+    # official story: a new player's first recruit brings the story salvager (Shiika), see packs gacha.json
+    fr = _packs.system('gacha', 'first_recruit', {}) or {}
     owned = {int(c) for c in p.s['characters']}
-    if len(owned) < 2 and 102001 not in owned:
-        results[-1] = 102001
-        st['records'][-1]['itemId'] = 102001
+    sal = int(fr.get('salvager') or 0)
+    if sal and len(owned) < fr.get('while_fewer_than', 2) and sal not in owned \
+            and (not fr.get('banners') or gid in fr['banners']):
+        results[-1] = sal
+        st['records'][-1]['itemId'] = sal
     got, changed = p.add_items([(x, 1) for x in results])
     p.dirty = True
     Q.event(p, Q.C['Gacha'], n=len(results))
@@ -1326,7 +1337,7 @@ def claim_quest(ctx, req):
         return ctx.reply({'status': FAIL})
     got = []
     Q.finish(p, q, got)
-    if 520000 <= int(qid or 0) < 530000:
+    if E._pt_lo <= int(qid or 0) < E._pt_hi:   # part-time job (packs events.json)
         from game.events import refill_parttime
         refill_parttime(p, qid)
     ctx.reply({'status': OK, 'quest': q, 'items': got})

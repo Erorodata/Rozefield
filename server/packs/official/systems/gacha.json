@@ -6,5 +6,11 @@
  ],
  "_sources": {
   "limited_banner_excludes": "capture 2026-11-26: 180 pulls on limited banner 103006 never gave imprints 11210-11450; the standard banner 3017 did (2026-11-24)"
+ },
+ "first_recruit": {
+  "salvager": 102001,
+  "while_fewer_than": 2,
+  "banners": [],
+  "_about": "Story salvager on the first recruit while the player has fewer than N salvagers; banners empty = any banner"
  }
 }

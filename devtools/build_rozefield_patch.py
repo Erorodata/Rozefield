@@ -17,6 +17,25 @@ import json
 import os
 import sys
 
+try:   # same rule as the server (packs progression.json parasol_tool)
+    PARASOL_BASE = int(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'server', 'packs', 'official', 'systems', 'progression.json'), encoding='utf-8'))['parasol_tool']['base_id'])
+except Exception:
+    PARASOL_BASE = 1070000
+
+try:   # Rozefield QOL switches (same file the server reads)
+    QOL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'server', 'packs', 'official', 'systems', 'qol.json'), encoding='utf-8'))
+except Exception:
+    QOL = {}
+
+
+def qol_on(name):
+    return bool((QOL.get(name) or {}).get('enabled'))
+
+
+def qol_value(name, default):
+    v = QOL.get(name) or {}
+    return v.get('value') if v.get('value') is not None else v.get('official', default)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SERVER_DIR = os.path.join(ROOT, 'server')
 sys.path.insert(0, SERVER_DIR)
@@ -126,7 +145,7 @@ def apply_umbrella_weapons(g, umbrellas):
         asset = u.get('AssetFullName')
         if not uid or not asset:
             continue
-        tid = 1070000 + uid
+        tid = PARASOL_BASE + uid
         want = {
             'ID': tid,
             'ItemID': tid,
@@ -161,7 +180,7 @@ def apply_umbrella_items(g, umbrellas):
         uid = int(u.get('ID', 0))
         if not uid:
             continue
-        tid = 1070000 + uid
+        tid = PARASOL_BASE + uid
         if tid in existing:
             continue
         rows.append({
@@ -207,13 +226,13 @@ def apply_missing_rod_icons(g):
     return n
 
 
-def apply_dye_slot_count(g):
-    """Set Fashion_ColoringPlan_Count = 11 (1 Default slot 0 + 10 Dye slots 1..10)."""
+def apply_dye_slot_count(g, slots):
+    """Set Fashion_ColoringPlan_Count (dye slots incl. the original-colour slot 0; qol.json dye_slots)."""
     n = 0
     for r in g.get('Config', {}).get('datas', []):
         if r.get('Key') == 'Fashion_ColoringPlan_Count':
-            if r.get('Values') != ['11']:
-                r['Values'] = ['11']
+            if r.get('Values') != [str(slots)]:
+                r['Values'] = [str(slots)]
                 n += 1
     return n
 
@@ -316,23 +335,24 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
 
     if 'scene.bytes' in by_base:
         report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', clear_event_themes)
-    if 'shop.bytes' in by_base:
+    if 'shop.bytes' in by_base and qol_on('shop_rods_in_chang'):
         report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', lambda g: apply_shop_overrides(g, shops_cfg))
     if 'teamgameplay.bytes' in by_base:
         report['coop_min_updated'] = _patch_table(by_base['teamgameplay.bytes'], 'protocol.AllTeamGameplayDatas', lambda g: apply_coop_min_players(g, min_players))
-    if umbrellas and 'weapon.bytes' in by_base:
+    if umbrellas and 'weapon.bytes' in by_base and qol_on('parasol_tool'):
         report['umbrella_weapons_added'] = _patch_table(by_base['weapon.bytes'], 'protocol.AllWeaponDatas', lambda g: apply_umbrella_weapons(g, umbrellas))
-    if umbrellas and 'item.bytes' in by_base:
+    if umbrellas and 'item.bytes' in by_base and qol_on('parasol_tool'):
         report['umbrella_items_added'] = _patch_table(by_base['item.bytes'], 'protocol.AllItemDatas', lambda g: apply_umbrella_items(g, umbrellas))
     if 'ui.bytes' in by_base:
         report['rod_icons_fixed'] = _patch_table(by_base['ui.bytes'], 'protocol.AllUIDatas', apply_missing_rod_icons)
     if 'globalconfig.bytes' in by_base:
-        report['dye_slots_11'] = _patch_table(by_base['globalconfig.bytes'], 'protocol.AllGlobalConfigDatas', apply_dye_slot_count)
-    if 'expression.bytes' in by_base:
+        report['dye_slots'] = _patch_table(by_base['globalconfig.bytes'], 'protocol.AllGlobalConfigDatas',
+                                           lambda g: apply_dye_slot_count(g, int(qol_value('dye_slots', 10))))
+    if 'expression.bytes' in by_base and qol_on('parasol_tool'):
         report['umbrella_tool_icon'] = _patch_table(by_base['expression.bytes'], 'protocol.AllExpressionDatas', apply_umbrella_tool_expression)
-    if 'string_english.bytes' in by_base:
+    if 'string_english.bytes' in by_base and qol_on('parasol_tool'):
         report['umbrella_tool_label'] = _patch_table(by_base['string_english.bytes'], 'protocol.AllStringDatas', apply_umbrella_tool_string)
-    if 'fashion.bytes' in by_base:
+    if 'fashion.bytes' in by_base and qol_on('outfit_any_gender'):
         report['outfit_gender_unlocked'] = _patch_table(by_base['fashion.bytes'], 'protocol.AllFashionDatas', apply_remove_outfit_gender)
     return env.file.save(packer='lz4'), report
 
@@ -357,7 +377,7 @@ def build_patch(patch_dir, new_version='2026-11-28-07-45-00-rz-park'):
 
     shops_cfg = json.load(open(os.path.join(SERVER_DIR, 'packs', 'official', 'systems', 'shops.json'), encoding='utf-8'))
     coop_cfg = json.load(open(os.path.join(SERVER_DIR, 'packs', 'official', 'systems', 'coop.json'), encoding='utf-8'))
-    min_players = int(coop_cfg.get('min_players', 2))
+    min_players = int(qol_value('coop_min_players', 3))
 
     home_bytes, scene_report = patch_home_scene(open(old_home_file, 'rb').read())
     cfg_bytes, cfg_report = patch_config_bundle(open(old_cfg_file, 'rb').read(), shops_cfg, min_players)

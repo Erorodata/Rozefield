@@ -12,17 +12,10 @@ Exact OverField 8-digit CollectionItem ID bijection (verified 100% across all 3,
     type       : 1=Document, 2=Collectible, 3=Landmark, 4=Tape, 5=Book, 6=File, 7=Scenic, 8=Crystal
     scene_code : 01->1, 02->2, 03->3, 04->4, 05->5, 51->1001, 52->1002, 53->1003, 99->9999
 """
-SCENE_CODE_TO_ID = {
-    '01': '1',
-    '02': '2',
-    '03': '3',
-    '04': '4',
-    '05': '5',
-    '51': '1001',
-    '52': '1002',
-    '53': '1003',
-    '99': '9999',
-}
+from game import packs as _packs
+# map code in a CollectionItem id (10{type}{code}{seq}) -> scene id (packs world.json collection_scene_codes)
+SCENE_CODE_TO_ID = {str(k): str(v) for k, v in (_packs.system('world', 'collection_scene_codes', {}) or {}).items()
+                    if not str(k).startswith('_')}
 
 
 def collection_scene_and_type(iid, ct_table=None):

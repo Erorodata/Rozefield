@@ -32,7 +32,7 @@ BALLOON_LAYOUTS = {10010101: 129, 10010102: 125, 10010103: 72, 10010104: 106, 10
 BALLOON_SECONDS = 46
 REWARD = 150   # official: 150 x item 121 per round
 from game import packs as _packs
-MIN_PLAYERS = int(_packs.system('coop', 'min_players', 2) or 2)   # reduced from official 3 to 2
+MIN_PLAYERS = int(_packs.qol('coop_min_players', 'value', 3) or 3)   # official 3; Rozefield QOL value in qol.json
 
 
 def _later(delay, fn):

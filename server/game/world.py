@@ -20,7 +20,7 @@ import time
 from game import quests as Q
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
-VITALITY, GOLD, MOON = 10, 101, 124
+VITALITY, GOLD, MOON, STARSTONE = 10, 101, 124, 102
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _LAYOUT = None
 _OBSERVED = None
@@ -30,7 +30,7 @@ _GEAR = {}
 def layout():
     global _LAYOUT
     if _LAYOUT is None:
-        p = os.path.join(HERE, 'data', 'scene_layout.json')
+        p = os.path.join(HERE, 'game', 'scene_layout.json')   # from official captures, shipped with the server
         _LAYOUT = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
     return _LAYOUT
 
@@ -39,7 +39,7 @@ def observed():
     """Dungeon chest contents seen on the official server (dungeonId -> [[item, n], ...])."""
     global _OBSERVED
     if _OBSERVED is None:
-        p = os.path.join(HERE, 'data', 'dungeon_rewards_observed.json')
+        p = os.path.join(HERE, 'game', 'dungeon_rewards_observed.json')
         _OBSERVED = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
     return _OBSERVED
 
@@ -83,12 +83,8 @@ def map_flags(d):
     if id(d) in _FLAGS:
         return _FLAGS[id(d)]
     flags = d.table('flag', 'Flag')
-    global_flags = set()
-    try:   # entrances only exist in maps the Global client has (CN-only ones have no object in the map)
-        gp = os.path.join(HERE, 'data', 'flag.json')
-        global_flags = {r['ID'] for r in json.load(open(gp, encoding='utf-8'))['Flag']['datas']}
-    except (OSError, ValueError, KeyError):
-        global_flags = set(flags)
+    from game.data import is_global   # entrances only exist in maps the Global client has (CN-only ones have no object)
+    global_flags = {f for f in flags if is_global('flag', 'Flag', f)}
     dungeons = d.table('dungeon', 'Dungeon')
     from game import quests as Q
     x = Q.idx(d)
@@ -247,27 +243,21 @@ def roll_gear(d, n, world_level=None):
 
 
 def _resource_stage_qty(did_int, item_id, show_num):
-    """Exact stage-scaled reward quantity for Resource Dungeons when ManualShowReward omits ShowNum.
-    Calibrated to official captures: 120101=9x(191), 120104=6x(192), 120106=10x(192), 120107=13-15x(192)."""
+    """Stage-scaled amount for resource dungeons when ManualShowReward has no ShowNum (rules: packs world.json
+    resource_stage_qty)."""
     if show_num:
         return show_num
     stage = max(1, did_int % 100)
     fam = did_int // 100
-    if fam == 1201:  # Drills for New Records (Salvager EXP books)
-        if item_id == 191:
-            base = {1: 9, 2: 12, 3: 15}.get(stage, 9 + (stage - 1) * 3)
-        else:  # 192 Large EXP book (Stage IV..X)
-            base = {4: 6, 5: 8, 6: 10, 7: 14, 8: 17, 9: 20, 10: 24}.get(stage, max(4, stage * 2))
-        return max(1, base + random.randint(-1, 1))
-    if fam == 1202 and item_id == GOLD:  # Gold stages I..X
-        return (2000 + stage * 2400) + random.randint(-200, 200)
-    if fam in (1203, 1204, 1205, 1206):  # Ascension / Break materials I..VIII
-        return max(2, 2 + stage + random.randint(0, 2))
-    if fam == 1207:  # Ashen / Pet materials I..X
-        return max(2, 2 + stage + random.randint(0, 1))
-    if fam in (2301, 2302):  # Skill / Gear Stones I..III
-        return {1: 3, 2: 5, 3: 7}.get(stage, 3 + stage)
-    return max(1, 1 + (stage // 3) + random.randint(0, 1))
+    cfg = _packs.system('world', 'resource_stage_qty', {}) or {}
+    rule = next((r for r in cfg.get('rules', []) if fam in r.get('families', [])
+                 and ('item' not in r or r['item'] == item_id)), cfg.get('default') or {'linear': [1, 0]})
+    lin = list(rule.get('linear', [1, 0])) + [1]
+    n = rule.get('table', {}).get(str(stage))
+    if n is None:
+        n = lin[0] + (lin[1] * stage) // (lin[2] or 1)
+    j = rule.get('jitter') or [0, 0]
+    return max(rule.get('min', 1), int(n) + random.randint(j[0], j[1]))
 
 
 def dungeon_chest(p, cfg, ds):
@@ -428,52 +418,39 @@ def register(H, pack, scene_player):
         tmult = tr_rate / 100.0
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
         is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
-        if is_hidden_field:
-            # One-time Hidden Chests ignore daily fatigue decay and NEVER drop farmable Skill Stones (1102).
-            # Skill Stone slots are replaced with permanent orphan Costumes, Q4 Weapons, Umbrellas, Furniture & Q4 Imprints
-            # that had no other acquisition origin in-game, ranked by rarity & release era:
-            scene_hidden_pool = {
-                # Scene 1 (Garden - Daytime — 12 Hidden Chests: 7 original + 5 early-era Costumes/Umbrellas replacing Skill Stones)
-                1: [
-                    5041907, 4200, 4200203, 4200202, 4200201, 1403303, 1102304,
-                    4100191, 4100292, 4100293, 4057, 4100,
-                ],
-                # Scene 2 (Behaim - Regular — 24 Hidden Chests: 12 original + 12 Behaim-era Costumes/Umbrellas/Q4 Weapons replacing Skill Stones)
-                2: [
-                    4314, 4260, 4200283, 4200282, 4200272, 4200273, 4100032, 4100033, 1401304, 1302302, 1202302, 1102303,
-                    4610191, 4645005, 4259, 4262, 4270, 4274, 4307, 4310, 4311, 4313, 1102507, 1104507,
-                ],
-                # Scene 3 (Garden - Night — 12 Hidden Chests: 7 original + 5 Umbrellas/Q4 Weapons replacing Skill Stones)
-                3: [
-                    4354, 5041908, 4100043, 4100042, 4062, 1302305, 1201305,
-                    4061, 4204, 4352, 1102508, 1103508,
-                ],
-                # Scene 4 (Behaim - Reverse: Q4 Weapons + Q4 Imprints + orphan Furniture)
-                4: [
-                    1201508, 1202508, 1301503, 10250, 10560, 10780, 10800, 10820, 5044009, 5044010, 5044011,
-                ],
-                # Scene 5 & 6 (Sergei's Cake Day / Night: Q4 Imprints + orphan Avatar Frames & Phone Pendants)
-                5: [12010, 12020, 7201, 7203, 7204, 7205, 7206, 7207, 7208, 7209],
-                6: [7101, 7104, 7105, 7106, 7107, 7108, 7109, 7110, 7210, 7211],
-                # Scene 1001 (Crystal Ball / Snowdome — 7 Hidden Chests)
-                1001: [1102306, 4317, 4100102, 4100103],
-                # Scene 1002 (Double-Flavor Hot Pot — 12 Hidden Chests)
-                1002: [1102305, 4100073, 1202307, 4153, 4100072, 4054],
-            }.get(sid, [])
-            unowned = [iid for iid in scene_hidden_pool if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)]
-            items = [(102, 20), (GOLD, int(random.randint(400, 800) * gmult))]
+        fc = _packs.system('world', 'field_chests', {}) or {}
+        if is_hidden_field:   # one-time hidden chest: no fatigue decay
+            hc = fc.get('hidden', {})
+            items = [(STARSTONE, hc.get('starstone', 20)), (GOLD, int(random.randint(*hc.get('gold', [400, 800])) * gmult))]
+            qol = _packs.system('world', 'qol_hidden_chest_unowned_items', {}) or {}
+            unowned = [iid for iid in (qol.get('pools') or {}).get(str(sid), [])
+                       if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)] if _packs.qol('hidden_chest_unowned_items') else []
             if unowned:
                 items.insert(0, (unowned[idx % len(unowned)], 1))
             else:
-                items += roll_gear(p.d, 2, wl)
-        elif big:
-            n_gear = 2 if (tr_rate >= 50 or random.random() < tmult) else 1
-            items = roll_gear(p.d, n_gear, wl) + [(102, max(2, int(round(20 * tmult)))), (GOLD, max(10, int(random.randint(400, 800) * gmult * tmult)))]
-        else:
-            items = [(GOLD, max(10, int(random.randint(80, 200) * gmult * tmult))), (190, 1)]
+                items += roll_gear(p.d, hc.get('gear', 2), wl)
+        elif big:   # estimate (no official sample)
+            bc = fc.get('big', {})
+            lo, hi = bc.get('gear', [1, 2])
+            n_gear = hi if (tr_rate >= 50 or random.random() < tmult) else lo
+            items = roll_gear(p.d, n_gear, wl) + [(STARSTONE, max(2, int(round(bc.get('starstone', 20) * tmult)))),
+                                                  (GOLD, max(10, int(random.randint(*bc.get('gold', [400, 800])) * gmult * tmult)))]
+        else:   # official (13 samples): 10-90 Gold, 0-2 gear, sometimes EXP / Starstones / materials
+            sc = fc.get('small', {})
+            items = [(GOLD, max(1, int(random.randint(*sc.get('gold', [10, 90])) * gmult * tmult)))]
+            gw = sc.get('gear_weights') or {'1': 1}
+            n_gear = int(random.choices(list(gw), weights=list(gw.values()))[0])
+            if n_gear:
+                items += roll_gear(p.d, n_gear, wl)
+            for x in sc.get('extras', []):
+                if random.random() < x.get('chance', 0) * tmult:
+                    items.append((x['item'], x['n']))
+            if sc.get('materials') and random.random() < sc.get('material_chance', 0) * tmult:
+                items.append((random.choice(sc['materials']), random.randint(*sc.get('material_n', [1, 1]))))
         items, changed = give(ctx, items)
-        if random.random() < 0.5 * tmult:   # field chest Moon Points (official id 1120)
-            _moon(ctx, 1120, 5)
+        mpc = fc.get('moon_points', {})
+        if mpc and random.random() < mpc.get('chance', 0) * tmult:   # field chest Moon Points
+            _moon(ctx, mpc.get('id', 1120), mpc.get('n', 5))
         rsp = {'status': OK, 'items': items}
         if refresh:
             rsp['nextRefreshTime'] = str(refresh * 1000)   # official: milliseconds
@@ -676,10 +653,11 @@ def register(H, pack, scene_player):
             kr_rate = p.drop_rate_info()['killDropRate']
             kmult = kr_rate / 100.0
             cutoff = p._fatigue_cfg()['kill_mat_cutoff']
-            n_gear = max(1, int(round(random.randint(3, 5) * kmult)))
+            kc = _packs.system('world', 'field_kill_drops', {}) or {}
+            n_gear = max(1, int(round(random.randint(*kc.get('gear', [3, 5])) * kmult)))
             items = roll_gear(p.d, n_gear, p.s.get('world_level', 1))
-            if kr_rate > cutoff and random.random() < 0.3 * kmult:
-                items.append((random.choice((1030, 1032, 1020, 1022, 1010, 1012, 1000, 1002)), max(1, int(round(random.randint(1, 4) * kmult)))))
+            if kc.get('materials') and kr_rate > cutoff and random.random() < kc.get('material_chance', 0) * kmult:
+                items.append((random.choice(kc['materials']), max(1, int(round(random.randint(*kc.get('material_n', [1, 1])) * kmult)))))
             new_rates = p.record_fatigue('kills', kills)
             if new_rates['killDropRate'] != kr_rate:
                 ctx.push('PlayerTiredDropNotice', {'status': OK, 'dropRateInfo': new_rates})

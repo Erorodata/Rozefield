@@ -1,5 +1,28 @@
 {
  "_about": "Co-op mini-game rules (Pop Balloons, Aerial Adventure).",
- "min_players": 2,
- "_sources": "Reduced from official PlayerMin 3 to 2 for private-server play"
+ "min_players": null,
+ "_sources": "Official PlayerMin is 3; the Rozefield value is qol.json coop_min_players",
+ "snakes_ladders": {
+  "_about": "Rozefield addition (not official): /sl board game in Rota Plaza moved by the Special Dice. On/off: qol.json snakes_ladders",
+  "dice_item": 2020,
+  "dice_topup": 10,
+  "reward_item": 109,
+  "reward_winner": 10000,
+  "reward_participant": 5000,
+  "goal_tile": 30,
+  "ladders": {
+   "3": 11,
+   "6": 15,
+   "10": 19,
+   "14": 23,
+   "20": 27
+  },
+  "snakes": {
+   "13": 5,
+   "18": 9,
+   "24": 16,
+   "28": 12,
+   "29": 21
+  }
+ }
 }

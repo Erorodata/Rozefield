@@ -19,15 +19,23 @@ Rewards on match finish (reaching tile 30):
 import time
 
 OK = 'StatusCode_OK'
-DICE_ITEM = 2020
-DICE_TOPUP = 10
-REWARD_ITEM = 109       # Feline Token
-REWARD_WINNER = 10000
-REWARD_PARTICIPANT = 5000
+# Rules live in packs/official/systems/coop.json ("snakes_ladders"); this is a Rozefield addition (QOL, not official).
+DICE_ITEM, DICE_TOPUP, REWARD_ITEM, REWARD_WINNER, REWARD_PARTICIPANT, GOAL_TILE = 2020, 10, 109, 0, 0, 30
+LADDERS, SNAKES, ENABLED = {}, {}, False
 
-GOAL_TILE = 30
-LADDERS = {3: 11, 6: 15, 10: 19, 14: 23, 20: 27}
-SNAKES = {13: 5, 18: 9, 24: 16, 28: 12, 29: 21}
+
+def _load():
+    global DICE_ITEM, DICE_TOPUP, REWARD_ITEM, REWARD_WINNER, REWARD_PARTICIPANT, GOAL_TILE, LADDERS, SNAKES, ENABLED
+    from game import packs
+    c = packs.system('coop', 'snakes_ladders', {}) or {}
+    ENABLED = bool(packs.qol('snakes_ladders'))
+    DICE_ITEM, DICE_TOPUP = int(c.get('dice_item', 2020)), int(c.get('dice_topup', 10))
+    REWARD_ITEM = int(c.get('reward_item', 109))
+    REWARD_WINNER, REWARD_PARTICIPANT = int(c.get('reward_winner', 0)), int(c.get('reward_participant', 0))
+    GOAL_TILE = int(c.get('goal_tile', 30))
+    LADDERS = {int(k): int(v) for k, v in (c.get('ladders') or {}).items()}
+    SNAKES = {int(k): int(v) for k, v in (c.get('snakes') or {}).items()}
+    return ENABLED
 
 # Active rooms keyed by (scene_id, channel_id)
 _ROOMS = {}
@@ -47,7 +55,7 @@ def _announce(ctx, text, room=None, self_only=False):
     """Send a system-style ChatMsgNotice to the player or everyone in the plaza channel."""
     msg = {
         'playerId': 0,
-        'head': 41101,
+        'head': int((__import__('game.packs', fromlist=['x']).system('progression', 'new_player_look', {}) or {}).get('head', 0)),
         'name': 'Snakes & Ladders',
         'text': text,
         'expression': 0,
@@ -97,6 +105,8 @@ def is_in_match(pid):
 
 def handle_command(ctx, text, pack):
     """Handle /sl chat commands. Returns True if handled (so normal chat is still clean)."""
+    if not _load():
+        return False
     parts = text.strip().split()
     if not parts or parts[0].lower() != '/sl':
         return False
@@ -193,6 +203,8 @@ def on_dice_throw(ctx, pips, pack):
 
     Returns True if the player is in an active Snakes & Ladders match (so the dice is refunded).
     """
+    if not _load():
+        return False
     p = ctx.p
     pid = p.s['player_id']
     rkey = _PLAYER_ROOM.get(pid)

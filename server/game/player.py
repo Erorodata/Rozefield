@@ -85,6 +85,16 @@ FAREWELL_MAIL = {
 }
 
 
+from game.data import parasol_tool  # noqa: E402
+
+
+def _new_look():
+    """{'head', 'phone_background', 'phone_case'} for new accounts (packs progression.json new_player_look)."""
+    from game import packs as _packs
+    v = _packs.system('progression', 'new_player_look', {}) or {}
+    return {k: int(v[k]) for k in ('head', 'phone_background', 'phone_case') if v.get(k)}
+
+
 class Player:
     def __init__(self, data, state, path):
         self.d = data
@@ -108,15 +118,12 @@ class Player:
             s['mail_keep'] = sorted(set(s.get('mail_keep', [])) | {have['mail_id']})
             s['farewell_mail'] = True
             self.dirty = True
-        if not s.get('head'):
-            s['head'] = 41101                 # Fei starter avatar (unlocked by default)
-            self.dirty = True
-        if not s.get('phone_background'):
-            s['phone_background'] = 8000      # default phone wallpaper
-            self.dirty = True
-        if not s.get('phone_case'):
-            s['phone_case'] = 7000            # default phone case
-            self.dirty = True
+        for k, item in _new_look().items():   # starter avatar / wallpaper / phone case (packs progression.json)
+            if not s.get(k):
+                s[k] = item
+                if not s.get('items', {}).get(str(item)):
+                    s.setdefault('items', {})[str(item)] = 1
+                self.dirty = True
         for o in (s.get('outfits') or {}).values():   # QOL: ensure slot 0 (original) + slot 1 (dyeable) exist
             sc = o.setdefault('dyeSchemes', [{'schemeIndex': 0, 'isUnLock': True}])
             if not any(x.get('schemeIndex', 0) == 1 for x in sc):
@@ -172,8 +179,8 @@ class Player:
         now = int(time.time())
         return {
             'version': 1, 'uid': str(uid), 'player_id': pid, 'player_label': pid, 'name': name or f'Salvager{pid % 100000}',
-            'create_time': now, 'last_login': 0, 'level': 1, 'exp': 0, 'world_level': 1, 'head': 41101, 'sign': '',
-            'phone_background': 8000, 'phone_case': 7000, 'birthday': '', 'sex': 0,
+            'create_time': now, 'last_login': 0, 'level': 1, 'exp': 0, 'world_level': 1, 'head': _new_look().get('head', 0), 'sign': '',
+            'phone_background': _new_look().get('phone_background', 0), 'phone_case': _new_look().get('phone_case', 0), 'birthday': '', 'sex': 0,
             'unlock_functions': [], 'characters': {}, 'team': {},
             'items': {},                     # stackable item id -> count
             'weapons': {}, 'armors': {}, 'posters': {}, 'pets': {}, 'outfits': {}, 'inscriptions': {},
@@ -193,7 +200,7 @@ class Player:
         if ids:
             self.s['team'] = {'char1': int(ids[0])}
         self.add_items(d.reward_items(d.config_int('InitialReward', 600)))
-        self.add_items([(41101, 1), (8000, 1), (7000, 1)])   # Fei avatar, default phone wallpaper and case
+        self.add_items([(i, 1) for i in _new_look().values()])   # starter avatar, wallpaper and phone case
         umb = d.config_int('Player_Default_Umbrella_ItemID', 0)
         if umb:
             self.add_item(umb, 1)
@@ -217,6 +224,9 @@ class Player:
         """Ensure a character's default glider umbrellaId is set and grant the matching
         Parasol Etiquette weapon (1070000 + umbrellaId, NewWeaponType=23) in bag without
         hijacking shovelInstanceId."""
+        from game import packs as _pk0
+        if not _pk0.qol('parasol_tool'):
+            return False
         ap = ch.setdefault('characterAppearance', {})
         umb_id = int(ap.get('umbrellaId') or self.d.config_int('Player_Default_Umbrella_ItemID', 4050) or 4050)
         updated_ap = False
@@ -228,11 +238,12 @@ class Player:
         shv = int(ap.get('shovelInstanceId', 0))
         if shv:
             w = self.s['weapons'].get(str(shv))
-            if w and 1070000 <= int(w.get('weaponId', 0)) < 1080000:
+            if w and parasol_tool(w.get('weaponId', 0)):
                 ap.pop('shovelInstanceId', None)
                 self.dirty = True
                 updated_ap = True
-        tool_id = 1070000 + umb_id
+        from game import packs as _pk
+        tool_id = int((_pk.system('progression', 'parasol_tool', {}) or {}).get('base_id', 1070000)) + umb_id
         inst_id = next((int(w['instanceId']) for w in self.s['weapons'].values() if int(w.get('weaponId', 0)) == tool_id), 0)
         changed = []
         if not inst_id:
@@ -429,11 +440,13 @@ class Player:
             })
             # Duplicate / crafted outfit unlocks the next locked dye slot (up to 10 dye + 1 default = 11 slots)
             dupes = n if existed else max(0, n - 1)
-            if dupes > 0:
+            from game import packs as _pk
+            from game.misc import _qol_dye_slots
+            if dupes > 0 and _pk.qol('dupe_outfit_unlocks_dye_slot'):
                 schemes = o.setdefault('dyeSchemes', [{'schemeIndex': 0, 'isUnLock': True}, {'schemeIndex': 1, 'isUnLock': True}])
                 unlocked = {x.get('schemeIndex', 0) for x in schemes if x.get('isUnLock')}
                 for _ in range(dupes):
-                    nxt = next((i for i in range(1, 11) if i not in unlocked), None)
+                    nxt = next((i for i in range(1, int(_qol_dye_slots(self.d))) if i not in unlocked), None)
                     if nxt is None:
                         break
                     cur = next((x for x in schemes if x.get('schemeIndex', 0) == nxt), None)

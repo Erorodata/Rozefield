@@ -15,6 +15,7 @@
 import random
 import time
 
+from game import packs
 from game import quests as Q
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
@@ -35,12 +36,14 @@ def _ev(p):
 def _activities(d, kind):
     """Activity rows of one NewActivityType that are open now; after the shutdown (nothing open) the latest
     one of that type stays available so the feature keeps working."""
-    rows = [r for r in d.table('activity', 'Activity').values() if r.get('NewActivityType') == kind]
+    from game.data import is_global   # China-only events never ran on Global (official: one Pass, one sign-in)
+    rows = [r for r in d.table('activity', 'Activity').values()
+            if r.get('NewActivityType') == kind and is_global('activity', 'Activity', r['ID'])]
     now = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + 8 * 3600))
     live = [r for r in rows if (not r.get('OpeningTime') or r['OpeningTime'] <= now) and (not r.get('ClosingTime') or now <= r['ClosingTime'])]
     if live:
         # singleton seasonal events (Battle Pass = 3, Turntable = 6): keep only the latest active season to avoid duplicates
-        if kind in (3, 6) and len(live) > 1:
+        if kind in packs.system('events', 'one_season_types', [3, 6]) and len(live) > 1:
             live = sorted(live, key=lambda r: r.get('OpeningTime', ''))[-1:]
         return live
     dated = sorted([r for r in rows if r.get('OpeningTime')], key=lambda r: r['OpeningTime'])
@@ -640,17 +643,20 @@ def _daily_task(p):
     return {'tasks': {k: v for k, v in st['tasks'].items()}, 'today_converted': st['converted'], 'exchange_times_left': st['left']}
 
 
+_pt_lo, _pt_hi = _packs.system('events', 'parttime_quest_range', [520000, 530000])
+
+
 def _parttime_pool(d):
     pool = {}
     for q in d.table('quest', 'Quest').values():
-        if q.get('NewType') == 7 and 520000 <= q['ID'] < 530000:
+        if q.get('NewType') == 7 and _pt_lo <= q['ID'] < _pt_hi:
             pool.setdefault(q['ID'] // 1000, []).append(q['ID'])
     return pool
 
 
 def _pick_parttime_rare_first(pool, used):
     """Always draw Part-Time Job tasks from Rare -> Common (524 Orange -> 523 Blue -> 522 Green -> 521/520 Common)."""
-    for grp in (524, 523, 522, 521, 520):
+    for grp in _packs.system('events', 'parttime_group_order', [524, 523, 522, 521, 520]):
         cand = [q for q in pool.get(grp, []) if q not in used]
         if cand:
             return random.choice(cand)
@@ -661,7 +667,7 @@ def _new_parttime(p, st):
     from game import quests as Q2
     pool = _parttime_pool(p.d)
     for qid in list(p.s.get('quests', {})):   # yesterday's part-time tasks go away
-        if qid.isdigit() and 520000 <= int(qid) < 530000:
+        if qid.isdigit() and _pt_lo <= int(qid) < _pt_hi:
             del p.s['quests'][qid]
     used = set()
     for slot in range(1, max(3, len(PARTTIME_SLOTS)) + 1):
@@ -675,7 +681,7 @@ def _new_parttime(p, st):
 
 def refill_parttime(p, claimed_qid):
     """Immediately refill a completed Part-Time Job slot from Rare -> Common (524 -> 523 -> 522 -> 521)."""
-    if not (520000 <= int(claimed_qid or 0) < 530000):
+    if not (_pt_lo <= int(claimed_qid or 0) < _pt_hi):
         return None
     from game import quests as Q2
     st = _ev(p).setdefault('daily_task', {'day': _day(), 'left': 0, 'converted': 0, 'tasks': {}})

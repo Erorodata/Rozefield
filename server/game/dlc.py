@@ -43,12 +43,29 @@ def load_all(server_dir, H, pack, scene_player):
             spec = importlib.util.spec_from_file_location(f'rozefield_dlc_{pid}', entry)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
+            before = dict(H)
             if hasattr(mod, 'register'):
                 mod.register(api)
+            for k, fn in list(H.items()):   # a DLC handler that fails falls back to the core one (never breaks login)
+                if fn is not before.get(k):
+                    H[k] = _guard(pid, k, fn, before.get(k))
             LOADED[pid] = {'manifest': manifest, 'module': mod}
             log.info('DLC loaded: %s v%s (%s)', manifest.get('name', pid), manifest.get('version', '1.0'), pid)
         except Exception:
             log.exception('Failed to load DLC pack %s', name)
+
+
+def _guard(pid, name, fn, core):
+    def wrapped(ctx, req):
+        try:
+            return fn(ctx, req)
+        except Exception:
+            log.exception('DLC %s: handler %s failed%s', pid, name, ', using the core handler' if core else '')
+            if core and getattr(ctx, 'cur', None):   # nothing sent yet: answer as base Rozefield would
+                return core(ctx, req)
+            raise
+    wrapped.__wrapped__ = fn
+    return wrapped
 
 
 def dispatch_chat(ctx, text, pack):

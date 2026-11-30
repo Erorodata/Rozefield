@@ -288,3 +288,12 @@ def apply(f, raw):
                 at[rid] = len(datas); datas.append(r)
         raw[sheet]['datas'] = [r for r in datas if r is not None]
     return raw
+
+
+def qol(name, field='enabled', default=None):
+    """A Rozefield QOL switch from packs official/systems/qol.json (value or enabled; 'value' None = official)."""
+    v = (system('qol', name, {}) or {})
+    if field == 'value':
+        got = v.get('value')
+        return v.get('official', default) if got is None else got
+    return v.get(field, default)

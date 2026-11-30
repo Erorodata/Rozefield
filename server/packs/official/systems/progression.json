@@ -4,5 +4,16 @@
   190,
   191,
   192
- ]
+ ],
+ "new_player_look": {
+  "head": 41101,
+  "phone_background": 8000,
+  "phone_case": 7000,
+  "_about": "New accounts: Fey avatar (41101, no unlock condition), first wallpaper and phone case"
+ },
+ "parasol_tool": {
+  "base_id": 1070000,
+  "span": 10000,
+  "_about": "Rozefield client patch: Parasol Etiquette tool weapon id = base_id + umbrella item id (devtools/build_rozefield_patch.py adds these rows to the client tables)"
+ }
 }

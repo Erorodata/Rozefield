@@ -1,0 +1,42 @@
+{
+ "_about": "Rozefield QOL switches: changes that are NOT official. The server and devtools/build_rozefield_patch.py both read this file, so after changing a switch marked \"patch\" rebuild the client patch (python devtools/build_rozefield_patch.py) and push it, otherwise the game and the server disagree.",
+ "shop_rods_in_chang": {
+  "enabled": true,
+  "patch": true,
+  "_about": "All 10 fishing rods sold at Chang (16000), not Sherry (15000); 3 rods priced in Feline Tokens (estimate). Rules: shops.json"
+ },
+ "coop_min_players": {
+  "value": 2,
+  "official": 3,
+  "patch": true,
+  "_about": "Players needed to start Pop Balloons / Aerial Adventure (null = official 3)"
+ },
+ "dye_slots": {
+  "value": 11,
+  "official": 10,
+  "patch": true,
+  "_about": "Dye slots per outfit incl. the original-colour slot 0 (null = official)"
+ },
+ "dupe_outfit_unlocks_dye_slot": {
+  "enabled": true,
+  "_about": "A duplicate or crafted outfit unlocks its next dye slot"
+ },
+ "outfit_any_gender": {
+  "enabled": true,
+  "patch": true,
+  "_about": "Outfits wearable by any salvager (NewSexType / OnlyCharacterID cleared in the patch)"
+ },
+ "parasol_tool": {
+  "enabled": true,
+  "patch": true,
+  "_about": "Parasol Etiquette tool (umbrella in hand). Ids: progression.json parasol_tool"
+ },
+ "hidden_chest_unowned_items": {
+  "enabled": false,
+  "_about": "Field hidden chests give an item you do not own from world.json qol_hidden_chest_unowned_items pools (instead of the official-style estimate)"
+ },
+ "snakes_ladders": {
+  "enabled": true,
+  "_about": "/sl board game in Rota Plaza (rules: coop.json snakes_ladders)"
+ }
+}

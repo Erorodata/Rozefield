@@ -14,6 +14,12 @@ from game import quests as Q
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 STARSTONE, GOLD = 102, 101
+
+
+def _qol_dye_slots(d):
+    from game import packs as _pk
+    v = (_pk.system('qol', 'dye_slots', {}) or {}).get('value')
+    return v or d.config_int('Fashion_ColoringPlan_Count', 10) or 10
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -256,7 +262,7 @@ def register(H, pack):
             return ctx.reply({'status': FAIL})
         cfg = manual_flag(ctx, fid) or {}
         e['status'] = 'Reward'
-        got, changed = give(ctx, reward_pool(ctx, cfg.get('RewardID') or cfg.get('UnLockRewardID')))
+        got, changed = give(ctx, reward_pool(ctx, cfg.get('UnLockRewardID') or cfg.get('RewardID')))   # official: the unlock reward (1000 Gold)
         ctx.reply({'status': OK, 'flag': e, 'items': got})
         pack(ctx, changed)
     H['ManualFlagRewardReq'] = mf_reward
@@ -532,6 +538,11 @@ def register(H, pack):
         if iid in done:
             return ctx.reply({'status': OK, 'collectionRewardData': {'itemId': iid, 'status': 'Reward'}})
         done.append(iid)
+        for w in (p.s.get('world') or {}).values():   # official: the map's collection list shows it as claimed
+            for c in ((w.get('collections') or []) if isinstance(w, dict) else []):
+                e = (c.get('itemMap') or {}).get(str(iid))
+                if e is not None:
+                    e['status'] = 'Reward'
         cfg = ctx.d.row('collectionitem', 'CollectItemPhotoItem', iid) or {}
         got, changed = give(ctx, reward_pool(ctx, cfg.get('RewardID')) or [(STARSTONE, 10)])
         p.dirty = True
@@ -674,7 +685,7 @@ def register(H, pack):
         p = ctx.p
         oid = int(req.get('outfitId', 0))
         idx = int(req.get('index', 0))
-        max_slots = 11   # 1 Default (slot 0) + 10 Dye slots (1..10)
+        max_slots = int(_qol_dye_slots(p.d))   # incl. the original-colour slot 0
         if not oid or idx <= 0 or idx >= max_slots:
             return ctx.reply({'status': FAIL})
         o = p.s['outfits'].setdefault(str(oid), {

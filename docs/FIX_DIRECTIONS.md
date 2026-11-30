@@ -1,6 +1,6 @@
 # Rozefield Fix Directions & Design Notes (Builds 50–109)
 
-This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 109**, so future maintainers and AI sessions (including Claude) have clear context on *why* each change was made and what to inspect next.
+This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 110**, so future maintainers and AI sessions (including Claude) have clear context on *why* each change was made and what to inspect next.
 
 ---
 
@@ -99,7 +99,7 @@ This document explains the architectural direction, reasoning, and technical cho
 - **`Overfield Backup.exe` (`backup/rozefield_backup.c`, `266 KB`, Builds 103–109):**
   - **40 completely separate checklist tiles (`8 × 5` grid, zero `/` combined labels):** Every sub-system has its own box (`Salvagers`, `Star-Up Tokens`, `Bag Items`, `Weapons`, `Life Tools`, `Armors`, `Imprints`, `Imprint Album`, `Hat`, `Hairstyle`, `Outfit`, `Accessory`, `Umbrella`, `Vehicle`, `Avatar Frame`, `Pendant`, `Phone Case`, `Wallpaper`, `Title Badge`, `Head Icon`, `Laplace Activate`, `Laplace Sigils`, `Laplace Ability`, `Quests`, `Life Levels`, `Life Quests`, `Life Skills`, `Life Catalog`, `Achievements`, `Salvager Records`, `Collectibles`, `Manual`, `Exploration`, `Abyss`, `Boss Rush`, `Friends`, `Mail`, `Plaza Furniture`, `Plaza Presets`, `Treasure Album`).
   - **Strict zero-value rule:** If any item or realm count is `0`, it shows **no green tick** and is **not counted** toward the backup `%` pill beside `Play on Rozefield`.
-  - **Exact packet field mappings verified against `Erine_20261130_0007.rzsave`:**
+  - **Exact packet field mappings verified against an archived account backup (`.rzsave`):**
     - `Life Tools` (`1001xxx–1007xxx`, `1019xxx`) & `Vehicle` (`1009xxx`, `NewWeaponType=21`): in `PackNotice (1400)` under `EBagItemTag_Weapon (2)` (+ `EBagItemTag_Vehicle 52`), NOT `GetWeaponRsp (1402)`.
     - `Fashion` (`EBagItemTag_Fashion 21`): split by `p3 = id // 10000`, `d = id % 10` (`p3==464 || d>=4` → Accessory, `d==2 || p3==462` → Hairstyle, `d==3 || p3==463` → Outfit, else Hat).
     - `Plaza Furniture`: `EBagItemTag_Furniture (34)` in `1400` (+ packed `2620` field 3 fallback); `Plaza Presets`: `GardenFurnitureSchemeRsp (2624)` field 2.
@@ -134,7 +134,15 @@ Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). R
 
 ---
 
-## 9. GitHub Progress Table Date-Rollover Rules (`README.md`)
+## 9. Review of Builds 50–109 (Build 110)
+- **Data the server needs ships with it.** `server/data/` is not part of a server copy (it is extracted from the client). Files Rozefield made from captures now live in `server/game/`: `scene_layout.json`, `dungeon_rewards_observed.json`, `global_ids.json`. Without the layout a host had no chest list, which is why opened chests kept showing closed (issues 40, 45 treated the symptom).
+- **Global only.** `data-merged` adds China-only rows. Lists shown to players (events, Battle Pass, banners, map flags) use `game.data.is_global()`; "pick the newest" chose a China-only Pass.
+- **No values in code.** Rewards, formulas and ids are in packs: `world.json` (`field_chests`, `field_kill_drops`, `resource_stage_qty`, `rift_rewards`, `collection_scene_codes`), `gacha.json` (`first_recruit`), `progression.json` (`new_player_look`, `parasol_tool`), `events.json` (`parttime_group_order`, `one_season_types`), `coop.json` (`snakes_ladders`).
+- **QOL is a switch, official is the reference.** Every non-official change is in `packs/official/systems/qol.json`. Switches marked `patch` change the client patch too: `devtools/build_rozefield_patch.py` reads the same file, so rebuild the patch after changing one. `hidden_chest_unowned_items` is off (the hand-picked items replaced official-style contents).
+- **Check fixes with the log, not by reading code.** `devtools/replay_log.py <server.log> <player>` replays a session on a fresh account and lists every reply that was not OK.
+- **Public docs stay anonymous.** No account names or UIDs (use "an archived account").
+
+## 10. GitHub Progress Table Date-Rollover Rules (`README.md`)
 When updating the `Rozefield progress` table in `README.md` on a push:
 1. **Same day** (`new_date == current_date`): Keep `Before` unchanged; only update `Now` (or `On-going` if in 3-column mode).
 2. **Next day (`+1 day`)**: Show 3 date columns: **`Before` | `Latest` | `On-going`** (previous `Before` stays, yesterday's `Now` becomes `Latest`, today becomes `On-going`).
