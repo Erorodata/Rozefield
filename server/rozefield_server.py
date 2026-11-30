@@ -976,6 +976,7 @@ async def main():
     from game import netsvc
     netsvc.start(([a.link_port] if a.link_port else []) + ([80, a.http_port, a.gate_port] if a.dns_port else [a.http_port, a.gate_port]), http.info)
     from game import playit   # players anywhere: playit.gg when the router didn't open the port
+    playit.end_leftovers()    # one left by a server that was ended without its cleanup (older builds)
     playit.start(a.link_port, lambda: str(netsvc.STATUS.get('router', '')).startswith('open'))
     import atexit
     atexit.register(playit.stop)

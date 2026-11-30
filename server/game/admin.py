@@ -186,6 +186,11 @@ def _do(server, act, kv):
                 sess.w.close()
             except Exception:
                 pass
+        try:   # os._exit skips atexit: end the playit.gg tunnel program here, or it keeps running hidden
+            from game import playit
+            playit.stop()
+        except Exception:
+            pass
         asyncio.get_event_loop().call_later(0.5, os._exit, 0)
         return 'OK|Stopping.'
     if act == 'deleted_list':

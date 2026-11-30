@@ -494,7 +494,11 @@ static int ask(const wchar_t *title, const wchar_t *intro, int n, const wchar_t 
     SendMessageW(ok, WM_SETFONT, (WPARAM)f_body, TRUE); SendMessageW(ca, WM_SETFONT, (WPARAM)f_body, TRUE);
     ShowWindow(d, SW_SHOW); EnableWindow(g_win, FALSE); if (n) SetFocus(g_dlg_edits[0]);
     g_dlg_done = 0; MSG msg;
-    while (!g_dlg_done && GetMessageW(&msg, NULL, 0, 0) > 0) { if (!IsDialogMessageW(d, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
+    while (!g_dlg_done) {
+        BOOL r = GetMessageW(&msg, NULL, 0, 0);
+        if (r <= 0) { if (r == 0) PostQuitMessage((int)msg.wParam); break; }   /* hand the quit on to the main loop */
+        if (!IsDialogMessageW(d, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    }
     EnableWindow(g_win, TRUE); SetForegroundWindow(g_win);
     return g_dlg_done == 1;
 }
@@ -1753,7 +1757,7 @@ static void click(int b) {
     char p[MAX_PATH + 16];
     switch (b) {
     case B_CLOSE: PostMessageW(g_win, WM_CLOSE, 0, 0); return;
-    case B_MIN: ShowWindow(g_win, SW_HIDE); return;   /* to the tray: the server keeps running */
+    case B_MIN: ShowWindow(g_win, SW_MINIMIZE); return;   /* to the taskbar like other apps; the tray icon also opens it */
     case B_MAX: ShowWindow(g_win, IsZoomed(g_win) ? SW_RESTORE : SW_MAXIMIZE); return;
     case B_THEME: g_theme_mode = (g_theme_mode + 1) % 3; apply_theme(); save_ui(); break;
     case B_CONNECT: do_action(B_CONNECT); break;
@@ -1914,12 +1918,20 @@ static int sync_screen_prefs(void) {
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     /* one panel only: a second start brings the open one to the front (also when it is in the tray) */
-    CreateMutexW(NULL, TRUE, L"Local\\RozefieldServerPanel");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    HANDLE mx = CreateMutexW(NULL, TRUE, L"Local\\RozefieldServerPanel");
+    HANDLE pidmap = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(DWORD), L"Local\\RozefieldServerPanelPid");
+    DWORD *pidp = pidmap ? (DWORD *)MapViewOfFile(pidmap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DWORD)) : NULL;
+    if (GetLastError() == ERROR_ALREADY_EXISTS || (mx && WaitForSingleObject(mx, 0) == WAIT_TIMEOUT)) {
         HWND w = FindWindowW(L"RozefieldServerPanel", NULL);
-        if (w) { ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
-        return 0;
+        if (w) { ShowWindow(w, SW_SHOW); ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
+        /* the other panel has no window (stuck while closing): end it and carry on */
+        if (pidp && *pidp && *pidp != GetCurrentProcessId()) {
+            HANDLE old = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, *pidp);
+            if (old) { TerminateProcess(old, 0); WaitForSingleObject(old, 5000); CloseHandle(old); }
+        }
+        if (mx) WaitForSingleObject(mx, 5000);   /* now ours (abandoned by the ended panel) */
     }
+    if (pidp) *pidp = GetCurrentProcessId();
     GetModuleFileNameA(NULL, g_dir, MAX_PATH); char *sl = strrchr(g_dir, '\\'); if (sl) sl[1] = 0;
     InitializeCriticalSection(&g_cs);
     WSADATA wd; WSAStartup(MAKEWORD(2, 2), &wd);
@@ -1997,5 +2009,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     if (!g_up && !strstr(cmd, "--no-start")) start_server();   /* opening the panel starts the server */
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    /* settings are saved in WM_CLOSE; end now without waiting on the network threads, so nothing stays behind */
+    Shell_NotifyIconW(NIM_DELETE, &g_tray);
+    TerminateProcess(GetCurrentProcess(), 0);
     return 0;
 }

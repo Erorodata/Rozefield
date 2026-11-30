@@ -30,6 +30,7 @@ URL = 'https://github.com/playit-cloud/playit-agent/releases/latest/download/pla
 SECRET = os.path.join(HERE, 'save', 'playit.toml')
 STATE = {'state': 'off', 'url': '', 'address': '', 'msg': ''}
 _proc = None
+_job = None   # Windows job object: closing it (the server ending in any way) ends playitd too
 _lock = threading.Lock()
 _wake = threading.Event()
 
@@ -140,6 +141,83 @@ def _run(key):
         _proc = subprocess.Popen([EXE, '--secret-path', SECRET, '--log-path', os.path.join(DIR, 'playitd.log')],
                                  cwd=DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=flags)
+        _bind_to_server(_proc)
+
+
+def _bind_to_server(proc):
+    """Windows: put playitd in a job that ends with this server process (stop, restart, crash or the panel
+    ending it), so the tunnel program is never left running in the background with no window."""
+    global _job
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.OpenProcess.restype = wintypes.HANDLE
+        if _job is None:
+            _job = k32.CreateJobObjectW(None, None)
+
+            class BASIC(ctypes.Structure):
+                _fields_ = [('PerProcessUserTimeLimit', ctypes.c_int64), ('PerJobUserTimeLimit', ctypes.c_int64),
+                            ('LimitFlags', wintypes.DWORD), ('MinimumWorkingSetSize', ctypes.c_size_t),
+                            ('MaximumWorkingSetSize', ctypes.c_size_t), ('ActiveProcessLimit', wintypes.DWORD),
+                            ('Affinity', ctypes.c_size_t), ('PriorityClass', wintypes.DWORD), ('SchedulingClass', wintypes.DWORD)]
+
+            class IOC(ctypes.Structure):
+                _fields_ = [(n, ctypes.c_uint64) for n in ('r', 'w', 'o', 'rb', 'wb', 'ob')]
+
+            class EXT(ctypes.Structure):
+                _fields_ = [('Basic', BASIC), ('Io', IOC), ('ProcessMemoryLimit', ctypes.c_size_t),
+                            ('JobMemoryLimit', ctypes.c_size_t), ('PeakProcessMemoryUsed', ctypes.c_size_t),
+                            ('PeakJobMemoryUsed', ctypes.c_size_t)]
+            info = EXT(); info.Basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            k32.SetInformationJobObject(wintypes.HANDLE(_job), 9, ctypes.byref(info), ctypes.sizeof(info))
+        h = k32.OpenProcess(0x0101, False, proc.pid)   # PROCESS_SET_QUOTA | PROCESS_TERMINATE
+        if h:
+            k32.AssignProcessToJobObject(wintypes.HANDLE(_job), wintypes.HANDLE(h))
+            k32.CloseHandle(wintypes.HANDLE(h))
+    except Exception as e:
+        log.debug('playit job: %s', e)
+
+
+def end_leftovers():
+    """Windows: end a playitd left running by an earlier server (only this folder's playitd.exe)."""
+    if os.name != 'nt' or not os.path.exists(EXE):
+        return 0
+    n = 0
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k32.OpenProcess.restype = wintypes.HANDLE
+
+        class PE(ctypes.Structure):
+            _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
+                        ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD), ('cntThreads', wintypes.DWORD),
+                        ('th32ParentProcessID', wintypes.DWORD), ('pcPriClassBase', ctypes.c_long), ('dwFlags', wintypes.DWORD),
+                        ('szExeFile', ctypes.c_wchar * 260)]
+        snap = k32.CreateToolhelp32Snapshot(2, 0)
+        e = PE(); e.dwSize = ctypes.sizeof(PE)
+        ok = k32.Process32FirstW(snap, ctypes.byref(e))
+        want = os.path.normcase(os.path.abspath(EXE))
+        while ok:
+            if e.szExeFile.lower() == 'playitd.exe' and e.th32ProcessID != os.getpid():
+                h = k32.OpenProcess(0x1001, False, e.th32ProcessID)   # PROCESS_TERMINATE | QUERY_LIMITED_INFORMATION
+                if h:
+                    buf = ctypes.create_unicode_buffer(1024); size = wintypes.DWORD(1024)
+                    if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) and os.path.normcase(buf.value) == want:
+                        k32.TerminateProcess(h, 0); n += 1
+                    k32.CloseHandle(h)
+            ok = k32.Process32NextW(snap, ctypes.byref(e))
+        k32.CloseHandle(snap)
+    except Exception as e:
+        log.debug('playit leftovers: %s', e)
+    if n:
+        log.info('playit.gg: ended %d tunnel program(s) left running by an earlier server', n)
+    return n
 
 
 def _create(key, agent_id, link_port):
