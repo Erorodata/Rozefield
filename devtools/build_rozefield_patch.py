@@ -318,6 +318,19 @@ def apply_remove_outfit_gender(g):
     return n
 
 
+def plaza_stage(g):
+    """Plaza stage (qol.json plaza_stage): every event stage's dates removed (default stage), then the chosen
+    SceneTheme row gets a permanent date window, so the game shows it (it picks the last row whose window holds today)."""
+    n = clear_event_themes(g)
+    tid = (QOL.get('plaza_stage') or {}).get('theme_id')
+    if tid:
+        for r in g.get('SceneTheme', {}).get('datas', []):
+            if int(r.get('ID', 0)) == int(tid):
+                r['OpeningTime'], r['ClosingTime'] = '2000-01-01 00:00:00', '2099-12-31 23:59:59'
+                return f'{n} off, stage {tid} on'
+    return n
+
+
 def clear_dates(table, skip_field=None, skip_values=()):
     """Remove OpeningTime / ClosingTime from every row of a table (qol.json permanent_banners / permanent_events):
     the game then treats the banner or event as always open and shows no countdown."""
@@ -349,7 +362,7 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
         umbrellas = ug.get('Umbrella', {}).get('datas', [])
 
     if 'scene.bytes' in by_base:
-        report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', clear_event_themes)
+        report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', plaza_stage)
     if 'shop.bytes' in by_base and qol_on('shop_rods_in_chang'):
         report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', lambda g: apply_shop_overrides(g, shops_cfg))
     if 'teamgameplay.bytes' in by_base:

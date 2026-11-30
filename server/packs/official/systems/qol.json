@@ -56,5 +56,10 @@
   "keep_reruns_types": [
    5
   ]
+ },
+ "plaza_stage": {
+  "theme_id": 56,
+  "patch": true,
+  "_about": "Plaza stage shown on every plaza channel (SceneTheme id; null = default stage). 56 = Ferris Wheel, finished (Day 9, its last official run Oct 2026). The game picks the stage by date, so the patch gives this row a permanent date window and removes the others' dates. Per-channel stages need a game hook (not built)."
  }
 }
