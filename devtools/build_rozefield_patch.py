@@ -318,6 +318,21 @@ def apply_remove_outfit_gender(g):
     return n
 
 
+def clear_dates(table, skip_field=None, skip_values=()):
+    """Remove OpeningTime / ClosingTime from every row of a table (qol.json permanent_banners / permanent_events):
+    the game then treats the banner or event as always open and shows no countdown."""
+    def fn(g):
+        n = 0
+        for r in g.get(table, {}).get('datas', []):
+            if skip_field and r.get(skip_field) in skip_values:
+                continue
+            if r.pop('OpeningTime', None) is not None:
+                n += 1
+            r.pop('ClosingTime', None)
+        return n
+    return fn
+
+
 def patch_config_bundle(src_bytes, shops_cfg, min_players):
     env = UnityPy.load(src_bytes)
     report = {}
@@ -352,6 +367,13 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
         report['umbrella_tool_icon'] = _patch_table(by_base['expression.bytes'], 'protocol.AllExpressionDatas', apply_umbrella_tool_expression)
     if 'string_english.bytes' in by_base and qol_on('parasol_tool'):
         report['umbrella_tool_label'] = _patch_table(by_base['string_english.bytes'], 'protocol.AllStringDatas', apply_umbrella_tool_string)
+    if 'gacha.bytes' in by_base and qol_on('permanent_banners'):
+        report['banners_undated'] = _patch_table(by_base['gacha.bytes'], 'protocol.AllGachaDatas', clear_dates('Info'))
+    if 'activity.bytes' in by_base and qol_on('permanent_events'):
+        skip = (QOL.get('permanent_events') or {}).get('skip_types', [])
+        names = {13: 'EActivityType_ActivityJinli'}
+        report['events_undated'] = _patch_table(by_base['activity.bytes'], 'protocol.AllActivityDatas',
+                                                clear_dates('Activity', 'NewActivityType', [names.get(t, t) for t in skip] + skip))
     if 'fashion.bytes' in by_base and qol_on('outfit_any_gender'):
         report['outfit_gender_unlocked'] = _patch_table(by_base['fashion.bytes'], 'protocol.AllFashionDatas', apply_remove_outfit_gender)
     return env.file.save(packer='lz4'), report

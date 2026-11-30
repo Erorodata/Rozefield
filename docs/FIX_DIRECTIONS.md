@@ -142,7 +142,13 @@ Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). R
 - **Check fixes with the log, not by reading code.** `devtools/replay_log.py <server.log> <player>` replays a session on a fresh account and lists every reply that was not OK.
 - **Public docs stay anonymous.** No account names or UIDs (use "an archived account").
 
-## 10. GitHub Progress Table Date-Rollover Rules (`README.md`)
+## 10. After the Shutdown: Everything Available (Build 111)
+- **Banners and events are switches in `qol.json`** (`permanent_banners`, `permanent_events`). On: every row of the merged tables (Global + China-only) is open, sent without times. The patch builder removes the same rows' dates from the game's tables; both are needed for "no countdown".
+- **One banner per salvager:** reruns and China-only copies of a featured salvager are dropped (the Global banner wins, else the first run).
+- **Battle Pass is one season at a time in the game** (`OnOpenBattlePass` takes no season, `IsBuyBattlePass` is static), so all seasons at once would overlap. Seasons run as a chain instead (`events._passes`). Turntables open per event (`OnOpenActivityTurntable(ActivityData)`), so all of them are listed.
+- **Plaza stages** (`SceneTheme` table: 10 full stages) are chosen by the game by date for every channel; a stage per channel needs a client hook (SceneThemeSwitcher / `UpdateSceneTheme`), not built yet.
+
+## 11. GitHub Progress Table Date-Rollover Rules (`README.md`)
 When updating the `Rozefield progress` table in `README.md` on a push:
 1. **Same day** (`new_date == current_date`): Keep `Before` unchanged; only update `Now` (or `On-going` if in 3-column mode).
 2. **Next day (`+1 day`)**: Show 3 date columns: **`Before` | `Latest` | `On-going`** (previous `Before` stays, yesterday's `Now` becomes `Latest`, today becomes `On-going`).

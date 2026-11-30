@@ -944,11 +944,34 @@ def gacha_info(ctx, gid):
     return {'gachaId': gid, 'gachaTimes': st['times'], 'guarantee': SSR_PITY - st['since_ssr']}
 
 
+def permanent_banners(d):
+    """Banner ids for qol.json permanent_banners: every banner, but a salvager featured on several (reruns,
+    China-only copies) keeps only one: the Global one, else the first run."""
+    cfg = _packs.system('qol', 'permanent_banners', {}) or {}
+    from game.data import is_global
+    rows = sorted(d.table('gacha', 'Info').values(),
+                  key=lambda r: (not is_global('gacha', 'Info', r['ID']), r.get('OpeningTime') or '', r['ID']))
+    seen, out = set(), []
+    for r in rows:
+        if r.get('NewUIGachaType') in cfg.get('skip_ui_types', []):
+            continue
+        ch = r.get('CharacterID1')
+        if ch and cfg.get('one_per_character', True):
+            if ch in seen:
+                continue
+            seen.add(ch)
+        out.append(r['ID'])
+    return sorted(out, key=lambda g: (d.row('gacha', 'Info', g) or {}).get('Index', 99))
+
+
 @handler('GachaListReq')
 def gacha_list(ctx, req):
     now = time.strftime('%Y-%m-%d %H:%M:%S')
     out = []
     from game.data import is_global
+    if _packs.qol('permanent_banners'):   # every banner (Global + China-only) open for good, one per featured salvager
+        ctx.reply({'status': OK, 'gachas': [gacha_info(ctx, gid) for gid in permanent_banners(ctx.d)]})
+        return
     for gid, r in ctx.d.table('gacha', 'Info').items():
         if not ctx.server.args.all_banners:
             if not is_global('gacha', 'Info', gid):      # China-only banner (never on Global)

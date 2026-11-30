@@ -9,6 +9,7 @@ Kept up to date with every build; the capture rows that would fix each line are 
 | Feature | What happens now | Capture row |
 |---|---|---|
 | Photo share: buy an upload slot, copy an outfit dye | Accepted, nothing happens | 29 |
+| Plaza theme stage per channel (Ch 2 Spring Festival, Ch 3 Sakura, Ch 4 Ferris Wheel, Ch 5 Cake, Ch 6 Band Recruit, Ch 7 Half-Anniversary, Ch 8 Halloween, Ch 9 Christmas, Ch 10 Christmas 2.0, Ch 11 Hot Pot) | The game picks the stage itself, by date, the same for every channel; needs a hook in the game client that picks it by channel. Ch 2–12 show placed decorations for now | — |
 | New story content made with Overfield Builder | Server side ready (content packs); the game-side files (dialogue, NPC spots, areas) need the Builder | — |
 
 ## Built, but amounts are estimates

@@ -33,9 +33,22 @@ def _ev(p):
     return p.s.setdefault('events', {})
 
 
+def _undated(r):
+    return {k: v for k, v in r.items() if k not in ('OpeningTime', 'ClosingTime')}
+
+
 def _activities(d, kind):
     """Activity rows of one NewActivityType that are open now; after the shutdown (nothing open) the latest
-    one of that type stays available so the feature keeps working."""
+    one of that type stays available so the feature keeps working. With qol.json permanent_events every row of
+    the type is open and sent without dates (no countdown)."""
+    if packs.qol('permanent_events'):
+        from game.data import is_global
+        skip = set((packs.system('qol', 'permanent_events', {}) or {}).get('skip_types', []))
+        if kind in skip:
+            return []
+        rows = sorted((r for r in d.table('activity', 'Activity').values() if r.get('NewActivityType') == kind),
+                      key=lambda r: (not is_global('activity', 'Activity', r['ID']), r.get('OpeningTime') or '9999', r['ID']))
+        return [_undated(r) for r in rows]
     from game.data import is_global   # China-only events never ran on Global (official: one Pass, one sign-in)
     rows = [r for r in d.table('activity', 'Activity').values()
             if r.get('NewActivityType') == kind and is_global('activity', 'Activity', r['ID'])]
@@ -84,9 +97,12 @@ def _bp_info(d, p, act):
     if st['week'] != wk:
         st['week'], st['weekly'], st['weekExp'] = wk, [], 0
     lv, cur = _bp_level(cfg, st['totalExp'])
-    return {'activityId': act['ID'], 'openTime': _ms(act.get('OpeningTime')), 'closeTime': _ms(act.get('ClosingTime')),
+    out = {'activityId': act['ID'],
             'dailyAchieveRewardLst': st['daily'], 'weeklyAchieveRewardLst': st['weekly'], 'seasonAchieveRewardLst': st['season'],
             'level': lv, 'totalExp': str(st['totalExp']), 'weekExp': st['weekExp'], 'freeLvRewardLst': st['free'], 'currentExp': cur}
+    if act.get('OpeningTime'):   # undated (permanent) events carry no times, so the game shows no countdown
+        out['openTime'], out['closeTime'] = _ms(act['OpeningTime']), _ms(act.get('ClosingTime'))
+    return out
 
 
 def _bp_add(d, p, act, exp, weekly=True):
@@ -99,6 +115,23 @@ def _bp_add(d, p, act, exp, weekly=True):
     st['totalExp'] += exp
     p.dirty = True
     return exp
+
+
+def _passes(d, p):
+    """Battle Pass seasons shown to this player. The game's Pass screen holds one season at a time, so with
+    permanent events the seasons run as a chain: the first one not finished (max level and every level reward
+    claimed) is shown; when it is done the next one opens at the next login."""
+    acts = _activities(d, 3)
+    if not packs.qol('permanent_events') or len(acts) <= 1:
+        return acts
+    for a in acts:
+        cfg = _bp_cfg(d, a) or {}
+        top = max([r.get('Level', 0) for r in cfg.get('BattlePassLevelUps', [])] or [0])
+        st = _bp(p, a['ID'])
+        lv, _ = _bp_level(cfg, st['totalExp'])
+        if not top or lv < top or len(st.get('free', [])) < top:
+            return [a]
+    return acts[-1:]
 
 
 # ------------------------------------------------------------------ turntable (gashapon)
@@ -131,11 +164,14 @@ def register(H, pack, scene_player):
     def main_data(ctx):
         p, d = ctx.p, ctx.d
         try:
-            ctx.push('ActivityBattlePassInfoNotice', {'status': OK, 'info': [_bp_info(d, p, a) for a in _activities(d, 3)]})
+            ctx.push('ActivityBattlePassInfoNotice', {'status': OK, 'info': [_bp_info(d, p, a) for a in _passes(d, p)]})
             acts = []
             for a in _activities(d, 6):
                 _, _, items = _tt_items(d, p, a)
-                acts.append({'activityId': a['ID'], 'openTime': _ms(a.get('OpeningTime')), 'closeTime': _ms(a.get('ClosingTime')), 'items': items})
+                e = {'activityId': a['ID'], 'items': items}
+                if a.get('OpeningTime'):
+                    e['openTime'], e['closeTime'] = _ms(a['OpeningTime']), _ms(a.get('ClosingTime'))
+                acts.append(e)
             ctx.push('ActivityTurntableDataNotice', {'status': OK, 'activities': acts})
             ctx.push('ActivitySignInDataNotice', {'status': OK, 'info': [_sign_info(d, p, a) for a in _activities(d, 1)]})
             ctx.push('BlessTreeNotice', {'status': OK, 'tress': {k: {'treeIds': v} for k, v in _ev(p).get('bless', {}).items()}})
