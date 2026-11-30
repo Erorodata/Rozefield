@@ -37,7 +37,13 @@ def _undated(r):
     return {k: v for k, v in r.items() if k not in ('OpeningTime', 'ClosingTime')}
 
 
-def _activities(d, kind):
+def _has_state(p, aid):
+    """The player already has progress on this event (Pass, Gashapon, sign-in ... keyed by event id)."""
+    ev = _ev(p) if p is not None else {}
+    return any(isinstance(v, dict) and str(aid) in v for v in ev.values())
+
+
+def _activities(d, kind, p=None):
     """Activity rows of one NewActivityType that are open now; after the shutdown (nothing open) the latest
     one of that type stays available so the feature keeps working. With qol.json permanent_events every row of
     the type is open and sent without dates (no countdown)."""
@@ -48,6 +54,18 @@ def _activities(d, kind):
             return []
         rows = sorted((r for r in d.table('activity', 'Activity').values() if r.get('NewActivityType') == kind),
                       key=lambda r: (not is_global('activity', 'Activity', r['ID']), r.get('OpeningTime') or '9999', r['ID']))
+        if kind not in (packs.system('qol', 'permanent_events', {}) or {}).get('keep_reruns_types', [5]):
+            # reruns: several event rows run the same event config (ActivityID); keep one: the one this player has
+            # progress on, else the Global first run (rows are sorted Global first, then by date)
+            by_cfg, order = {}, []
+            for r in rows:
+                key = r.get('ActivityID') or ('id', r['ID'])
+                if key not in by_cfg:
+                    by_cfg[key] = r
+                    order.append(key)
+                elif _has_state(p, r['ID']) and not _has_state(p, by_cfg[key]['ID']):
+                    by_cfg[key] = r
+            rows = [by_cfg[k] for k in order]
         return [_undated(r) for r in rows]
     from game.data import is_global   # China-only events never ran on Global (official: one Pass, one sign-in)
     rows = [r for r in d.table('activity', 'Activity').values()
@@ -121,7 +139,7 @@ def _passes(d, p):
     """Battle Pass seasons shown to this player. The game's Pass screen holds one season at a time, so with
     permanent events the seasons run as a chain: the first one not finished (max level and every level reward
     claimed) is shown; when it is done the next one opens at the next login."""
-    acts = _activities(d, 3)
+    acts = _activities(d, 3, p)
     if not packs.qol('permanent_events') or len(acts) <= 1:
         return acts
     for a in acts:
@@ -166,14 +184,14 @@ def register(H, pack, scene_player):
         try:
             ctx.push('ActivityBattlePassInfoNotice', {'status': OK, 'info': [_bp_info(d, p, a) for a in _passes(d, p)]})
             acts = []
-            for a in _activities(d, 6):
+            for a in _activities(d, 6, p):
                 _, _, items = _tt_items(d, p, a)
                 e = {'activityId': a['ID'], 'items': items}
                 if a.get('OpeningTime'):
                     e['openTime'], e['closeTime'] = _ms(a['OpeningTime']), _ms(a.get('ClosingTime'))
                 acts.append(e)
             ctx.push('ActivityTurntableDataNotice', {'status': OK, 'activities': acts})
-            ctx.push('ActivitySignInDataNotice', {'status': OK, 'info': [_sign_info(d, p, a) for a in _activities(d, 1)]})
+            ctx.push('ActivitySignInDataNotice', {'status': OK, 'info': [_sign_info(d, p, a) for a in _activities(d, 1, p)]})
             ctx.push('BlessTreeNotice', {'status': OK, 'tress': {k: {'treeIds': v} for k, v in _ev(p).get('bless', {}).items()}})
             ctx.push('DailyTaskUpdateNotice', dict(status=OK, **_daily_task(p)))
             ctx.push('IntimacyGiftDayCountNotice', {'status': OK, 'count': _ev(p).get('gift_day', {}).get(_day(), 0)})

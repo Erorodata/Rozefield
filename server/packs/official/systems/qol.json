@@ -44,7 +44,7 @@
   "patch": true,
   "one_per_character": true,
   "skip_ui_types": [],
-  "_about": "Every recruit banner (Global + China-only) open for good with no countdown; a salvager featured on several banners keeps one (the Global one, else the first run). The patch removes the banners' dates from the game's table."
+  "_about": "Every recruit banner (Global + China-only) open for good with no countdown; a salvager featured on several banners keeps one (the Global one, else the first run). The patch removes the banners' dates from the game's table. A rerun or China-only copy (same salvager, name or art as a banner already listed) is dropped."
  },
  "permanent_events": {
   "enabled": true,
@@ -52,6 +52,9 @@
   "skip_types": [
    13
   ],
-  "_about": "Every event (Global + China-only) open for good with no countdown. Battle Pass seasons run one after another (the Pass screen holds one season): the next opens when the current one is finished. skip_types 13 = Koi (counts real-money payments). The patch removes the events' dates from the game's table."
+  "_about": "Every event (Global + China-only) open for good with no countdown. Battle Pass seasons run one after another (the Pass screen holds one season): the next opens when the current one is finished. skip_types 13 = Koi (counts real-money payments). The patch removes the events' dates from the game's table. Reruns (rows with the same event config) are listed once, except the types in keep_reruns_types (5 = announcements).",
+  "keep_reruns_types": [
+   5
+  ]
  }
 }

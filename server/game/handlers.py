@@ -955,11 +955,13 @@ def permanent_banners(d):
     for r in rows:
         if r.get('NewUIGachaType') in cfg.get('skip_ui_types', []):
             continue
-        ch = r.get('CharacterID1')
-        if ch and cfg.get('one_per_character', True):
-            if ch in seen:
-                continue
-            seen.add(ch)
+        # a rerun (or a China-only copy) repeats a banner already listed: same salvager, same name or same art
+        art = ((d.row('ui', 'UIGachaIcon', r.get('IconID')) or {}).get('AssetFullName') or [None])[0]
+        keys = {('char', r.get('CharacterID1')), ('text', r.get('TextID')), ('art', art)}
+        keys = {k for k in keys if k[1]}
+        if cfg.get('one_per_character', True) and keys & seen:
+            continue
+        seen |= keys
         out.append(r['ID'])
     return sorted(out, key=lambda g: (d.row('gacha', 'Info', g) or {}).get('Index', 99))
 
