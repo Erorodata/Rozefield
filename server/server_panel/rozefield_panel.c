@@ -9,6 +9,7 @@
  * Imports (review / undo), Move server (export / import everything), Game package (Rozefield.zip for players).
  * --background (used by "start with Windows"): start the server and stay in the tray.
  *
+ * Window: resizable (edges, maximize, Windows Snap; size and place remembered), Light / Dark / Auto theme (top bar).
  * Build: zig cc -target x86_64-windows-gnu -O2 rozefield_panel.c panel.rc -o "Overfield Server.exe"
  *        -lws2_32 -lcomdlg32 -lshell32 -luser32 -lgdi32 -lmsimg32 -lbcrypt -ladvapi32 -liphlpapi -Wl,--subsystem,windows
  */
@@ -33,17 +34,27 @@
 #define WH 760
 #define SB 200          /* sidebar width */
 #define X0 (SB + 24)    /* main area */
-#define C_INK RGB(244, 246, 248)   /* OverField UI theme */
-#define C_PANEL RGB(255, 255, 255)
-#define C_LINE RGB(214, 218, 226)
-#define C_TILE RGB(236, 237, 241)
-#define C_ACC RGB(19, 181, 197)
-#define C_OK RGB(60, 194, 122)
-#define C_BAD RGB(220, 60, 70)
-#define C_TXT RGB(42, 44, 54)
-#define C_MUTE RGB(122, 126, 142)
-#define C_WARN RGB(232, 140, 20)
-#define C_FIELD RGB(236, 237, 241)
+/* Colours come from the active theme (light / dark; Auto follows Windows). */
+typedef struct { COLORREF ink, panel, line, tile, acc, acch, accsoft, ok, bad, warn, txt, mute, field, sel, dis, log[6]; } Theme;
+static const Theme TH_LIGHT = {RGB(244, 246, 248), RGB(255, 255, 255), RGB(218, 222, 230), RGB(238, 240, 244), RGB(19, 181, 197), RGB(14, 156, 171),
+    RGB(222, 244, 247), RGB(38, 166, 104), RGB(210, 56, 66), RGB(206, 126, 14), RGB(30, 34, 44), RGB(104, 110, 126), RGB(240, 242, 246),
+    RGB(212, 241, 245), RGB(176, 181, 192), {RGB(60, 64, 78), RGB(200, 40, 50), RGB(28, 136, 64), RGB(166, 116, 0), RGB(30, 96, 200), RGB(176, 60, 170)}};
+static const Theme TH_DARK = {RGB(21, 25, 31), RGB(30, 35, 43), RGB(50, 58, 70), RGB(41, 48, 58), RGB(19, 181, 197), RGB(46, 202, 216),
+    RGB(24, 58, 66), RGB(72, 200, 132), RGB(240, 100, 108), RGB(238, 172, 64), RGB(230, 234, 240), RGB(152, 161, 176), RGB(39, 45, 55),
+    RGB(26, 72, 82), RGB(88, 96, 110), {RGB(196, 202, 212), RGB(250, 124, 132), RGB(104, 212, 144), RGB(236, 192, 96), RGB(124, 172, 250), RGB(226, 132, 222)}};
+static Theme g_t;
+static int g_theme_mode, g_dark;   /* mode 0 = Auto (Windows setting), 1 = Light, 2 = Dark */
+#define C_INK g_t.ink
+#define C_PANEL g_t.panel
+#define C_LINE g_t.line
+#define C_TILE g_t.tile
+#define C_ACC g_t.acc
+#define C_OK g_t.ok
+#define C_BAD g_t.bad
+#define C_TXT g_t.txt
+#define C_MUTE g_t.mute
+#define C_WARN g_t.warn
+#define C_FIELD g_t.field
 #ifdef MASTER
 #define APPNAME L"Overfield Master"
 #define APPNAME_A "Overfield Master"
@@ -495,20 +506,18 @@ static void show_text(const wchar_t *title, const wchar_t *text) {   /* long res
 
 /* ---------------------------------------------------------------- actions */
 enum { B_NONE, B_CLOSE, B_MIN, B_START, B_STOP, B_RESTART, B_SAVEDIR, B_LOGFILE, B_IMPORT, B_MAILALL,
-       B_CONNECT, B_HOSTING, B_IMPORTS, B_MOVE, B_PACKAGE, B_SHARE, B_SETUP, B_PUSH, B_DELETED, B_MASTER,
+       B_CONNECT, B_HOSTING, B_IMPORTS, B_MOVE, B_PACKAGE, B_SHARE, B_SETUP, B_PUSH, B_DELETED, B_MASTER, B_MAX, B_THEME, B_BUGS,
        A_FIRST, A_RESETPW = A_FIRST, A_CLEARPW, A_RENAME, A_GM, A_MAIL, A_CHAT, A_KICK, A_BAN, A_MUTE, A_RECLAIM, A_ASSIGN, A_DELETE, A_LAST,
        F_FIRST = 50 };
 static const wchar_t *ACT_LABEL[] = {L"Reset password", L"Clear password", L"Rename", L"GM commands", L"Send mail", L"Chat log",
                                      L"Kick", L"Ban", L"Mute", L"Reclaim old ID", L"Assign ID", L"Delete player"};
-static const wchar_t *FILTERS[] = {L"All", L"Logins", L"Errors", L"Chat", L"Admin", L"HTTP", L"Player"};
-#define NFILT 7
-static RECT r_close = {WW - 52, 10, WW - 12, 46}, r_min = {WW - 96, 10, WW - 56, 46};
-static RECT r_start = {WW - 420, WH - 70, WW - 300, WH - 26}, r_stop = {WW - 290, WH - 70, WW - 170, WH - 26}, r_restart = {WW - 160, WH - 70, WW - 36, WH - 26};
-static RECT r_push = {12, WH - 196, SB - 12, WH - 164}, r_setup = {12, WH - 158, SB - 12, WH - 126}, r_savedir = {12, WH - 120, SB - 12, WH - 88}, r_logfile = {12, WH - 82, SB - 12, WH - 50};
-static RECT r_import = {X0, WH - 70, X0 + 150, WH - 26}, r_mailall = {X0 + 160, WH - 70, X0 + 300, WH - 26}, r_connect = {X0 + 310, WH - 70, X0 + 470, WH - 26};
-static RECT r_share = {508, 26, 592, 58}, r_hosting = {600, 26, 700, 58}, r_imports = {708, 26, 798, 58}, r_move = {806, 26, 922, 58}, r_package = {930, 26, 1060, 58};
-static RECT r_deleted = {X0 + 262, 114, X0 + 366, 140};
+static const wchar_t *FILTERS[] = {L"All", L"Logins", L"Errors", L"Bugs", L"Chat", L"Admin", L"HTTP", L"Player"};
+#define NFILT 8
+#define F_PLAYER 7
+/* Main window layout: worked out from the window size on every resize (layout()); clicks go to hot zones. */
+static RECT r_close, r_min, r_max, r_theme, r_start, r_stop, r_restart, r_import, r_mailall, r_connect, r_deleted;
 static RECT r_act[12], r_filt[NFILT];
+struct hz { RECT r; int id; }; static struct hz g_hz[64]; static int g_nhz;
 
 static struct pl *sel(void) { return (g_sel >= 0 && g_sel < g_npl) ? &g_pl[g_sel] : NULL; }
 
@@ -1349,10 +1358,11 @@ static int line_matches(const wchar_t *l) {
     switch (g_filter) {
     case 1: return wcsstr(l, L"login") || wcsstr(l, L"gate connection") || wcsstr(l, L"logged in") || wcsstr(l, L"imported");
     case 2: return wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror");
-    case 3: return wcsstr(l, L"[chat]") != NULL;
-    case 4: return wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]");
-    case 5: return wcsstr(l, L"HTTP ") != NULL;
-    case 6: {   /* the selected player's own lines: the server tags them [Name] */
+    case 3: return wcsstr(l, L"[bug]") != NULL;
+    case 4: return wcsstr(l, L"[chat]") != NULL;
+    case 5: return wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]");
+    case 6: return wcsstr(l, L"HTTP ") != NULL;
+    case F_PLAYER: {   /* the selected player's own lines: the server tags them [Name] */
         struct pl *p = (g_sel >= 0 && g_sel < g_npl) ? &g_pl[g_sel] : NULL;
         if (!p) return 0;
         wchar_t tag[80]; swprintf(tag, 80, L"[%ls]", p->name);
@@ -1362,8 +1372,9 @@ static int line_matches(const wchar_t *l) {
     return 1;
 }
 /* colour by kind: errors red, admin green, logins yellow, a player's own lines blue */
-enum { K_OTHER, K_ERR, K_ADMIN, K_LOGIN, K_PLAYER };
+enum { K_OTHER, K_ERR, K_ADMIN, K_LOGIN, K_PLAYER, K_BUG };
 static int line_kind(const wchar_t *l) {
+    if (wcsstr(l, L"[bug]")) return K_BUG;
     if (wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror")) return K_ERR;
     if (wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]")) return K_ADMIN;
     if (wcsstr(l, L" HTTP ")) return wcsstr(l, L"/rozefield/login") || wcsstr(l, L"/rozefield/register") ? K_LOGIN : K_OTHER;
@@ -1379,9 +1390,9 @@ static void rtf_put(char **t, size_t *len, size_t *cap, const char *s) {
 static void rebuild_log(void) {
     EnterCriticalSection(&g_cs);
     size_t rcap = 1 << 17, rlen = 0; char *rtf = (char *)malloc(rcap); rtf[0] = 0;
-    rtf_put(&rtf, &rlen, &rcap, "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Cascadia Mono;}}"
-            "{\\colortbl;\\red60\\green64\\blue78;\\red200\\green40\\blue50;\\red28\\green136\\blue64;\\red176\\green124\\blue0;\\red30\\green96\\blue200;}"
-            "\\f0\\fs18\\sa60 ");
+    { char hd[600]; int n = snprintf(hd, sizeof hd, "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Cascadia Mono;}}{\\colortbl;");
+      for (int k = 0; k < 6; k++) n += snprintf(hd + n, sizeof hd - n, "\\red%d\\green%d\\blue%d;", GetRValue(g_t.log[k]), GetGValue(g_t.log[k]), GetBValue(g_t.log[k]));
+      snprintf(hd + n, sizeof hd - n, "}\\f0\\fs18\\sa60 "); rtf_put(&rtf, &rlen, &rcap, hd); }
     size_t cap = 1 << 16, len = 0; wchar_t *t = (wchar_t *)malloc(cap * sizeof(wchar_t)); t[0] = 0;
     int from = g_nlines > 1500 ? g_nlines - 1500 : 0;
     for (int i = from; i < g_nlines; i++) {
@@ -1418,6 +1429,10 @@ static void rebuild_log(void) {
 }
 
 /* ---------------------------------------------------------------- painting */
+static int g_dpi = 96;
+#define S(x) MulDiv((x), g_dpi, 96)
+static HFONT m_title, m_h, m_body, m_small, m_icon, m_cap, m_mono;   /* main window fonts (scaled to the screen) */
+
 static void fill(HDC dc, RECT r, COLORREF c, int rad) {
     HBRUSH b = CreateSolidBrush(c); HRGN g = rad ? CreateRoundRectRgn(r.left, r.top, r.right + 1, r.bottom + 1, rad, rad) : CreateRectRgn(r.left, r.top, r.right, r.bottom);
     FillRgn(dc, g, b); DeleteObject(g); DeleteObject(b);
@@ -1429,17 +1444,28 @@ static void outline(HDC dc, RECT r, COLORREF c, int rad) {
 static void txt(HDC dc, HFONT f, COLORREF c, RECT r, const wchar_t *s, UINT fmt) {
     SelectObject(dc, f); SetTextColor(dc, c); SetBkMode(dc, TRANSPARENT); DrawTextW(dc, s, -1, &r, fmt | DT_NOPREFIX);
 }
+static int text_w(HDC dc, HFONT f, const wchar_t *s) { SIZE z; SelectObject(dc, f); GetTextExtentPoint32W(dc, s, (int)wcslen(s), &z); return z.cx; }
 static void dot(HDC dc, int cx, int cy, int r, COLORREF c) {
     HBRUSH b = CreateSolidBrush(c); HPEN p = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, p);
     Ellipse(dc, cx - r, cy - r, cx + r + 1, cy + r + 1); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(p);
 }
-static void pill(HDC dc, RECT r, int kind, int hover, int enabled, const wchar_t *label) {   /* kind 1 = primary, 2 = danger */
-    int rad = 14;
-    if (kind == 1) fill(dc, r, !enabled ? RGB(166, 216, 222) : hover ? RGB(14, 160, 176) : C_ACC, rad);
-    else { fill(dc, r, hover && enabled ? RGB(232, 246, 248) : C_PANEL, rad); outline(dc, r, kind == 2 && enabled ? RGB(230, 150, 156) : C_LINE, rad); }
-    txt(dc, kind == 1 ? f_btn : f_small, kind == 1 ? RGB(255, 255, 255) : !enabled ? RGB(170, 174, 186) : kind == 2 ? C_BAD : C_TXT, r, label, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+static void card(HDC dc, RECT r) { fill(dc, r, C_PANEL, S(14)); outline(dc, r, C_LINE, S(14)); }
+/* kind 0 = normal, 1 = primary, 2 = danger */
+static void button(HDC dc, RECT r, int kind, int hover, int enabled, const wchar_t *icon, const wchar_t *label) {
+    int rad = S(10);
+    COLORREF tc;
+    if (kind == 1 && enabled) { fill(dc, r, hover ? g_t.acch : C_ACC, rad); tc = RGB(255, 255, 255); }
+    else {
+        fill(dc, r, hover && enabled ? g_t.accsoft : C_TILE, rad);
+        tc = !enabled ? g_t.dis : kind == 2 ? C_BAD : C_TXT;
+    }
+    if (icon) {
+        HDC sdc = GetDC(NULL); int w1 = text_w(sdc, m_icon, icon), w2 = text_w(sdc, m_body, label); ReleaseDC(NULL, sdc);
+        int x = (r.left + r.right - (w1 + S(8) + w2)) / 2; if (x < r.left + S(8)) x = r.left + S(8);
+        RECT ri = {x, r.top, x + w1 + 2, r.bottom}; txt(dc, m_icon, tc, ri, icon, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        RECT rt = {x + w1 + S(8), r.top, r.right - S(6), r.bottom}; txt(dc, m_body, tc, rt, label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    } else txt(dc, m_body, tc, r, label, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
-
 static void fmt_bytes(long long v, wchar_t *o, int per_sec) {
     const wchar_t *u = per_sec ? L"/s" : L"";
     if (v < 1024) swprintf(o, 40, L"%lld B%ls", v, u);
@@ -1447,18 +1473,205 @@ static void fmt_bytes(long long v, wchar_t *o, int per_sec) {
     else if (v < 1024LL * 1024 * 1024) swprintf(o, 40, L"%.1f MB%ls", v / 1048576.0, u);
     else swprintf(o, 40, L"%.2f GB%ls", v / 1073741824.0, u);
 }
+
+/* ---------------------------------------------------------------- theme */
+static int windows_dark(void) {
+    DWORD v = 1, sz = sizeof v;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+                     RRF_RT_REG_DWORD, NULL, &v, &sz) != ERROR_SUCCESS) return 0;
+    return v == 0;
+}
+typedef HRESULT (WINAPI *dwm_set_t)(HWND, DWORD, LPCVOID, DWORD);
+typedef HRESULT (WINAPI *set_theme_t)(HWND, LPCWSTR, LPCWSTR);
+static dwm_set_t p_dwm_set; static set_theme_t p_set_theme;
+static void dark_frame(HWND h) {   /* title bar of dialogs and message boxes follows the theme */
+    if (!p_dwm_set) return;
+    BOOL d = g_dark; p_dwm_set(h, 20, &d, sizeof d); p_dwm_set(h, 19, &d, sizeof d);
+}
+static void dark_control(HWND h) {
+    if (!p_set_theme) return;
+    wchar_t c[32]; GetClassNameW(h, c, 32);
+    const wchar_t *th = !g_dark ? L"Explorer" : !_wcsicmp(c, L"Edit") || !_wcsicmp(c, L"ComboBox") ? L"DarkMode_CFD" : L"DarkMode_Explorer";
+    if (!_wcsicmp(c, L"Button") || !_wcsicmp(c, L"ScrollBar") || !_wcsicmp(c, L"ListBox") || !_wcsicmp(c, L"Edit") || !_wcsicmp(c, L"ComboBox")
+        || !_wcsicmp(c, L"SysListView32") || !_wcsicmp(c, L"RICHEDIT50W")) p_set_theme(h, th, NULL);
+}
+static HHOOK g_cbt;
+static LRESULT CALLBACK cbt_hook(int code, WPARAM w, LPARAM l) {
+    if (code == HCBT_ACTIVATE) dark_frame((HWND)w);
+    else if (code == HCBT_CREATEWND) { CBT_CREATEWNDW *c = (CBT_CREATEWNDW *)l; if (c->lpcs->style & WS_CHILD) dark_control((HWND)w); }
+    return CallNextHookEx(g_cbt, code, w, l);
+}
+static BOOL CALLBACK retheme_child(HWND h, LPARAM l) { (void)l; dark_control(h); InvalidateRect(h, NULL, TRUE); return TRUE; }
+static void rebuild_log(void);
+static void apply_theme(void) {
+    g_dark = g_theme_mode == 2 || (g_theme_mode == 0 && windows_dark());
+    g_t = g_dark ? TH_DARK : TH_LIGHT;
+    if (br_panel) DeleteObject(br_panel); if (br_field) DeleteObject(br_field);
+    br_panel = CreateSolidBrush(C_PANEL); br_field = CreateSolidBrush(C_FIELD);
+    if (g_win) {
+        dark_frame(g_win);
+        EnumChildWindows(g_win, retheme_child, 0);
+        if (g_logv) { SendMessageW(g_logv, EM_SETBKGNDCOLOR, 0, C_PANEL); g_follow = 1; rebuild_log(); }
+        InvalidateRect(g_win, NULL, TRUE);
+    }
+}
+static const wchar_t *THEME_NAME[] = {L"Auto", L"Light", L"Dark"};
+
+/* ---------------------------------------------------------------- layout */
+static int g_cw = WW, g_ch = WH;            /* client size */
+static int g_top, g_foot, g_sb;             /* top bar, footer, sidebar sizes */
+static RECT g_pp, g_pc, g_lc, g_trend;      /* players card, player card, log card, footer sparkline */
+static int g_act_cols;
+struct nav { int id; const wchar_t *icon, *label; int need_up; RECT r; };
+static struct nav NAV[] = {
+    {B_SHARE, L"\xE72D", L"Share", 1}, {B_HOSTING, L"\xE774", L"Hosting", 1}, {B_IMPORTS, L"\xE8B5", L"Imports", 1},
+    {B_MOVE, L"\xE8DE", L"Move server", 1}, {B_PACKAGE, L"\xE7B8", L"Game package", 1},
+#ifdef MASTER
+    {B_MASTER, L"\xE968", L"My servers", 0},
+#endif
+    {B_PUSH, L"\xE898", L"Push update", 0}, {B_BUGS, L"\xEBE8", L"Bug reports", 0}, {B_SETUP, L"\xE713", L"Setup", 0}, {B_SAVEDIR, L"\xE8B7", L"Save folder", 0}, {B_LOGFILE, L"\xE8A5", L"Log file", 0},
+};
+#define NNAV ((int)(sizeof NAV / sizeof NAV[0]))
+#define NAV_SERVER 5   /* the first 5 are server pages, the rest tools */
+static RECT g_navh[2];
+static void hz_add(RECT r, int id) { if (g_nhz < 64) { g_hz[g_nhz].r = r; g_hz[g_nhz].id = id; g_nhz++; } }
+
+static void layout(void) {
+    RECT cr; GetClientRect(g_win, &cr); g_cw = cr.right; g_ch = cr.bottom;
+    int W = g_cw, H = g_ch, pad = S(16), gap = S(12);
+    g_top = S(64); g_foot = S(34); g_sb = S(208); g_nhz = 0;
+    /* top bar: window buttons at the right edge, then server controls */
+    int bw = S(46), bh = S(36);
+    r_close = (RECT){W - bw, 0, W, bh}; r_max = (RECT){W - 2 * bw, 0, W - bw, bh}; r_min = (RECT){W - 3 * bw, 0, W - 2 * bw, bh};
+    int y0 = (g_top - S(36)) / 2 + S(2), y1 = y0 + S(36), x = W - 3 * bw - pad;
+    r_restart = (RECT){x - S(104), y0, x, y1}; x -= S(104) + S(8);
+    r_stop = (RECT){x - S(84), y0, x, y1}; x -= S(84) + S(8);
+    r_start = (RECT){x - S(96), y0, x, y1}; x -= S(96) + S(16);
+    r_theme = (RECT){x - S(104), y0, x, y1};
+    hz_add(r_close, B_CLOSE); hz_add(r_max, B_MAX); hz_add(r_min, B_MIN); hz_add(r_restart, B_RESTART); hz_add(r_stop, B_STOP);
+    hz_add(r_start, B_START); hz_add(r_theme, B_THEME);
+    /* sidebar */
+    int y = g_top + S(14), ih = S(36);
+    for (int i = 0; i < NNAV; i++) {
+        if (i == 0 || i == NAV_SERVER) { g_navh[i ? 1 : 0] = (RECT){S(22), y, g_sb - S(12), y + S(24)}; y += S(26); }
+        NAV[i].r = (RECT){S(10), y, g_sb - S(10), y + ih}; hz_add(NAV[i].r, NAV[i].id); y += ih + S(2);
+        if (i == NAV_SERVER - 1) y += S(10);
+    }
+    /* main area */
+    int X = g_sb + pad, Y = g_top + pad, R = W - pad, B = H - g_foot - gap;
+    int brow = B - S(38);
+    r_import = (RECT){X, brow, X + S(150), B}; r_mailall = (RECT){X + S(160), brow, X + S(310), B};
+    r_connect = (RECT){X + S(320), brow, X + S(540), B};
+    hz_add(r_import, B_IMPORT); hz_add(r_mailall, B_MAILALL); hz_add(r_connect, B_CONNECT);
+    int mainB = brow - gap;
+    int uh = (mainB - Y) * 46 / 100; if (uh < S(268)) uh = S(268);
+    int pw = (R - X) * 42 / 100; if (pw < S(370)) pw = S(370);
+    g_pc = (RECT){R - pw, Y, R, Y + uh};
+    g_pp = (RECT){X, Y, R - pw - gap, Y + uh};
+    g_lc = (RECT){X, Y + uh + gap, R, mainB};
+    /* players card */
+    r_deleted = (RECT){g_pp.right - S(12) - S(84), g_pp.top + S(12), g_pp.right - S(12), g_pp.top + S(42)}; hz_add(r_deleted, B_DELETED);
+    int fw = (r_deleted.left - S(8)) - (g_pp.left + S(130)); if (fw > S(240)) fw = S(240);
+    if (g_find) MoveWindow(g_find, r_deleted.left - S(8) - fw, g_pp.top + S(13), fw, S(28), TRUE);
+    if (g_list) MoveWindow(g_list, g_pp.left + S(8), g_pp.top + S(52), g_pp.right - g_pp.left - S(16), g_pp.bottom - g_pp.top - S(60), TRUE);
+    /* player card: 12 actions in a grid */
+    g_act_cols = 3;
+    int ax = g_pc.left + S(14), aw = (g_pc.right - g_pc.left - S(28) - (g_act_cols - 1) * S(8)) / g_act_cols, ay = g_pc.top + S(80);
+    int ah = S(34), avail = g_pc.bottom - S(12) - ay, rows = (12 + g_act_cols - 1) / g_act_cols;
+    if (rows * (ah + S(8)) - S(8) > avail) ah = (avail + S(8)) / rows - S(8);
+    for (int i = 0; i < 12; i++) {
+        int c = i % g_act_cols, rw = i / g_act_cols;
+        r_act[i] = (RECT){ax + c * (aw + S(8)), ay + rw * (ah + S(8)), ax + c * (aw + S(8)) + aw, ay + rw * (ah + S(8)) + ah};
+        hz_add(r_act[i], A_FIRST + i);
+    }
+    /* log card: title + search, then filter chips, then the log */
+    int sw = S(220); if (sw > (g_lc.right - g_lc.left) / 3) sw = (g_lc.right - g_lc.left) / 3;
+    if (g_search) MoveWindow(g_search, g_lc.right - S(14) - sw, g_lc.top + S(13), sw, S(28), TRUE);
+    HDC sdc = GetDC(NULL); int fx = g_lc.left + S(14), fy = g_lc.top + S(50);
+    for (int i = 0; i < NFILT; i++) {
+        int w = text_w(sdc, m_small, FILTERS[i]) + S(26);
+        r_filt[i] = (RECT){fx, fy, fx + w, fy + S(28)}; hz_add(r_filt[i], F_FIRST + i); fx += w + S(6);
+    }
+    ReleaseDC(NULL, sdc);
+    if (g_logv) MoveWindow(g_logv, g_lc.left + S(12), g_lc.top + S(88), g_lc.right - g_lc.left - S(20), g_lc.bottom - g_lc.top - S(98), TRUE);
+    g_trend = (RECT){W - S(16) - S(140), H - g_foot + S(8), W - S(16), H - S(8)};
+}
+
+/* ---------------------------------------------------------------- paint */
 static void paint(HWND h) {
     PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps);
-    HDC dc = CreateCompatibleDC(wdc); HBITMAP bb = CreateCompatibleBitmap(wdc, WW, WH); HGDIOBJ ob = SelectObject(dc, bb);
-    RECT all = {0, 0, WW, WH}; fill(dc, all, C_INK, 0);
-    /* sidebar: the chosen player's actions, then folders */
-    RECT rail = {0, 0, SB, WH}; fill(dc, rail, C_PANEL, 0); { RECT ln = {SB - 1, 0, SB, WH}; fill(dc, ln, C_LINE, 0); }
-    dot(dc, 34, 40, 16, C_ACC); RECT rl = {18, 24, 50, 56}; txt(dc, f_h, RGB(255, 255, 255), rl, L"O", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    RECT rn0 = {58, 22, SB - 8, 42}; txt(dc, f_h, C_TXT, rn0, APPNAME, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    RECT rn1 = {58, 42, SB - 8, 60}; txt(dc, f_small, C_MUTE, rn1, L"by RozenCrimsonvale", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    int W = g_cw, H = g_ch;
+    HDC dc = CreateCompatibleDC(wdc); HBITMAP bb = CreateCompatibleBitmap(wdc, W, H); HGDIOBJ ob = SelectObject(dc, bb);
+    RECT all = {0, 0, W, H}; fill(dc, all, C_INK, 0);
     struct pl *p = sel();
-    { wchar_t cap[120]; if (p) swprintf(cap, 120, L"Player: %ls", p->name); else wcscpy(cap, L"Choose a player");
-      RECT rc = {20, 82, SB - 10, 102}; txt(dc, f_small, p ? C_TXT : C_MUTE, rc, cap, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); }
+    int online = 0; for (int i = 0; i < g_npl; i++) online += g_pl[i].online;
+
+    /* top bar */
+    RECT top = {0, 0, W, g_top}; fill(dc, top, C_PANEL, 0); { RECT ln = {0, g_top - 1, W, g_top}; fill(dc, ln, C_LINE, 0); }
+    dot(dc, S(32), g_top / 2, S(16), C_ACC);
+    { RECT rl = {S(16), 0, S(48), g_top}; txt(dc, m_h, RGB(255, 255, 255), rl, L"O", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+    { RECT rn0 = {S(58), g_top / 2 - S(20), g_sb + S(40), g_top / 2 + S(2)}; txt(dc, m_title, C_TXT, rn0, APPNAME, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
+      RECT rn1 = {S(58), g_top / 2 + S(2), g_sb + S(40), g_top / 2 + S(20)}; txt(dc, m_small, C_MUTE, rn1, L"by RozenCrimsonvale", DT_LEFT | DT_TOP | DT_SINGLELINE); }
+    {   /* status chip */
+        wchar_t st[480];
+        if (g_up) swprintf(st, 160, L"Running  \x00B7  %d online  \x00B7  %d accounts%ls", online, g_npl, g_proc ? L"" : L"  \x00B7  started outside this window");
+        else wcscpy(st, g_starting ? L"Starting\x2026" : g_remote ? L"Not reachable" : L"Stopped");
+        if (g_remote) { wchar_t c[300]; swprintf(c, 300, L"  \x00B7  %hs", g_host); wcscat(st, c); }
+        int x0 = g_sb + S(56), maxw = r_theme.left - S(16) - x0;
+        HDC sdc = GetDC(NULL); int tw = text_w(sdc, m_small, st) + S(40); ReleaseDC(NULL, sdc); if (tw > maxw) tw = maxw;
+        if (tw > S(60)) {
+            COLORREF c = g_up ? C_OK : g_starting ? C_WARN : C_BAD;
+            RECT ch = {x0, g_top / 2 - S(15), x0 + tw, g_top / 2 + S(15)}; fill(dc, ch, C_TILE, S(30));
+            dot(dc, ch.left + S(16), g_top / 2, S(5), c);
+            RECT rt = {ch.left + S(28), ch.top, ch.right - S(10), ch.bottom}; txt(dc, m_small, g_up ? C_TXT : C_MUTE, rt, st, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        }
+    }
+    { wchar_t tl[40]; swprintf(tl, 40, L"%ls", THEME_NAME[g_theme_mode]); button(dc, r_theme, 0, g_hover == B_THEME, 1, g_dark ? L"\xE708" : L"\xE706", tl); }
+    button(dc, r_start, 1, g_hover == B_START, !g_up && !g_starting && !g_remote, L"\xE768", L"Start");
+    button(dc, r_stop, 2, g_hover == B_STOP, g_up, L"\xE71A", L"Stop");
+    button(dc, r_restart, 0, g_hover == B_RESTART, g_up, L"\xE72C", L"Restart");
+    {   /* window buttons */
+        if (g_hover == B_CLOSE) fill(dc, r_close, RGB(196, 43, 28), 0);
+        if (g_hover == B_MAX) fill(dc, r_max, C_TILE, 0);
+        if (g_hover == B_MIN) fill(dc, r_min, C_TILE, 0);
+        txt(dc, m_cap, g_hover == B_CLOSE ? RGB(255, 255, 255) : C_TXT, r_close, L"\xE8BB", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        txt(dc, m_cap, C_TXT, r_max, IsZoomed(h) ? L"\xE923" : L"\xE922", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        txt(dc, m_cap, C_TXT, r_min, L"\xE921", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+
+    /* sidebar */
+    RECT rail = {0, g_top, g_sb, H - g_foot}; fill(dc, rail, C_PANEL, 0); { RECT ln = {g_sb - 1, g_top, g_sb, H - g_foot}; fill(dc, ln, C_LINE, 0); }
+    txt(dc, m_small, C_MUTE, g_navh[0], L"Server", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    txt(dc, m_small, C_MUTE, g_navh[1], L"Tools", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    for (int i = 0; i < NNAV; i++) {
+        int en = !NAV[i].need_up || g_up; RECT r = NAV[i].r;
+        if (en && g_hover == NAV[i].id) fill(dc, r, g_t.accsoft, S(10));
+        COLORREF c = !en ? g_t.dis : C_TXT, ic = !en ? g_t.dis : NAV[i].id == B_SHARE || NAV[i].id == B_MASTER ? C_ACC : C_MUTE;
+        RECT ri = {r.left + S(12), r.top, r.left + S(36), r.bottom}; txt(dc, m_icon, ic, ri, NAV[i].icon, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        RECT rt = {r.left + S(42), r.top, r.right - S(6), r.bottom}; txt(dc, m_body, c, rt, NAV[i].label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+
+    /* players card */
+    card(dc, g_pp);
+    { wchar_t t[60]; swprintf(t, 60, L"Players (%d)", g_npl); RECT r = {g_pp.left + S(16), g_pp.top + S(10), g_pp.left + S(200), g_pp.top + S(44)};
+      txt(dc, m_h, C_TXT, r, t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
+    button(dc, r_deleted, 0, g_hover == B_DELETED, g_up, NULL, L"Deleted");
+
+    /* selected player card */
+    card(dc, g_pc);
+    if (!p) {
+        RECT r = {g_pc.left + S(16), g_pc.top + S(14), g_pc.right - S(16), g_pc.top + S(44)}; txt(dc, m_h, C_TXT, r, L"No player chosen", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        RECT r2 = {g_pc.left + S(16), g_pc.top + S(44), g_pc.right - S(16), g_pc.top + S(70)}; txt(dc, m_small, C_MUTE, r2, L"Choose a player in the list to manage them.", DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    } else {
+        dot(dc, g_pc.left + S(22), g_pc.top + S(29), S(5), p->banned ? C_BAD : p->online ? C_OK : g_t.dis);
+        RECT r = {g_pc.left + S(36), g_pc.top + S(12), g_pc.right - S(16), g_pc.top + S(46)}; txt(dc, m_h, p->banned ? C_BAD : C_TXT, r, p->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        wchar_t sub[300]; swprintf(sub, 300, L"UID %d  \x00B7  Lv %d  \x00B7  %ls%ls%ls%ls%ls", p->label, p->level, p->banned ? L"banned" : p->online ? L"online" : L"offline",
+                                   p->muted ? L"  \x00B7  muted" : L"", !p->pw ? L"  \x00B7  no password" : L"", p->official ? L"  \x00B7  imported" : L"", L"");
+        for (int i = 0; i < t_npl; i++) if (!wcscmp(t_pl[i].name, p->name)) {
+            wchar_t a[40], b[40], m[120]; fmt_bytes(t_pl[i].down, a, 1); fmt_bytes(t_pl[i].up, b, 1);
+            swprintf(m, 120, L"  \x00B7  %ls \x2193  %ls \x2191", a, b); wcscat(sub, m); break; }
+        RECT r2 = {g_pc.left + S(16), g_pc.top + S(44), g_pc.right - S(16), g_pc.top + S(70)}; txt(dc, m_small, C_MUTE, r2, sub, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
     static const wchar_t *ICONS[] = {L"\xE192", L"\xE785", L"\xE70F", L"\xE756", L"\xE715", L"\xE8BD", L"\xE7E8", L"\xE733", L"\xE74F", L"\xE77B", L"\xE8AC", L"\xE74D"};
     for (int i = 0; i < 12; i++) {
         const wchar_t *lb = ACT_LABEL[i]; int danger = 0, en = p != NULL;
@@ -1469,125 +1682,71 @@ static void paint(HWND h) {
         if (i == A_RECLAIM - A_FIRST) en = p && !p->official;
         if (i == A_DELETE - A_FIRST) danger = 1;
         en = en && g_up;
-        RECT r = r_act[i]; if (en && g_hover == A_FIRST + i) fill(dc, r, RGB(232, 246, 248), 10);
-        COLORREF c = !en ? RGB(186, 189, 200) : danger ? C_BAD : C_TXT;
-        RECT ri = {r.left + 10, r.top, r.left + 34, r.bottom}; txt(dc, f_icon, c, ri, ICONS[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        RECT rt2 = {r.left + 38, r.top, r.right - 6, r.bottom}; txt(dc, f_body, c, rt2, lb, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        button(dc, r_act[i], danger ? 2 : 0, g_hover == A_FIRST + i, en, ICONS[i], lb);
     }
-    { RECT rs2[] = {r_push, r_setup, r_savedir, r_logfile}; const wchar_t *lab[] = {L"Push update", L"Setup", L"Save folder", L"Log file"}, *ic[] = {L"\xE898", L"\xE713", L"\xE8B7", L"\xE8A5"}; int hv[] = {B_PUSH, B_SETUP, B_SAVEDIR, B_LOGFILE};
-      for (int i = 0; i < 4; i++) { RECT r = rs2[i]; if (g_hover == hv[i]) fill(dc, r, C_TILE, 10);
-          RECT ri = {r.left + 10, r.top, r.left + 34, r.bottom}; txt(dc, f_icon, C_MUTE, ri, ic[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-          RECT rt2 = {r.left + 38, r.top, r.right, r.bottom}; txt(dc, f_body, C_MUTE, rt2, lab[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE); } }
-#ifdef MASTER
-    master_paint(dc);
-#endif
-    if (g_hover == B_CLOSE) fill(dc, r_close, RGB(200, 64, 76), 8);
-    if (g_hover == B_MIN) fill(dc, r_min, C_TILE, 8);
-    { HPEN p = CreatePen(PS_SOLID, 2, C_TXT); HGDIOBJ o = SelectObject(dc, p);
-      int cx = (r_close.left + r_close.right) / 2, cy = (r_close.top + r_close.bottom) / 2;
-      MoveToEx(dc, cx - 6, cy - 6, NULL); LineTo(dc, cx + 7, cy + 7); MoveToEx(dc, cx + 6, cy - 6, NULL); LineTo(dc, cx - 7, cy + 7);
-      cx = (r_min.left + r_min.right) / 2; MoveToEx(dc, cx - 7, cy, NULL); LineTo(dc, cx + 8, cy); SelectObject(dc, o); DeleteObject(p); }
 
-    RECT rt = {X0, 22, 600, 64}; txt(dc, f_title, C_TXT, rt, APPNAME, DT_LEFT | DT_SINGLELINE);
-    int online = 0; for (int i = 0; i < g_npl; i++) online += g_pl[i].online;
-    wchar_t st[480];
-    if (g_up) swprintf(st, 160, L"Running  \x00B7  %d online  \x00B7  %d accounts%ls", online, g_npl, g_proc ? L"" : L"  \x00B7  started outside this window");
-    else wcscpy(st, g_starting ? L"Starting\x2026" : g_remote ? L"Not reachable" : L"Stopped");
-    if (g_remote) { wchar_t c[300]; swprintf(c, 300, L"  \x00B7  connected to %hs", g_host); wcscat(st, c); }
-    dot(dc, X0 + 8, 79, 5, g_up ? C_OK : g_starting ? C_WARN : C_BAD);
-    RECT rs = {X0 + 20, 68, WW - 40, 92}; txt(dc, f_small, g_up ? C_OK : C_MUTE, rs, st, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-    /* players panel */
-    RECT pp = {X0, 106, X0 + 380, 400}; fill(dc, pp, C_PANEL, 18); outline(dc, pp, C_LINE, 18);
-    RECT ph = {X0 + 16, 116, X0 + 120, 140}; txt(dc, f_h, C_TXT, ph, L"Players", DT_LEFT | DT_SINGLELINE);
-    fill(dc, r_deleted, g_hover == B_DELETED && g_up ? RGB(220, 240, 243) : C_TILE, 10);
-    txt(dc, f_small, g_up ? C_TXT : C_MUTE, r_deleted, L"Deleted", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    /* traffic */
-    { RECT tc = {X0, 414, X0 + 380, WH - 92}; fill(dc, tc, C_PANEL, 18); outline(dc, tc, C_LINE, 18);
-      RECT th = {X0 + 16, 422, X0 + 200, 446}; txt(dc, f_h, C_TXT, th, L"Traffic", DT_LEFT | DT_SINGLELINE);
-      RECT tl = {X0 + 200, 424, X0 + 364, 446}; txt(dc, f_small, C_MUTE, tl, L"last 10 minutes", DT_RIGHT | DT_SINGLELINE);
-      RECT gr = {X0 + 16, 452, X0 + 364, 522}; fill(dc, gr, RGB(248, 249, 251), 8);
-      int mx = 1024; for (int i = 0; i < t_nhist; i++) { if (t_hist[i][0] > mx) mx = t_hist[i][0]; if (t_hist[i][1] > mx) mx = t_hist[i][1]; }
-      for (int k = 0; k < 2 && t_nhist > 1; k++) {
-          HPEN pen = CreatePen(k ? PS_DOT : PS_SOLID, k ? 1 : 2, k ? RGB(230, 0, 110) : C_ACC); HGDIOBJ o = SelectObject(dc, pen);
-          for (int i = 0; i < t_nhist; i++) {
-              int x = gr.left + 4 + (gr.right - gr.left - 8) * i / (t_nhist - 1), y = gr.bottom - 4 - (int)((long long)(gr.bottom - gr.top - 8) * t_hist[i][k] / mx);
-              if (i) LineTo(dc, x, y); else MoveToEx(dc, x, y, NULL);
-          }
-          SelectObject(dc, o); DeleteObject(pen);
-      }
-      wchar_t a[40], b[40], c2[40], d[40], m[160];
-      fmt_bytes(t_down, a, 1); fmt_bytes(t_up, b, 1); fmt_bytes(t_today, c2, 0); fmt_bytes(mx, d, 1);
-      swprintf(m, 160, L"\x2014 to players   \x00B7\x00B7 from players   (top: %ls)", d);
-      RECT lg = {X0 + 16, 524, X0 + 364, 542}; txt(dc, f_small, C_MUTE, lg, m, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-      const wchar_t *tn[] = {L"Down", L"Up", L"Msgs/s", L"Today"}; wchar_t tv[4][40]; wcscpy(tv[0], a); wcscpy(tv[1], b); swprintf(tv[2], 40, L"%lld", t_msgs); wcscpy(tv[3], c2);
-      for (int i = 0; i < 4; i++) { RECT r = {X0 + 16 + i * 88, 546, X0 + 98 + i * 88, 588}; fill(dc, r, C_TILE, 8);
-          RECT r1 = {r.left + 8, r.top + 3, r.right - 4, r.top + 20}; txt(dc, f_small, C_MUTE, r1, tn[i], DT_LEFT | DT_SINGLELINE);
-          RECT r2 = {r.left + 8, r.top + 20, r.right - 4, r.bottom - 2}; txt(dc, f_body, C_TXT, r2, tv[i], DT_LEFT | DT_SINGLELINE); }
-      int y = 594;
-      for (int i = 0; i < t_npl && y < WH - 120; i++, y += 20) {
-          wchar_t r1[40], r2[40], line[160]; fmt_bytes(t_pl[i].down, r1, 1); fmt_bytes(t_pl[i].up, r2, 1);
-          swprintf(line, 160, L"%ls \x2193  %ls \x2191  \x00B7  %lld msgs/s", r1, r2, t_pl[i].msgs);
-          RECT ra = {X0 + 16, y, X0 + 150, y + 20}; txt(dc, f_small, C_TXT, ra, t_pl[i].name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-          RECT rb = {X0 + 150, y, X0 + 364, y + 20}; txt(dc, f_small, C_MUTE, rb, line, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-      }
-      { wchar_t r1[40], line[120]; fmt_bytes(t_dl, r1, 1); swprintf(line, 120, L"%ls", r1);
-        RECT ra = {X0 + 16, y, X0 + 220, y + 20}; txt(dc, f_small, C_TXT, ra, L"Downloads (updates, game zip)", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        RECT rb = {X0 + 220, y, X0 + 364, y + 20}; txt(dc, f_small, C_MUTE, rb, line, DT_RIGHT | DT_VCENTER | DT_SINGLELINE); } }
-    /* log panel: tall, beside players and traffic */
-    RECT lp = {X0 + 396, 106, WW - 24, WH - 92}; fill(dc, lp, C_PANEL, 18); outline(dc, lp, C_LINE, 18);
-    RECT lh = {X0 + 412, 116, X0 + 560, 140}; txt(dc, f_h, C_TXT, lh, L"Live log", DT_LEFT | DT_SINGLELINE);
-    { const wchar_t *kl[] = {L"Login", L"Error", L"Admin", L"Player"}; COLORREF kc[] = {RGB(176, 124, 0), RGB(200, 40, 50), RGB(28, 136, 64), RGB(30, 96, 200)};
-      int x = X0 + 412; for (int i = 0; i < 4; i++) { dot(dc, x + 4, 188 - 4 + 4, 4, kc[i]); RECT r = {x + 12, 180, x + 70, 196}; txt(dc, f_small, kc[i], r, kl[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE); x += 66; } }
+    /* live log card */
+    card(dc, g_lc);
+    { RECT r = {g_lc.left + S(16), g_lc.top + S(10), g_lc.left + S(140), g_lc.top + S(44)}; txt(dc, m_h, C_TXT, r, L"Live log", DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
     for (int i = 0; i < NFILT; i++) {
         RECT r = r_filt[i];
-        if (i == g_filter) fill(dc, r, C_ACC, 12); else { fill(dc, r, g_hover == F_FIRST + i ? RGB(220, 240, 243) : C_TILE, 12); }
-        txt(dc, f_small, i == g_filter ? RGB(255, 255, 255) : C_TXT, r, FILTERS[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        fill(dc, r, i == g_filter ? C_ACC : g_hover == F_FIRST + i ? g_t.accsoft : C_TILE, S(28));
+        txt(dc, m_small, i == g_filter ? RGB(255, 255, 255) : C_TXT, r, FILTERS[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
-    /* bottom bar */
-    RECT bar = {SB, WH - 84, WW, WH}; fill(dc, bar, C_PANEL, 0); { RECT ln = {SB, WH - 84, WW, WH - 83}; fill(dc, ln, C_LINE, 0); }
-    pill(dc, r_import, 0, g_hover == B_IMPORT, g_up, L"Import backup");
-    pill(dc, r_mailall, 0, g_hover == B_MAILALL, g_up, L"Mail everyone");
-    pill(dc, r_connect, 0, g_hover == B_CONNECT, 1, g_remote ? L"Connect (other device)" : L"Connect\x2026");
-    pill(dc, r_share, 1, g_hover == B_SHARE, g_up, L"Share");
-    pill(dc, r_hosting, 0, g_hover == B_HOSTING, g_up, L"Hosting");
-    pill(dc, r_imports, 0, g_hover == B_IMPORTS, g_up, L"Imports");
-    pill(dc, r_move, 0, g_hover == B_MOVE, g_up, L"Move server");
-    pill(dc, r_package, 0, g_hover == B_PACKAGE, g_up, L"Game package");
-    pill(dc, r_start, 1, g_hover == B_START, !g_up && !g_starting && !g_remote, L"Start");
-    pill(dc, r_stop, 2, g_hover == B_STOP, g_up, L"Stop");
-    pill(dc, r_restart, 0, g_hover == B_RESTART, g_up, L"Restart");
+    {   /* colour key, right of the chips when there is room */
+        const wchar_t *kl[] = {L"Login", L"Error", L"Bug", L"Admin", L"Player"}; int ki[] = {K_LOGIN, K_ERR, K_BUG, K_ADMIN, K_PLAYER};
+        int x = g_lc.right - S(14) - 5 * S(66);
+        if (x > r_filt[NFILT - 1].right + S(16))
+            for (int i = 0; i < 5; i++, x += S(66)) {
+                dot(dc, x + S(4), r_filt[0].top + S(14), S(4), g_t.log[ki[i]]);
+                RECT r = {x + S(12), r_filt[0].top, x + S(66), r_filt[0].bottom}; txt(dc, m_small, g_t.log[ki[i]], r, kl[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            }
+    }
 
-    BitBlt(wdc, 0, 0, WW, WH, dc, 0, 0, SRCCOPY);
+    /* players' quick actions under the cards */
+    button(dc, r_import, 0, g_hover == B_IMPORT, g_up, L"\xE8B5", L"Import backup");
+    button(dc, r_mailall, 0, g_hover == B_MAILALL, g_up, L"\xE715", L"Mail everyone");
+    button(dc, r_connect, 0, g_hover == B_CONNECT, 1, L"\xE71B", g_remote ? L"Connected device\x2026" : L"Connect to a server\x2026");
+
+    /* footer: traffic */
+    RECT ft = {0, H - g_foot, W, H}; fill(dc, ft, C_PANEL, 0); { RECT ln = {0, H - g_foot, W, H - g_foot + 1}; fill(dc, ln, C_LINE, 0); }
+    {
+        wchar_t a[40], b[40], c2[40], d[40], m[300];
+        fmt_bytes(t_down, a, 1); fmt_bytes(t_up, b, 1); fmt_bytes(t_today, c2, 0); fmt_bytes(t_dl, d, 1);
+        swprintf(m, 300, L"Traffic   Down %ls   \x00B7   Up %ls   \x00B7   %lld msgs/s   \x00B7   Today %ls   \x00B7   Downloads %ls", a, b, t_msgs, c2, d);
+        RECT r = {S(16), H - g_foot, g_trend.left - S(12), H}; txt(dc, m_small, C_MUTE, r, m, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        RECT gr = g_trend; fill(dc, gr, C_TILE, S(6));
+        int mx = 1024; for (int i = 0; i < t_nhist; i++) { if (t_hist[i][0] > mx) mx = t_hist[i][0]; if (t_hist[i][1] > mx) mx = t_hist[i][1]; }
+        for (int k = 1; k >= 0 && t_nhist > 1; k--) {
+            HPEN pen = CreatePen(PS_SOLID, k ? 1 : S(2), k ? g_t.log[K_PLAYER] : C_ACC); HGDIOBJ o = SelectObject(dc, pen);
+            for (int i = 0; i < t_nhist; i++) {
+                int x = gr.left + S(3) + (gr.right - gr.left - S(6)) * i / (t_nhist - 1), y = gr.bottom - S(3) - (int)((long long)(gr.bottom - gr.top - S(6)) * t_hist[i][k] / mx);
+                if (i) LineTo(dc, x, y); else MoveToEx(dc, x, y, NULL);
+            }
+            SelectObject(dc, o); DeleteObject(pen);
+        }
+    }
+
+    BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY);
     SelectObject(dc, ob); DeleteObject(bb); DeleteDC(dc); EndPaint(h, &ps);
 }
 
 static int hit(int x, int y) {
     POINT pt = {x, y};
-    if (PtInRect(&r_close, pt)) return B_CLOSE;
-    if (PtInRect(&r_min, pt)) return B_MIN;
-    if (PtInRect(&r_start, pt)) return B_START;
-    if (PtInRect(&r_stop, pt)) return B_STOP;
-    if (PtInRect(&r_restart, pt)) return B_RESTART;
-    if (PtInRect(&r_savedir, pt)) return B_SAVEDIR;
-    if (PtInRect(&r_logfile, pt)) return B_LOGFILE;
-    if (PtInRect(&r_import, pt)) return B_IMPORT;
-    if (PtInRect(&r_mailall, pt)) return B_MAILALL;
-    if (PtInRect(&r_connect, pt)) return B_CONNECT;
-    if (PtInRect(&r_share, pt)) return B_SHARE;
-    if (PtInRect(&r_setup, pt)) return B_SETUP;
-    if (PtInRect(&r_push, pt)) return B_PUSH;
-    if (PtInRect(&r_deleted, pt)) return B_DELETED;
-#ifdef MASTER
-    if (master_hit(pt)) return B_MASTER;
-#endif
-    if (PtInRect(&r_hosting, pt)) return B_HOSTING;
-    if (PtInRect(&r_imports, pt)) return B_IMPORTS;
-    if (PtInRect(&r_move, pt)) return B_MOVE;
-    if (PtInRect(&r_package, pt)) return B_PACKAGE;
-    for (int i = 0; i < 12; i++) if (PtInRect(&r_act[i], pt)) return A_FIRST + i;
-    for (int i = 0; i < NFILT; i++) if (PtInRect(&r_filt[i], pt)) return F_FIRST + i;
+    for (int i = 0; i < g_nhz; i++) if (PtInRect(&g_hz[i].r, pt)) return g_hz[i].id;
     return B_NONE;
+}
+
+/* ---------------------------------------------------------------- window size and theme settings */
+static void save_ui(void) {
+    char p[MAX_PATH], v[32]; conn_ini(p);
+    WINDOWPLACEMENT wp = {sizeof wp}; GetWindowPlacement(g_win, &wp); RECT r = wp.rcNormalPosition;
+    snprintf(v, 32, "%ld", r.left); WritePrivateProfileStringA("ui", "x", v, p);
+    snprintf(v, 32, "%ld", r.top); WritePrivateProfileStringA("ui", "y", v, p);
+    snprintf(v, 32, "%ld", r.right - r.left); WritePrivateProfileStringA("ui", "w", v, p);
+    snprintf(v, 32, "%ld", r.bottom - r.top); WritePrivateProfileStringA("ui", "h", v, p);
+    WritePrivateProfileStringA("ui", "max", IsZoomed(g_win) ? "1" : "0", p);
+    snprintf(v, 32, "%d", g_theme_mode); WritePrivateProfileStringA("ui", "theme", v, p);
 }
 
 static void click(int b) {
@@ -1595,12 +1754,14 @@ static void click(int b) {
     switch (b) {
     case B_CLOSE: PostMessageW(g_win, WM_CLOSE, 0, 0); return;
     case B_MIN: ShowWindow(g_win, SW_HIDE); return;   /* to the tray: the server keeps running */
+    case B_MAX: ShowWindow(g_win, IsZoomed(g_win) ? SW_RESTORE : SW_MAXIMIZE); return;
+    case B_THEME: g_theme_mode = (g_theme_mode + 1) % 3; apply_theme(); save_ui(); break;
     case B_CONNECT: do_action(B_CONNECT); break;
 #ifdef MASTER
     case B_MASTER: master_click(); break;
 #endif
-    case B_START: if (!g_up) start_server(); break;
-    case B_STOP: if (g_up && MessageBoxW(g_win, L"Stop the server? Everyone online is disconnected.", L"Overfield Server", MB_YESNO | MB_ICONQUESTION) == IDYES) stop_server(); break;
+    case B_START: if (!g_up && !g_starting && !g_remote) start_server(); break;
+    case B_STOP: if (g_up && MessageBoxW(g_win, L"Stop the server? Everyone online is disconnected.", APPNAME, MB_YESNO | MB_ICONQUESTION) == IDYES) stop_server(); break;
     case B_RESTART: if (g_up) CloseHandle(CreateThread(NULL, 0, restart_thread, NULL, 0, NULL)); break;
     case B_SAVEDIR: snprintf(p, sizeof p, "%ssave\\accounts", g_dir); ShellExecuteA(NULL, "open", p, NULL, NULL, SW_SHOWNORMAL); break;
     case B_LOGFILE: {
@@ -1608,6 +1769,13 @@ static void click(int b) {
         snprintf(p, sizeof p, "%slogs\\server_%04d-%02d-%02d.log", g_dir, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
         if (GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES) snprintf(p, sizeof p, "%slogs", g_dir);
         ShellExecuteA(NULL, "open", p, NULL, NULL, SW_SHOWNORMAL); break; }
+    case B_SETUP: case B_PUSH: do_action(b); break;
+    case B_BUGS:   /* players send these with /bug in chat */
+        snprintf(p, sizeof p, "%ssave\\bug_reports.log", g_dir);
+        if (GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES)
+            MessageBoxW(g_win, L"No bug reports yet.\n\nPlayers send one by typing  /bug <what happened>  in any chat. Reports show in the live log (Bugs filter) and are kept in save\\bug_reports.log.", APPNAME, MB_OK | MB_ICONINFORMATION);
+        else ShellExecuteA(NULL, "open", p, NULL, NULL, SW_SHOWNORMAL);
+        break;
     default:
         if (b >= F_FIRST && b < F_FIRST + NFILT) { g_filter = b - F_FIRST; g_follow = 1; rebuild_log(); }
         else if ((b >= A_FIRST && b < A_LAST) || b == B_IMPORT || b == B_MAILALL || (b >= B_HOSTING && b <= B_DELETED)) { if (g_up) do_action(b); }
@@ -1641,28 +1809,45 @@ static void fill_list(void) {
 }
 
 static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (!g_win) g_win = h;   /* WM_SIZE etc. arrive inside CreateWindowEx, before it returns */
     switch (m) {
     case WM_PAINT: paint(h); return 0;
     case WM_ERASEBKGND: return 1;
+    case WM_NCCALCSIZE:
+        if (w) {   /* no system frame: the whole window is client area (edges still resize, see WM_NCHITTEST) */
+            if (IsZoomed(h)) {   /* a maximized window hangs over the screen edge by the frame size */
+                NCCALCSIZE_PARAMS *np = (NCCALCSIZE_PARAMS *)l;
+                int fx = GetSystemMetrics(SM_CXFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER), fy = GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                np->rgrc[0].left += fx; np->rgrc[0].top += fy; np->rgrc[0].right -= fx; np->rgrc[0].bottom -= fy;
+            }
+            return 0;
+        }
+        break;
+    case WM_GETMINMAXINFO: { MINMAXINFO *mi = (MINMAXINFO *)l; mi->ptMinTrackSize.x = S(960); mi->ptMinTrackSize.y = S(640); return 0; }
+    case WM_SIZE: if (w != SIZE_MINIMIZED) { layout(); InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_SETTINGCHANGE:
+        if (g_theme_mode == 0 && l && !wcscmp((const wchar_t *)l, L"ImmersiveColorSet")) apply_theme();
+        break;
     case WM_CTLCOLOREDIT: case WM_CTLCOLORSTATIC:
-        SetTextColor((HDC)w, (HWND)l == g_logv ? RGB(60, 64, 78) : C_TXT); SetBkColor((HDC)w, (HWND)l == g_logv ? C_PANEL : C_FIELD);
+        SetTextColor((HDC)w, (HWND)l == g_logv ? g_t.log[0] : C_TXT); SetBkColor((HDC)w, (HWND)l == g_logv ? C_PANEL : C_FIELD);
         return (LRESULT)((HWND)l == g_logv ? br_panel : br_field);
     case WM_CTLCOLORLISTBOX: SetBkColor((HDC)w, C_PANEL); return (LRESULT)br_panel;
-    case WM_MEASUREITEM: ((MEASUREITEMSTRUCT *)l)->itemHeight = 40; return TRUE;
+    case WM_MEASUREITEM: ((MEASUREITEMSTRUCT *)l)->itemHeight = S(44); return TRUE;
     case WM_DRAWITEM: {
         DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)l;
         if (d->itemID == (UINT)-1) return TRUE;
         int i = (int)SendMessageW(g_list, LB_GETITEMDATA, d->itemID, 0); if (i < 0 || i >= g_npl) return TRUE;
         struct pl *p = &g_pl[i]; RECT r = d->rcItem;
         fill(d->hDC, r, C_PANEL, 0);
-        if (d->itemState & ODS_SELECTED) { RECT s = {r.left + 2, r.top + 2, r.right - 2, r.bottom - 2}; fill(d->hDC, s, RGB(214, 242, 246), 12); }
-        dot(d->hDC, r.left + 18, (r.top + r.bottom) / 2, 5, p->banned ? C_BAD : p->online ? C_OK : RGB(190, 194, 206));
-        RECT rn = {r.left + 34, r.top + 3, r.right - 110, r.top + 22}; txt(d->hDC, f_body, p->banned ? C_BAD : C_TXT, rn, p->name, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (d->itemState & ODS_SELECTED) { RECT s = {r.left + 2, r.top + 2, r.right - 2, r.bottom - 2}; fill(d->hDC, s, g_t.sel, S(10)); }
+        dot(d->hDC, r.left + S(18), (r.top + r.bottom) / 2, S(5), p->banned ? C_BAD : p->online ? C_OK : g_t.dis);
+        int tagw = S(130);
+        RECT rn = {r.left + S(34), r.top + S(4), r.right - tagw, r.top + S(24)}; txt(d->hDC, m_body, p->banned ? C_BAD : C_TXT, rn, p->name, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
         wchar_t sub[120]; swprintf(sub, 120, L"Lv %d  \x00B7  UID %d%ls", p->level, p->label, p->official ? L"  \x00B7  imported" : L"");
-        RECT rsub = {r.left + 34, r.top + 21, r.right - 110, r.bottom - 2}; txt(d->hDC, f_small, C_MUTE, rsub, sub, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+        RECT rsub = {r.left + S(34), r.top + S(23), r.right - tagw, r.bottom - 2}; txt(d->hDC, m_small, C_MUTE, rsub, sub, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
         wchar_t tags[60] = L"";
         if (p->banned) wcscat(tags, L"banned  "); if (p->muted) wcscat(tags, L"muted  "); if (!p->pw) wcscat(tags, L"no password");
-        RECT rtg = {r.right - 120, r.top, r.right - 10, r.bottom}; txt(d->hDC, f_small, p->banned ? C_BAD : C_WARN, rtg, tags, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        RECT rtg = {r.right - tagw, r.top, r.right - S(10), r.bottom}; txt(d->hDC, m_small, p->banned ? C_BAD : C_WARN, rtg, tags, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         return TRUE; }
     case WM_COMMAND:
         if ((HWND)l == g_list && HIWORD(w) == LBN_SELCHANGE) {
@@ -1673,14 +1858,18 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if ((HWND)l == g_search && HIWORD(w) == EN_CHANGE) rebuild_log();
         return 0;
     case WM_DATA:
-        /* Setup no longer opens by itself: it's in the sidebar when wanted */
         if (w) fill_list();
         if (g_lines_dirty) rebuild_log();
         InvalidateRect(h, NULL, FALSE); return 0;
     case WM_NCHITTEST: {
-        LRESULT r = DefWindowProcW(h, m, w, l);
-        if (r == HTCLIENT) { POINT pt = {(short)LOWORD(l), (short)HIWORD(l)}; ScreenToClient(h, &pt); if (pt.y < 100 && pt.x > SB && hit(pt.x, pt.y) == B_NONE) return HTCAPTION; }
-        return r; }
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)}; ScreenToClient(h, &pt);
+        if (!IsZoomed(h)) {   /* resize from every edge and corner */
+            int e = S(6), L = pt.x < e, Rr = pt.x >= g_cw - e, T = pt.y < e, Bt = pt.y >= g_ch - e;
+            if (T && L) return HTTOPLEFT; if (T && Rr) return HTTOPRIGHT; if (Bt && L) return HTBOTTOMLEFT; if (Bt && Rr) return HTBOTTOMRIGHT;
+            if (L) return HTLEFT; if (Rr) return HTRIGHT; if (T) return HTTOP; if (Bt) return HTBOTTOM;
+        }
+        if (pt.y < g_top && hit(pt.x, pt.y) == B_NONE) return HTCAPTION;   /* drag, double-click to maximize, Windows Snap */
+        return HTCLIENT; }
     case WM_MOUSEMOVE: {
         int b = hit((short)LOWORD(l), (short)HIWORD(l));
         if (b != g_hover) { g_hover = b; TRACKMOUSEEVENT te = {sizeof te, TME_LEAVE, h, 0}; TrackMouseEvent(&te); InvalidateRect(h, NULL, FALSE); }
@@ -1690,14 +1879,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_LBUTTONUP: click(hit((short)LOWORD(l), (short)HIWORD(l))); return 0;
     case WM_CLOSE:
         if (g_proc && g_up) {
-            int r = MessageBoxW(h, L"Stop the server too?\n\nYes: stop it.  No: keep it running in the background (open this window again to control it).", L"Overfield Server", MB_YESNOCANCEL | MB_ICONQUESTION);
+            int r = MessageBoxW(h, L"Stop the server too?\n\nYes: stop it.  No: keep it running in the background (open this window again to control it).", APPNAME, MB_YESNOCANCEL | MB_ICONQUESTION);
             if (r == IDCANCEL) return 0;
             if (r == IDYES) stop_server();
         }
+        save_ui();
         DestroyWindow(h); return 0;
     case WM_APP + 9: do_wizard(); return 0;
     case WM_TRAY:
-        if (l == WM_LBUTTONUP || l == WM_LBUTTONDBLCLK) { ShowWindow(h, SW_SHOW); ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
+        if (l == WM_LBUTTONUP || l == WM_LBUTTONDBLCLK) { ShowWindow(h, SW_SHOW); if (IsIconic(h)) ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
         return 0;
     case WM_DESTROY: Shell_NotifyIconW(NIM_DELETE, &g_tray); PostQuitMessage(0); return 0;
     }
@@ -1739,35 +1929,62 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     f_small = CreateFontW(-13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     f_btn = CreateFontW(-18, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Bahnschrift SemiBold");
     f_mono = CreateFontW(-13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, L"Cascadia Mono");
-    br_panel = CreateSolidBrush(C_PANEL); br_field = CreateSolidBrush(C_FIELD);
-    for (int i = 0; i < 12; i++) r_act[i] = (RECT){10, 108 + i * 36, SB - 10, 140 + i * 36};
-    for (int i = 0; i < NFILT; i++) r_filt[i] = (RECT){X0 + 412 + i * 68, 148, X0 + 474 + i * 68, 174};
+    { HDC sdc = GetDC(NULL); g_dpi = GetDeviceCaps(sdc, LOGPIXELSX); ReleaseDC(NULL, sdc); if (g_dpi < 96) g_dpi = 96; }
+    m_title = CreateFontW(-S(18), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Bahnschrift SemiBold");
+    m_h = CreateFontW(-S(17), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Bahnschrift SemiBold");
+    m_body = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    m_small = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    m_icon = CreateFontW(-S(15), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe MDL2 Assets");
+    m_cap = CreateFontW(-S(10), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe MDL2 Assets");
+    m_mono = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, L"Cascadia Mono");
+    {   /* theme: saved choice (Auto follows Windows); dark title bars and controls where Windows offers them */
+        char ip[MAX_PATH]; conn_ini(ip); g_theme_mode = GetPrivateProfileIntA("ui", "theme", 0, ip); if (g_theme_mode < 0 || g_theme_mode > 2) g_theme_mode = 0;
+        HMODULE dw = LoadLibraryW(L"dwmapi.dll"), ux = LoadLibraryW(L"uxtheme.dll");
+        if (dw) p_dwm_set = (dwm_set_t)(void *)GetProcAddress(dw, "DwmSetWindowAttribute");
+        if (ux) { p_set_theme = (set_theme_t)(void *)GetProcAddress(ux, "SetWindowTheme");
+                  typedef int (WINAPI *pam_t)(int); pam_t pam = (pam_t)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(135)); if (pam) pam(1); }
+        apply_theme();
+        g_cbt = SetWindowsHookExW(WH_CBT, cbt_hook, NULL, GetCurrentThreadId());
+    }
     f_icon = CreateFontW(-16, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe MDL2 Assets");
     LoadLibraryW(L"Msftedit.dll");
 
     WNDCLASSW wc = {0}; wc.lpfnWndProc = WndProc; wc.hInstance = hi; wc.lpszClassName = L"RozefieldServerPanel";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.hIcon = LoadIcon(NULL, IDI_APPLICATION); RegisterClassW(&wc);
     WNDCLASSW dc = {0}; dc.lpfnWndProc = DlgProc; dc.hInstance = hi; dc.lpszClassName = L"RzDlg"; dc.hCursor = LoadCursor(NULL, IDC_ARROW); RegisterClassW(&dc);
-    g_win = CreateWindowExW(WS_EX_APPWINDOW, L"RozefieldServerPanel", APPNAME, WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN,
-                            (GetSystemMetrics(SM_CXSCREEN) - WW) / 2, (GetSystemMetrics(SM_CYSCREEN) - WH) / 2, WW, WH, NULL, NULL, hi, NULL);
-    SetWindowRgn(g_win, CreateRoundRectRgn(0, 0, WW + 1, WH + 1, 16, 16), TRUE);
-    g_find = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, X0 + 102, 114, 152, 26, g_win, NULL, hi, NULL);
+    /* resizable window without the system frame: last size and place come back (if still on a screen) */
+    char ip[MAX_PATH]; conn_ini(ip);
+    int ww = GetPrivateProfileIntA("ui", "w", S(1240), ip), wh = GetPrivateProfileIntA("ui", "h", S(800), ip), wmax = GetPrivateProfileIntA("ui", "max", 0, ip);
+    if (ww < S(960)) ww = S(960); if (wh < S(640)) wh = S(640);
+    int wx = GetPrivateProfileIntA("ui", "x", -32000, ip), wy = GetPrivateProfileIntA("ui", "y", -32000, ip);
+    { RECT t = {wx, wy, wx + ww, wy + wh}; RECT wa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+      if (wx == -32000 || !MonitorFromRect(&t, MONITOR_DEFAULTTONULL)) {
+          if (ww > wa.right - wa.left) ww = wa.right - wa.left; if (wh > wa.bottom - wa.top) wh = wa.bottom - wa.top;
+          wx = wa.left + (wa.right - wa.left - ww) / 2; wy = wa.top + (wa.bottom - wa.top - wh) / 2; } }
+    g_win = CreateWindowExW(WS_EX_APPWINDOW, L"RozefieldServerPanel", APPNAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                            wx, wy, ww, wh, NULL, NULL, hi, NULL);
+    if (p_dwm_set) { int corner = 2; p_dwm_set(g_win, 33, &corner, sizeof corner); }   /* Windows 11 rounded corners */
+    dark_frame(g_win);
+    g_find = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_win, NULL, hi, NULL);
     SendMessageW(g_find, EM_SETCUEBANNER, TRUE, (LPARAM)L"Find name or UID");
     g_list = CreateWindowExW(0, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_OWNERDRAWFIXED | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
-                             X0 + 12, 150, 356, 240, g_win, NULL, hi, NULL);
-    g_search = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, WW - 214, 113, 172, 28, g_win, NULL, hi, NULL);
+                             0, 0, 10, 10, g_win, NULL, hi, NULL);
+    g_search = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_win, NULL, hi, NULL);
     SendMessageW(g_search, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search the log");
     g_logv = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
-                             X0 + 408, 204, WW - 24 - 12 - (X0 + 408), WH - 92 - 12 - 204, g_win, NULL, hi, NULL);
+                             0, 0, 10, 10, g_win, NULL, hi, NULL);
     SendMessageW(g_logv, EM_EXLIMITTEXT, 0, 0x7FFFFFFF); SendMessageW(g_logv, EM_SETBKGNDCOLOR, 0, C_PANEL);
-    SendMessageW(g_find, WM_SETFONT, (WPARAM)f_body, TRUE); SendMessageW(g_search, WM_SETFONT, (WPARAM)f_body, TRUE);
-    SendMessageW(g_logv, WM_SETFONT, (WPARAM)f_mono, TRUE);
-    SendMessageW(g_find, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(6, 6)); SendMessageW(g_search, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(6, 6));
+    SendMessageW(g_find, WM_SETFONT, (WPARAM)m_body, TRUE); SendMessageW(g_search, WM_SETFONT, (WPARAM)m_body, TRUE);
+    SendMessageW(g_logv, WM_SETFONT, (WPARAM)m_mono, TRUE); SendMessageW(g_list, WM_SETFONT, (WPARAM)m_body, TRUE);
+    SendMessageW(g_list, LB_SETITEMHEIGHT, 0, S(44));
+    SendMessageW(g_find, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(S(8), S(8))); SendMessageW(g_search, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(S(8), S(8)));
+    SetWindowPos(g_win, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);   /* drop the system frame */
+    apply_theme(); layout();
     g_bg = strstr(cmd, "--background") != NULL;
     g_tray.cbSize = sizeof g_tray; g_tray.hWnd = g_win; g_tray.uID = 1; g_tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_tray.uCallbackMessage = WM_TRAY; g_tray.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); if (!g_tray.hIcon) g_tray.hIcon = LoadIcon(NULL, IDI_APPLICATION);
     wcscpy(g_tray.szTip, APPNAME L" - click to open"); Shell_NotifyIconW(NIM_ADD, &g_tray);
-    if (!g_bg) { ShowWindow(g_win, show); UpdateWindow(g_win); }
+    if (!g_bg) { ShowWindow(g_win, wmax ? SW_SHOWMAXIMIZED : show); UpdateWindow(g_win); }
     load_conn();
     { HKEY k; wchar_t v[MAX_PATH * 2]; DWORD sz = sizeof v;   /* start-with-Windows entry from before the rename -> this exe */
       if (RegGetValueW(HKEY_CURRENT_USER, RUNKEY, L"Rozefield Server", RRF_RT_REG_SZ, NULL, v, &sz) == ERROR_SUCCESS) autostart_set(1); (void)k; }

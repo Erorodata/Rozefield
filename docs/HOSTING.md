@@ -6,6 +6,19 @@
 | Players on your Wi-Fi | Start `launcher.exe`, then **Find on my network** in the login window. |
 | Players anywhere | Start `launcher.exe` and type the server's internet address (Share shows it). Players who download the game from your server's page are already set to it. |
 
+## The control panel
+
+`Overfield Server.exe` (in `server_panel`) runs and watches the server.
+
+| Part | What it does |
+|---|---|
+| Window | Resize from any edge or corner, maximize (button or double-click the top bar), Windows Snap; size and place are remembered |
+| Theme | Top bar button: Auto (follows Windows), Light, Dark |
+| Players | Find by name or UID; choose a player to see their level, status and traffic, and the 12 actions (password, rename, GM, mail, chat log, kick, ban, mute, old ID, new ID, delete) |
+| Live log | Filters: All, Logins, Errors, Bugs, Chat, Admin, HTTP, Player (the chosen player's lines); search box |
+| Bug reports | Players type `/bug <what happened>` in any chat. Other players don't see it; it shows in the live log (Bugs filter, purple) and is kept in `save/bug_reports.log` with the player, UID, level, map and channel. Tools > Bug reports opens the file |
+| Footer | Traffic now, today and downloads, with a 10-minute graph |
+
 ## Players from anywhere (playit.gg, built in)
 
 When your router doesn't open port **TCP 18880** by itself, Start sets up playit.gg for you:
