@@ -329,9 +329,10 @@ class Player:
         return {'killDropRate': kr, 'treasureDropRate': tr}
 
     def record_fatigue(self, kind, n=1):
-        """Increment daily field chest ('chests') or monster kill ('kills') count. Returns updated drop_rate_info."""
+        """Add to the day's field chest ('chests') or monster kill ('kills') count (a kill counts by its monster type,
+        see world.exploration_fatigue.kill_weight_by_tag). Returns updated drop_rate_info."""
         f = self._fatigue_state()
-        f[kind] = f.get(kind, 0) + max(1, int(n))
+        f[kind] = f.get(kind, 0) + max(0, int(n))
         self.dirty = True
         return self.drop_rate_info()
 
@@ -551,7 +552,9 @@ class Player:
     def instance_info(tag, inst):
         key = {'EBagItemTag_Weapon': 'weapon', 'EBagItemTag_Armor': 'armor', 'EBagItemTag_Poster': 'poster',
                'EBagItemTag_Pet': 'pet'}[tag]
-        iid = inst.get('instanceId') or inst.get('instance_id')
+        # official: itemId is the item number (weaponId / armorId / posterId / petId); the copy number is inside
+        iid = inst.get({'weapon': 'weaponId', 'armor': 'armorId', 'poster': 'posterId', 'pet': 'petId'}[key]) \
+            or inst.get('instanceId') or inst.get('instance_id')
         return {'itemId': iid, 'itemTag': tag, key: inst}
 
     # ------------------------------------------------------------ characters
@@ -591,6 +594,8 @@ class Player:
         return ch
 
     def add_exp(self, n):
+        if not self.d.row('level', 'PlayerLevel', self.s['level'] + 1):
+            return   # top level: official keeps the EXP as it is and sends no PlayerLevelExpNotice
         self.s['exp'] += n
         self.__dict__['_exp_changed'] = True            # -> PlayerLevelExpNotice (quests.flush), as official
         while True:

@@ -456,9 +456,7 @@ def register(H, pack, scene_player):
             rsp['nextRefreshTime'] = str(refresh * 1000)   # official: milliseconds
         ctx.reply(rsp)
         pack(ctx, changed)
-        new_rates = p.record_fatigue('chests', 1)
-        if new_rates['treasureDropRate'] != tr_rate:
-            ctx.push('PlayerTiredDropNotice', {'status': OK, 'dropRateInfo': new_rates})
+        # official: opening field chests does not lower the chest drop rate and sends no PlayerTiredDropNotice
         Q.event(p, Q.C['OpenBox'], sid)
         Q.event(p, Q.C['OpenBox0'])
     H['TreasureBoxOpenReq'] = box_open
@@ -662,9 +660,7 @@ def register(H, pack, scene_player):
             items = roll_gear(p.d, n_gear, p.s.get('world_level', 1))
             if kc.get('materials') and kr_rate > cutoff and random.random() < kc.get('material_chance', 0) * kmult:
                 items.append((random.choice(kc['materials']), max(1, int(round(random.randint(*kc.get('material_n', [1, 1])) * kmult)))))
-            new_rates = p.record_fatigue('kills', kills)
-            if new_rates['killDropRate'] != kr_rate:
-                ctx.push('PlayerTiredDropNotice', {'status': OK, 'dropRateInfo': new_rates})
+            # (fatigue is counted per kill in MonsterDeadReq, as official)
         got, changed = p.add_items(items)
         ctx.reply({'status': OK, 'items': got})
         pack(ctx, changed)

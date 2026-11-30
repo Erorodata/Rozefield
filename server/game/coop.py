@@ -66,6 +66,17 @@ def register(H, pack, scene_player):
             except Exception:
                 pass
 
+    def scene_beacon(ctx, t, gone=False, can_start=None):
+        """Official: every beacon change (move, place, call-in, each player getting ready) is shown to the whole scene
+        with SceneMPBeaconNotice, so other players see it; an empty beacon removes it."""
+        b = {} if gone else {k: v for k, v in beacon(t).items() if k not in ('channel_label', 'scene_id')}
+        if can_start and not gone:
+            b['can_start'] = True
+        try:
+            ctx.server.broadcast(ctx, 'SceneMPBeaconNotice', {'status': OK, 'beacons': {str(t['beacon'].get('owner_id', t['id'])): b}})
+        except Exception:
+            pass
+
     def member_info(ctx, pid):
         s = ctx.server.sessions.get(pid)
         p = s.p if s else None
@@ -206,10 +217,12 @@ def register(H, pack, scene_player):
             can = len(t['called']) >= MIN_PLAYERS
             b2 = dict(beacon(t), can_start=can)
             push_all(ctx, t, 'MPTeamBeaconNotice', {'status': OK, 'beacon': b2, 'team_id': t['id']})
+            scene_beacon(ctx, t, can_start=can)
             push_all(ctx, t, 'MPBeaconCanStartNotice', {'status': OK, 'team_id': t['id'], 'can_start': can})
         else:
-            # official (2026-11-27 capture): every beacon move/place pushes MPTeamBeaconNotice (not SceneMPBeaconNotice)
+            # official (2026-11-27 capture): every beacon move/place pushes MPTeamBeaconNotice and SceneMPBeaconNotice
             push_all(ctx, t, 'MPTeamBeaconNotice', {'status': OK, 'beacon': b_out, 'team_id': t['id']})
+            scene_beacon(ctx, t)
     H['MPBeaconActionReq'] = beacon_action
     def walk_in(ctx, req):
         """Another player steps into a calling-in beacon: they join that team and are marked ready."""
@@ -227,6 +240,7 @@ def register(H, pack, scene_player):
         ctx.reply({'status': OK})
         can = len(t['called']) >= MIN_PLAYERS
         push_all(ctx, t, 'MPTeamBeaconNotice', {'status': OK, 'beacon': dict(beacon(t), can_start=can), 'team_id': t['id']})
+        scene_beacon(ctx, t, can_start=can)
         push_all(ctx, t, 'MPBeaconCanStartNotice', {'status': OK, 'team_id': t['id'], 'can_start': can})
         push_all(ctx, t, 'MPTeamMemberNotice', {'status': OK, 'team_id': t['id'], 'members': detail(ctx, t)['members']})
     H['MPBeaconPlayerReadyReq'] = walk_in
@@ -256,6 +270,7 @@ def register(H, pack, scene_player):
         ctx.reply({'status': OK, 'team_id': t['id']})
         if paid:
             pack(ctx, paid)
+        scene_beacon(ctx, t, gone=True)   # official: the beacon leaves the scene when the round starts
         push_all(ctx, t, 'MPRoomEnterNotice', {'status': OK, 'room_info': room,
                                                'game_mode_info': dict(mode_info(t), gameplay_id=gid)})
     H['MPGameStartReq'] = start

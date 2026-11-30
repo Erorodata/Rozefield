@@ -98,16 +98,22 @@
   }
  },
  "exploration_fatigue": {
-  "treasure_decay_pct": 1,
+  "treasure_decay_pct": 0,
   "treasure_floor_pct": 10,
   "kill_decay_pct": 1,
   "kill_floor_pct": 10,
-  "kill_mat_cutoff_pct": 20
+  "kill_mat_cutoff_pct": 20,
+  "kill_weight_by_tag": {
+   "1": 1,
+   "2": 5,
+   "3": 10
+  },
+  "_official": "2026-11-27 capture (cap 7): every kill that drops loot lowers killDropRate by the monster type (NewTag 1 normal: 1, 2 elite: 5, 3 boss: 10; 14 of 15 changes match), in the field and in dungeons, floor 10, PlayerTiredDropNotice just before MonsterDeadRsp. 21 field chests opened: treasureDropRate stayed 100, no notice after a chest"
  },
  "seasonal_plazas": {
   "2": {
    "name": "Seven Days of Sakura",
-   "tod_time": 9000,
+   "tod_time": 36000,
    "furniture": [
     {
      "id": 900201,
@@ -209,7 +215,7 @@
   },
   "3": {
    "name": "Summer Beach / Seaside Holiday",
-   "tod_time": 11500,
+   "tod_time": 46000,
    "furniture": [
     {
      "id": 900301,
@@ -311,7 +317,7 @@
   },
   "4": {
    "name": "Apple Camping / Outdoor",
-   "tod_time": 10000,
+   "tod_time": 40000,
    "furniture": [
     {
      "id": 900401,
@@ -413,7 +419,7 @@
   },
   "5": {
    "name": "Autumn Harvest / Cafe",
-   "tod_time": 16500,
+   "tod_time": 66000,
    "furniture": [
     {
      "id": 900501,
@@ -515,7 +521,7 @@
   },
   "6": {
    "name": "Christmas / Snowdome",
-   "tod_time": 19800,
+   "tod_time": 79200,
    "furniture": [
     {
      "id": 900601,
@@ -617,7 +623,7 @@
   },
   "7": {
    "name": "New Year / Fireworks Festival",
-   "tod_time": 19500,
+   "tod_time": 78000,
    "furniture": [
     {
      "id": 900701,
@@ -719,7 +725,7 @@
   },
   "8": {
    "name": "Cake World / Daily Dessert",
-   "tod_time": 10500,
+   "tod_time": 42000,
    "furniture": [
     {
      "id": 900801,
@@ -821,7 +827,7 @@
   },
   "9": {
    "name": "Hot Pot / Huo Guo",
-   "tod_time": 17500,
+   "tod_time": 70000,
    "furniture": [
     {
      "id": 900901,
@@ -923,7 +929,7 @@
   },
   "10": {
    "name": "Campus Band / Music Season",
-   "tod_time": 14000,
+   "tod_time": 56000,
    "furniture": [
     {
      "id": 901001,
@@ -1025,7 +1031,7 @@
   },
   "11": {
    "name": "Mushroom Collab",
-   "tod_time": 12000,
+   "tod_time": 48000,
    "furniture": [
     {
      "id": 901101,
@@ -1127,7 +1133,7 @@
   },
   "12": {
    "name": "Halloween",
-   "tod_time": 20500,
+   "tod_time": 82000,
    "furniture": [
     {
      "id": 901201,

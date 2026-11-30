@@ -293,7 +293,7 @@ def enter_scene(ctx, scene_id, label=None, target_label=None, before_push=None):
     s['scene_id'], s['channel_id'], s['channel_label'] = scene_id, channel_id, chan_label
     p.dirty = True
     data = {'sceneId': scene_id, 'channelId': channel_id, 'channel_label': chan_label,
-            'tod_time': int(time.time()) % 86400 // 4, 'players': [scene_player(p)]}
+            'tod_time': tod_now(), 'players': [scene_player(p)]}
     tpl = ctx.server.scene_template(scene_id)
     for k in ('chairInfoList', 'networkEvent', 'regionVoices', 'bonFires', 'monsters', 'treasureBoxes',
               'riddles', 'dungeons', 'flagIds', 'moonSpots', 'vehicleInfoList', 'campFires'):
@@ -415,6 +415,19 @@ def sit(ctx, req):
          'seatId': req.get('seatId', 0), 'isSit': req.get('isSit', False)}
     ctx.reply(r)
     ctx.server.broadcast(ctx, 'SceneSitChairRsp', r, include_self=False)   # official: others get the same answer
+
+
+def tod_now():
+    """In-game time of day in seconds (0..86399). Official: the day lasts 30 real minutes (48x), the same for everyone
+    ((server seconds x 48) mod 86400 matches every official SceneDataNotice / TOD_UPDATE sample)."""
+    return int(time.time() * 48) % 86400
+
+
+def weather_forecast(hours=12):
+    """GenericSceneB msg 4 (phone weather app): the next 12 in-game hours from the current one, 1 = rain.
+    Rozefield has no rain yet, so every hour is sunny (0)."""
+    h = tod_now() // 3600
+    return [{'int_value': str((h + i) % 24), 'string_value': '0'} for i in range(hours)]
 
 
 # ============================================================ chat
@@ -1483,6 +1496,8 @@ def _record_default(ctx, name, req):
         r['characterId'] = req.get('characterId', 0)
     elif name in ('GenericSceneBReq', 'GenericGameBReq'):
         r['generic_msg_id'] = req.get('generic_msg_id', 0)
+        if name == 'GenericSceneBReq' and r['generic_msg_id'] == 4:   # official: the 12-hour weather forecast
+            r['params'] = weather_forecast()
         if name == 'GenericGameBReq' and req.get('generic_msg_id') == 6:   # official answer before a co-op game
             r['params'] = [{'int_value': '1'}]
     return r
@@ -1490,6 +1505,8 @@ def _record_default(ctx, name, req):
 
 def _make_record_handler(name):
     def f(ctx, req):
+        if name == 'GenericSceneBReq' and req.get('generic_msg_id') == 4:   # live forecast, never an archived one
+            return ctx.reply(_record_default(ctx, name, req))
         rec = ctx.p.s.get('records', {}).get(name, {})
         body = rec.get(record_key(req))
         ctx.reply(dict(body) if body else _record_default(ctx, name, req))

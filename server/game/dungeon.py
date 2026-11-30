@@ -290,6 +290,15 @@ def register(H, pack, enter_scene, scene_player):
         if m.get('RewardPoolID'):
             items = p.d.reward_items(m['RewardPoolID'], p.s['level'])
             if items:
+                # exploration fatigue (official, cap 7): each kill that drops loot lowers the kill drop rate by the
+                # monster's type (normal 1, elite 5, boss 10; floor 10), in the field and in dungeons; the
+                # PlayerTiredDropNotice comes just before the MonsterDeadRsp
+                from game import packs as _pk
+                wt = ((_pk.system('world', 'exploration_fatigue', {}) or {}).get('kill_weight_by_tag') or {}).get(str(m.get('NewTag', 1)), 1)
+                before = p.drop_rate_info()['killDropRate']
+                after = p.record_fatigue('kills', wt)
+                if after['killDropRate'] != before:
+                    ctx.push('PlayerTiredDropNotice', {'status': OK, 'dropRateInfo': after})
                 drops = ctx.__dict__.setdefault('drops', {})
                 idx = len(drops) + 1
                 drops[idx] = items
