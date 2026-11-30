@@ -55,7 +55,11 @@ def _read(path):
 def packs():
     """[(folder, pack.json)] in load order, enabled packs only."""
     out = []
-    for d in sorted(glob.glob(os.path.join(PACK_DIR, '*', ''))):
+    from game import paths
+    dirs = sorted(glob.glob(os.path.join(PACK_DIR, '*', '')))
+    if paths.EXTRA_PACKS:   # --packs-dir: this instance's own packs
+        dirs += sorted(glob.glob(os.path.join(paths.EXTRA_PACKS, '*', '')))
+    for d in dirs:
         name = os.path.basename(d.rstrip('/\\'))
         if name.startswith(('_', '.')):
             continue

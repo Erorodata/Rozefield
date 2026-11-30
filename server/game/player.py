@@ -4,13 +4,14 @@ State is a plain JSON dict (save/accounts/<uid>.json) so it can be inspected or 
 """
 import copy, json, os, random, threading, time
 import logging
+from game import paths
 log = logging.getLogger("rozefield")
 
 INSTANCE_TAGS = {  # item tags that are unique instances, stored per instance id
     'EBagItemTag_Weapon': 'weapons', 'EBagItemTag_Armor': 'armors', 'EBagItemTag_Poster': 'posters',
     'EBagItemTag_Pet': 'pets',
 }
-SAVE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save', 'accounts')
+SAVE_DIR = paths.ACCOUNTS
 _REG = os.path.join(SAVE_DIR, '_registry.json')
 _lock = threading.Lock()
 
@@ -18,7 +19,7 @@ _lock = threading.Lock()
 # Player ids. Imported accounts keep their OFFICIAL id (official ids run from about 1,000,000 to 2,300,000 at
 # shutdown), so friends find each other again. Accounts made on Rozefield get ids from LOCAL_ID_START up, a range
 # the official game never reached, so a new player can never take an old player's id.
-LOCAL_ID_START = 9000001
+LOCAL_ID_START = 9000001 if not paths.INSTANCE else 9500001   # a second instance's own new accounts never meet the main server's ids
 
 
 def _registry():
@@ -46,7 +47,7 @@ def migrate_local_ids(log=print):
     with _lock:
         reg = _registry(); moved = 0
         for uid, pid in list(reg['by_uid'].items()):
-            if not (2000000 < pid < LOCAL_ID_START):
+            if not (2000000 < pid < 9000001):   # the old local range (never the main server's 9000001+ ids)
                 continue
             path = os.path.join(SAVE_DIR, f'{pid}.json')
             if not os.path.exists(path):
@@ -143,6 +144,7 @@ class Player:
     def load_or_create(cls, data, uid, name=None):
         os.makedirs(SAVE_DIR, exist_ok=True)
         with _lock:
+            paths.seed_account(uid)   # second instance: the player's main-server save, copied once
             reg = _registry()
             pid = reg['by_uid'].get(str(uid))
             if pid is None:

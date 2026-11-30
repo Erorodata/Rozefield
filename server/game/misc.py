@@ -11,6 +11,7 @@ import random
 import time
 
 from game import quests as Q
+from game import paths
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 STARSTONE, GOLD = 102, 101
@@ -727,7 +728,7 @@ def register(H, pack):
         def f(ctx, req):
             p = ctx.p
             code = (req.get('code') or '').strip().upper()
-            path = os.path.join(HERE, 'save', 'codes.json')
+            path = os.path.join(paths.SAVE, 'codes.json')
             codes = {}
             if os.path.exists(path):
                 codes = {k.upper(): v for k, v in json.load(open(path, encoding='utf-8')).items()}

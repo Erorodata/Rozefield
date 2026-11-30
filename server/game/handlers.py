@@ -8,6 +8,7 @@ ctx.d        -> Data tables
 import random, time
 from game import quests as Q
 from game import chatlog
+from game import paths as _paths
 
 H = {}
 
@@ -445,7 +446,7 @@ def bug_report(ctx, report, kind='bug'):
     line = f"[{kind}] {s['name']} (UID {s.get('player_label', s.get('player_id'))}, Lv {s.get('level', 1)}, {where}): {report}"
     logging.getLogger('rozefield').info(line)
     try:
-        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save')
+        d = _paths.SAVE
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, 'bug_reports.log'), 'a', encoding='utf-8') as f:
             f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + line + '\n')

@@ -11,9 +11,10 @@ import json
 import os
 import threading
 import time
+from game import paths
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TODAY_FILE = os.path.join(HERE, 'save', 'traffic_today.json')
+TODAY_FILE = os.path.join(paths.SAVE, 'traffic_today.json')
 _lock = threading.Lock()
 _sec = {}            # second -> [down, up, msgs, dl]
 _who = {}            # name -> {second: [down, up, msgs]}

@@ -437,6 +437,69 @@ def clear_dates(table, skip_field=None, skip_values=()):
     return fn
 
 
+def _pack_dirs():
+    """--packs-dir <folder>: content packs (packs/<name>/) whose tables/*.json rows also go into the client tables,
+    so a server instance loading the same packs (--packs-dir) and its players agree (server/game/packs.py format)."""
+    out = []
+    if '--packs-dir' in sys.argv:
+        root = sys.argv[sys.argv.index('--packs-dir') + 1]
+        for d in sorted(os.listdir(root)):
+            full = os.path.join(root, d)
+            if os.path.isdir(full) and not d.startswith(('_', '.')):
+                meta = {}
+                if os.path.exists(os.path.join(full, 'pack.json')):
+                    meta = json.load(open(os.path.join(full, 'pack.json'), encoding='utf-8'))
+                if meta.get('enabled', True) is not False:
+                    out.append(full)
+    return out
+
+
+def _table_protos():
+    """table file base name -> protocol message (same mapping as server/tools/extract_config.py)."""
+    from google.protobuf import descriptor_pb2
+    fds = descriptor_pb2.FileDescriptorSet()
+    fds.ParseFromString(open(os.path.join(SERVER_DIR, 'proto', 'overfield.desc'), 'rb').read())
+    return {m.name[3:-5].lower(): fd.package + '.' + m.name for fd in fds.file for m in fd.message_type
+            if m.name.startswith('All') and m.name.endswith('Datas')}
+
+
+def apply_pack_tables(by_base, report):
+    """Merge every --packs-dir pack's tables/<file>.json rows by ID: new IDs are added; an existing ID is replaced
+    only with "_override": true on the row (as on the server)."""
+    tops = None
+    for d in _pack_dirs():
+        for f in sorted(os.listdir(os.path.join(d, 'tables'))) if os.path.isdir(os.path.join(d, 'tables')) else []:
+            if not f.endswith('.json'):
+                continue
+            base = f[:-5]
+            obj = by_base.get(base + '.bytes')
+            if obj is None:
+                report.setdefault('pack_tables_missing', []).append(base)
+                continue
+            tops = tops or _table_protos()
+            proto = tops.get(base.replace('_', '')) or tops.get(base.lower()) or tops.get(base.split('_')[0])
+            rows_by_sheet = json.load(open(os.path.join(d, 'tables', f), encoding='utf-8'))
+
+            def merge(g, rows_by_sheet=rows_by_sheet):
+                added = replaced = 0
+                for sheet, rows in rows_by_sheet.items():
+                    datas = g.setdefault(sheet, {}).setdefault('datas', [])
+                    at = {int(r.get('ID', 0)): i for i, r in enumerate(datas)}
+                    for r in rows:
+                        if not isinstance(r, dict):
+                            continue
+                        ovr = bool(r.get('_override'))
+                        r = {k: v for k, v in r.items() if not k.startswith('_')}
+                        rid = int(r.get('ID', 0))
+                        if rid in at:
+                            if ovr:
+                                datas[at[rid]] = r; replaced += 1
+                        else:
+                            at[rid] = len(datas); datas.append(r); added += 1
+                return f'{added} added, {replaced} replaced'
+            report[f'pack {os.path.basename(d)}/{base}'] = _patch_table(obj, proto, merge)
+
+
 def patch_config_bundle(src_bytes, shops_cfg, min_players):
     env = UnityPy.load(src_bytes)
     report = {}
@@ -490,6 +553,7 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
                                                 clear_dates('Activity', 'NewActivityType', [names.get(t, t) for t in skip] + skip))
     if 'fashion.bytes' in by_base and qol_on('outfit_any_gender'):
         report['outfit_gender_unlocked'] = _patch_table(by_base['fashion.bytes'], 'protocol.AllFashionDatas', apply_remove_outfit_gender)
+    apply_pack_tables(by_base, report)   # --packs-dir: a server instance's own content packs (last, so they win)
     return env.file.save(packer='lz4'), report
 
 

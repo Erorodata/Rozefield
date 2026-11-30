@@ -13,6 +13,7 @@ Shapes come from the game's protocol and tables; rift timings from a recorded of
 import random
 import time
 from game import packs
+from game import paths
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 
@@ -54,7 +55,7 @@ def _peek(server, pid):
     sess = server.sessions.get(pid)
     if sess and sess.p:
         return sess.p.s
-    f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save', 'accounts', f'{pid}.json')
+    f = os.path.join(paths.ACCOUNTS, f'{pid}.json')
     try:
         return json.load(open(f, encoding='utf-8'))
     except (OSError, ValueError):

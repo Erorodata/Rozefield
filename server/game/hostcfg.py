@@ -13,9 +13,10 @@ import os
 import secrets
 import threading
 import time
+from game import paths
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILE = os.path.join(HERE, 'save', 'server_settings.json')
+FILE = os.path.join(paths.SAVE, 'server_settings.json')
 ROUNDS = 100000
 DEFAULTS = {
     'display_name': 'Rozefield',      # shown in the launcher's server list and on the download page

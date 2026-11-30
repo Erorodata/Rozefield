@@ -20,6 +20,28 @@
 | Account repairs | If a player lost something to an older bug (an ability, a tool on the Tools bar), they type `/fixme` in any chat, or you choose them and press **Re-check account**. The same checks run at every login. Each change shows in the live log as `[repair]` (Bugs filter). |
 | Footer | Traffic now, today and downloads, with a 10-minute graph |
 
+## A second server on the same PC (instances)
+
+One Server folder can run a second server with different rules (for example for a modified game build), sharing the code and game tables so every fix reaches both:
+
+```
+py -3.13 rozefield_server.py --instance <name> --http-port 18891 --gate-port 11011 --link-port 0 --dns-port 0 [--packs-dir <folder>] [--dlc-dir <folder>] [--patch-dir <folder>]
+```
+
+| Part | Main server | Instance `<name>` |
+|---|---|---|
+| Accounts, chat, photos, settings | `save/` | `save_<name>/` |
+| Client patch | `patch/` | `patch_<name>/` or `--patch-dir` |
+| DLC packs | `dlc/` | `dlc_<name>/` or `--dlc-dir` |
+| Content packs | `packs/` | `packs/` plus `--packs-dir` (its own packs, loaded after) |
+| Logs | `logs/` | `logs_<name>/` |
+| New account ids | 9000001 up | 9500001 up (never meet the main server's) |
+
+- **First login copies the account.** The first time a player logs in to the instance, their save and password are copied from the main server once; after that the two are separate (`save_<name>/instance.json` `{"copy_on_first_login": false}` turns it off).
+- **Reaching the instance.** The game always asks port 18881 for its server list and patch. Point that game build's `Config.txt` `RemoteServerIP` (and its login window's address) at another loopback address such as `127.0.0.2`, and add `save/instance_routes.json` to the main server: `{"127.0.0.2": "127.0.0.1:18891"}`. The main server passes those requests on; the instance tells the game its own gate port.
+- **Control panel.** The panel starts and stops the main server only; it never stops an instance (started from its own .bat).
+- **Patch for the instance.** `py -3.13 devtools\build_rozefield_patch.py <patch folder> <version> --packs-dir <folder>`: the same content packs the instance loads also go into its client tables.
+
 ## Players from anywhere (router port forward)
 
 Everything the game needs goes through one TCP port, 18880 (the link port). UDP is only used on the home network (finding servers, asking the router to open the port), so players from the internet need nothing but that TCP port. Players install nothing.

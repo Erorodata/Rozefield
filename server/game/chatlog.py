@@ -4,8 +4,9 @@ Official: after entering a scene channel the server sends ChatMsgRecordInitNotic
 lines (nearby chat), and at login the recent world-chat lines. Private chat is kept in each player's save.
 """
 import json, os, threading
+from game import paths
 
-PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save', 'chat.json')
+PATH = os.path.join(paths.SAVE, 'chat.json')
 KEEP = 50
 _lock = threading.Lock()
 _data = None

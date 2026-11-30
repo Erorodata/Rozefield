@@ -12,6 +12,7 @@ Game rules live in game/handlers.py; requests with no handler get an empty Statu
     python rozefield_server.py
 """
 import argparse, asyncio, copy, gzip, json, logging, os, sys, time, urllib.parse
+from game import paths   # noqa: E402  (--instance folders; read from the command line at import)
 from ofproto import ID2NAME, NAME2ID, decode, frame, from_dict, new, to_dict, unframe, msg_class
 
 log = logging.getLogger('rozefield')
@@ -76,16 +77,58 @@ class Config:
 
 
 # ---------------------------------------------------------------- HTTP side
+def instance_route(host):
+    """Second server instances on this PC (--instance): the game's dispatch address is always port 18881, so the
+    main server passes requests for another address on to that instance. save/instance_routes.json maps the address
+    the instance's game build is set to (its Config.txt RemoteServerIP, e.g. 127.0.0.2) to the instance's dispatch
+    port: {"127.0.0.2": "127.0.0.1:18891"}. Read on every request, so it can be changed while running."""
+    if paths.INSTANCE:
+        return None
+    try:
+        routes = json.load(open(os.path.join(paths.SAVE, 'instance_routes.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    name = host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+    t = routes.get(name)
+    return t if isinstance(t, str) and not name.startswith('_') else None
+
+
+async def proxy_http(target, head, body, writer):
+    """Forward one HTTP request as it came and stream the reply back (Connection: close on both sides)."""
+    try:
+        h, _, port = target.rpartition(':')
+        r2, w2 = await asyncio.wait_for(asyncio.open_connection(h or '127.0.0.1', int(port)), 5)
+        w2.write(head + body)
+        await w2.drain()
+        while True:
+            chunk = await r2.read(65536)
+            if not chunk:
+                break
+            writer.write(chunk)
+            await writer.drain()
+        w2.close()
+    except Exception as e:
+        log.warning('instance %s did not answer (%s)', target, e)
+        msg = b'instance offline'
+        writer.write(b'HTTP/1.1 502 Bad Gateway\r\nContent-Length: %d\r\nConnection: close\r\n\r\n' % len(msg) + msg)
+    try:
+        await writer.drain()
+    finally:
+        writer.close()
+
+
 class HTTP:
     def __init__(self, cfg):
         self.cfg = cfg
         self.patch_files, self.patch = {}, None
         self.game = None
-        pj = os.path.join(HERE, 'patch', 'patch.json')
+        pj = os.path.join(paths.PATCH, 'patch.json')
         if os.path.exists(pj):
             self.patch = json.load(open(pj))
-            self.patch_files = {k: os.path.normpath(os.path.join(HERE, v.replace('\\', os.sep)))   # relative to the server folder
-                                for k, v in json.load(open(os.path.join(HERE, 'patch', 'files.json'), encoding='utf-8')).items()}
+            def where(v):   # files.json paths start with patch\\ : inside this server's patch folder (wherever it is)
+                parts = v.replace('\\', '/').split('/')
+                return os.path.normpath(os.path.join(paths.PATCH, *parts[1:]) if parts[0] == 'patch' else os.path.join(HERE, *parts))
+            self.patch_files = {k: where(v) for k, v in json.load(open(os.path.join(paths.PATCH, 'files.json'), encoding='utf-8')).items()}
             cfg.res_version = self.patch['version']
             log.info('resource patch %s active (%d files)', self.patch['version'], len(self.patch_files))
 
@@ -146,11 +189,11 @@ class HTTP:
             return 'ERR|Account names use letters, numbers, spaces, - and _ (24 at most).'
         if len(pw) < 4:
             return 'ERR|Passwords need at least 4 characters.'
-        reg_path = os.path.join(HERE, 'save', 'accounts', '_registry.json')
+        reg_path = os.path.join(paths.ACCOUNTS, '_registry.json')
         reg = json.load(open(reg_path, encoding='utf-8')) if os.path.exists(reg_path) else {'by_uid': {}}
         uid = None
         for u, pid in reg.get('by_uid', {}).items():   # match the account name or the character name
-            f = os.path.join(HERE, 'save', 'accounts', f'{pid}.json')
+            f = os.path.join(paths.ACCOUNTS, f'{pid}.json')
             nm = ''
             if os.path.exists(f):
                 try:
@@ -172,7 +215,7 @@ class HTTP:
                 return 'ERR|No account with that name. Create one first.'
             if not check_password(uid, pw):
                 return 'ERR|Wrong password. If you forgot it, ask the server owner to reset it.'
-        bf = os.path.join(HERE, 'save', 'accounts', f"{reg.get('by_uid', {}).get(uid)}.json")
+        bf = os.path.join(paths.ACCOUNTS, f"{reg.get('by_uid', {}).get(uid)}.json")
         if os.path.exists(bf) and json.load(open(bf, encoding='utf-8')).get('banned'):
             return 'ERR|This account is banned on this server.'
         key = str(secrets.randbelow(10 ** 18)).zfill(18)
@@ -184,8 +227,8 @@ class HTTP:
     def import_backup(self, data, name=None, by='player'):
         from tools.import_player import import_bytes, ImportFailed
         from game import hostdata
-        os.makedirs(os.path.join(HERE, 'save', 'imports'), exist_ok=True)
-        open(os.path.join(HERE, 'save', 'imports', time.strftime('%Y%m%d_%H%M%S') + '.rzsave'), 'wb').write(data)
+        os.makedirs(os.path.join(paths.SAVE, 'imports'), exist_ok=True)
+        open(os.path.join(paths.SAVE, 'imports', time.strftime('%Y%m%d_%H%M%S') + '.rzsave'), 'wb').write(data)
         if data[:40].lstrip().startswith(b'{') and b'rzaccount/' in data[:200]:   # an account moved from another server
             try:
                 if not name:
@@ -207,8 +250,8 @@ class HTTP:
             uid = 'rz_' + (name or md.get('player_name') or meta.get('player_name') or '').lower()
             if self.game and any(s.p and s.p.s.get('uid') == uid for s in self.game.sessions.values()):
                 return 'ERR|that account is online right now - log out first'
-            before = sorted(f for f in os.listdir(os.path.join(HERE, 'save', 'accounts')) if '.before_import_' in f) \
-                if os.path.isdir(os.path.join(HERE, 'save', 'accounts')) else []
+            before = sorted(f for f in os.listdir(paths.ACCOUNTS) if '.before_import_' in f) \
+                if os.path.isdir(paths.ACCOUNTS) else []
             path, uid, name = import_bytes(data, name)
             pid = os.path.splitext(os.path.basename(path))[0]
             new_before = [f for f in os.listdir(os.path.dirname(path)) if f.startswith(pid + '.json.before_import_') and f not in before]
@@ -227,7 +270,7 @@ class HTTP:
 
     def pid_of(self, uid):
         try:
-            reg = json.load(open(os.path.join(HERE, 'save', 'accounts', '_registry.json'), encoding='utf-8'))
+            reg = json.load(open(os.path.join(paths.ACCOUNTS, '_registry.json'), encoding='utf-8'))
             return reg['by_uid'].get(uid)
         except Exception:
             return None
@@ -237,7 +280,7 @@ class HTTP:
         s = hostcfg.load()
         acc = 0
         try:
-            acc = len(json.load(open(os.path.join(HERE, 'save', 'accounts', '_registry.json'), encoding='utf-8'))['by_uid'])
+            acc = len(json.load(open(os.path.join(paths.ACCOUNTS, '_registry.json'), encoding='utf-8'))['by_uid'])
         except Exception:
             pass
         return {'format': 'rozefield-info/1', 'name': s.get('display_name', 'Rozefield'),
@@ -408,6 +451,10 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
         if 'content-length' in hdr:
             body = await reader.readexactly(int(hdr['content-length']))
         u = urllib.parse.urlparse(path)
+        target = instance_route(hdr.get('host', ''))
+        if target and not u.path.startswith('/admin/'):   # a second instance's players (paths.py): pass it on
+            await proxy_http(target, head, body, writer)
+            return
         if u.path.startswith('/admin/'):   # owner control panel: this PC + token only, never logged
             from game import admin
             from game import hostcfg
@@ -453,9 +500,9 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
         elif p == '/rozefield/accounts':  # used by the login window: uid|name|level per line
             lines = []
             try:
-                reg = json.load(open(os.path.join(HERE, 'save', 'accounts', '_registry.json'), encoding='utf-8'))
+                reg = json.load(open(os.path.join(paths.ACCOUNTS, '_registry.json'), encoding='utf-8'))
                 for uid, pid in reg['by_uid'].items():
-                    f = os.path.join(HERE, 'save', 'accounts', f'{pid}.json')
+                    f = os.path.join(paths.ACCOUNTS, f'{pid}.json')
                     if os.path.exists(f):
                         st = json.load(open(f, encoding='utf-8'))
                         lines.append(f"{uid}|{st['name']}|{st['level']}|{st.get('last_login', 0)}")
@@ -480,7 +527,7 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
                 pid = self.pid_of(r.split('|')[1])
                 if pid and self.game and self.game.is_online(pid):
                     out, ctype = b'ERR|log out of the game first', 'text/plain; charset=utf-8'
-                elif pid and os.path.exists(os.path.join(HERE, 'save', 'accounts', f'{pid}.json')):
+                elif pid and os.path.exists(os.path.join(paths.ACCOUNTS, f'{pid}.json')):
                     out, ctype = hostdata.export_account(pid), 'application/json'
                 else:
                     out, ctype = b'ERR|this account has not been played yet', 'text/plain; charset=utf-8'
@@ -497,7 +544,7 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
         elif p.startswith('/photo/'):   # photo wall pictures: <cdn>/<code> and <cdn>/thumb/<code> (game builds both)
             import base64, re
             m = re.fullmatch(r'/photo/(?:thumb/)?(\d+)(?:\.\w+)?', p)
-            f = os.path.join(HERE, 'save', 'photos', f'{m.group(1)}.b64') if m else ''
+            f = os.path.join(paths.SAVE, 'photos', f'{m.group(1)}.b64') if m else ''
             if f and os.path.exists(f):
                 out = base64.b64decode(open(f).read() or '')
                 ctype = 'image/png' if out[:4] == b'\x89PNG' else 'image/jpeg'
@@ -546,7 +593,7 @@ def decode_token(tok):
 
 
 # ------------------------------------------------------------------ account passwords
-PW_FILE = os.path.join(HERE, 'save', 'accounts', '_passwords.json')
+PW_FILE = os.path.join(paths.ACCOUNTS, '_passwords.json')
 
 
 def _pw_load():
@@ -574,6 +621,7 @@ def set_password(uid, pw):
 def check_password(uid, pw):
     """True if right. An account made before passwords existed takes the first password used as its own."""
     import hmac
+    paths.seed_account(uid)   # second instance: password and save copied from the main server once
     rec = _pw_load().get(uid)
     if not rec:
         set_password(uid, pw)
@@ -582,6 +630,7 @@ def check_password(uid, pw):
 
 
 def has_password(uid):
+    paths.seed_account(uid)
     return uid in _pw_load()
 
 
@@ -595,7 +644,7 @@ class Server:
         # uid -> (key from the login window, expiry). 10 minutes to log in with it; once used it stays valid for a day
         # so the game can reconnect by itself (e.g. after the server restarts). Kept on disk across restarts.
         self.login_keys = {}
-        self.keys_path = os.path.join(HERE, 'save', 'login_keys.json')
+        self.keys_path = os.path.join(paths.SAVE, 'login_keys.json')
         try:
             self.login_keys = {k: tuple(v) for k, v in json.load(open(self.keys_path, encoding='utf-8')).items()
                                if v[1] > time.time()}
@@ -619,7 +668,7 @@ class Server:
     def player_by_id(self, pid):
         if pid in self.sessions:
             return self.sessions[pid].p
-        path = os.path.join(HERE, 'save', 'accounts', f'{pid}.json')
+        path = os.path.join(paths.ACCOUNTS, f'{pid}.json')
         if os.path.exists(path):
             return Player(self.d, json.load(open(path, encoding='utf-8')), path)
         return None
@@ -628,7 +677,7 @@ class Server:
         return self.player_by_id(label)  # labels are player ids on Rozefield
 
     def all_player_ids(self):
-        d = os.path.join(HERE, 'save', 'accounts')
+        d = paths.ACCOUNTS
         return [int(f[:-5]) for f in os.listdir(d) if f[:-5].isdigit()] if os.path.isdir(d) else []
 
     def is_online(self, pid):
@@ -839,7 +888,7 @@ class Session:
                 self.server.save_login_keys()
             from game.player import _registry
             bpid = _registry()['by_uid'].get(uid)
-            bf = os.path.join(HERE, 'save', 'accounts', f'{bpid}.json')
+            bf = os.path.join(paths.ACCOUNTS, f'{bpid}.json')
             if bpid and os.path.exists(bf) and json.load(open(bf, encoding='utf-8')).get('banned'):
                 log.warning('login refused for %s (banned)', uid)
                 self._send('VerifyLoginTokenRsp', {'status': 'StatusCode_FAIL'}, h.packet_id)
@@ -875,6 +924,10 @@ class Session:
 async def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--save', default=None, help='(unused, accounts live in save/accounts)')
+    ap.add_argument('--instance', default='', help='run a second server from this folder with its own save_/patch_/dlc_/logs_<name> folders (game/paths.py)')
+    ap.add_argument('--patch-dir', default='', help='client resource patch folder (default: patch/ or patch_<instance>/)')
+    ap.add_argument('--dlc-dir', default='', help='DLC packs folder (default: dlc/ or dlc_<instance>/)')
+    ap.add_argument('--packs-dir', default='', help='a folder of extra content packs for this server only (loaded after packs/)')
     ap.add_argument('--public-ip', default='auto',
                     help='address clients are told to use; auto = the address each client reached this server on')
     ap.add_argument('--bind', default='0.0.0.0')
@@ -899,7 +952,7 @@ async def main():
             st.reconfigure(encoding='utf-8', errors='replace')
         except Exception:
             pass
-    os.makedirs(os.path.join(HERE, 'logs'), exist_ok=True)
+    os.makedirs(paths.LOGS, exist_ok=True)
     class _DailyLogHandler(logging.FileHandler):
         def __init__(self, log_dir):
             self._dir = log_dir
@@ -915,15 +968,15 @@ async def main():
             super().emit(record)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', datefmt='%H:%M:%S',
                         handlers=[logging.StreamHandler(sys.stdout),
-                                  _DailyLogHandler(os.path.join(HERE, 'logs'))])
+                                  _DailyLogHandler(paths.LOGS)])
     from game import admin
     admin.RING.setFormatter(logging.Formatter('%(asctime)s %(message)s', '%H:%M:%S'))
     logging.getLogger().addHandler(admin.RING)
     from game import hostdata
     hostdata.apply_incoming(log.info)   # a server export imported from the panel switches in here
     try:   # the panel finds a server left running from an earlier start by this file
-        os.makedirs(os.path.join(HERE, 'save'), exist_ok=True)
-        pidf = os.path.join(HERE, 'save', 'server.pid')
+        os.makedirs(paths.SAVE, exist_ok=True)
+        pidf = os.path.join(paths.SAVE, 'server.pid')
         open(pidf, 'w').write(str(os.getpid()))
         import atexit
         atexit.register(lambda: os.path.exists(pidf) and open(pidf).read().strip() == str(os.getpid()) and os.remove(pidf))

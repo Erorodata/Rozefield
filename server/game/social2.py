@@ -11,10 +11,11 @@ import os
 import random
 import threading
 import time
+from game import paths
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PHOTO_DIR = os.path.join(HERE, 'save', 'photos')
+PHOTO_DIR = os.path.join(paths.SAVE, 'photos')
 SIZE = 15
 TURN = 60          # seconds per move
 _lock = threading.Lock()

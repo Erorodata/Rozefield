@@ -13,6 +13,7 @@ below the real requests, until the game closes (they live on the session, never 
 import json
 import os
 import time
+from game import paths
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 
@@ -30,7 +31,7 @@ def edit(server, pid, fn):
         p = server.sessions[pid].p
         fn(p.s); p.dirty = True
         return True
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save', 'accounts', f'{pid}.json')
+    path = os.path.join(paths.ACCOUNTS, f'{pid}.json')
     if not os.path.exists(path):
         return False
     st = json.load(open(path, encoding='utf-8'))

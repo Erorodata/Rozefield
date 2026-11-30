@@ -50,3 +50,10 @@ server/out.txt
 server/data
 server/data-merged
 server/logs/
+
+# second server instances (--instance <name>)
+server/save_*/
+server/patch_*/
+server/logs_*/
+server/dlc_*/
+server/logs/

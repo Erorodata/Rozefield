@@ -9,6 +9,7 @@ import importlib.util
 import json
 import logging
 import os
+from game import paths
 
 log = logging.getLogger('rozefield')
 
@@ -19,7 +20,7 @@ _EXP_HOOKS = []      # list of fn(player) -> bool
 
 def load_all(server_dir, H, pack, scene_player):
     """Discover and register all enabled DLC packs under <server_dir>/dlc/."""
-    dlc_root = os.path.join(server_dir, 'dlc')
+    dlc_root = paths.DLC
     if not os.path.isdir(dlc_root):
         return
     api = {

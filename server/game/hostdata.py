@@ -9,9 +9,10 @@ import shutil
 import threading
 import time
 import zipfile
+from game import paths
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAVE = os.path.join(HERE, 'save')
+SAVE = paths.SAVE
 ACC = os.path.join(SAVE, 'accounts')
 IMPORTS = os.path.join(SAVE, 'imports.json')
 INCOMING = os.path.join(HERE, 'save_incoming')

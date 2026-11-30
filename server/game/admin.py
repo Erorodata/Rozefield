@@ -11,10 +11,11 @@ import logging
 import os
 import secrets
 import time
+from game import paths
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ACC = os.path.join(HERE, 'save', 'accounts')
-TOKEN_FILE = os.path.join(HERE, 'save', 'admin_token.txt')
+ACC = paths.ACCOUNTS
+TOKEN_FILE = os.path.join(paths.SAVE, 'admin_token.txt')
 OK = 'StatusCode_OK'
 
 
@@ -322,7 +323,7 @@ def _delete(server, pid, uid, log):
         server.sessions[pid].w.close()
         return 'ERR|They were online, so they have been kicked. Press Delete again in a few seconds.'
     st = json.load(open(path, encoding='utf-8'))
-    gone = os.path.join(HERE, 'save', 'deleted'); os.makedirs(gone, exist_ok=True)
+    gone = os.path.join(paths.SAVE, 'deleted'); os.makedirs(gone, exist_ok=True)
     with _lock:
         reg = _registry()
         for u, p in list(reg['by_uid'].items()):
@@ -343,7 +344,7 @@ def _delete(server, pid, uid, log):
 
 
 def _deleted_dir():
-    d = os.path.join(HERE, 'save', 'deleted')
+    d = os.path.join(paths.SAVE, 'deleted')
     os.makedirs(d, exist_ok=True)
     return d
 
