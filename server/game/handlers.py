@@ -944,6 +944,15 @@ def gacha_info(ctx, gid):
     return {'gachaId': gid, 'gachaTimes': st['times'], 'guarantee': SSR_PITY - st['since_ssr']}
 
 
+def banner_salvager(d, r):
+    """The salvager a banner really features: the one in its guaranteed pool (the pool is what pulls use and it
+    matches the banner's name and art). CharacterID1 is wrong on 9 China-only rows (an official data mistake:
+    e.g. 203014 'Weather Child' pulls Cheng CC but CharacterID1 says Lolomay)."""
+    pool = d.row('gacha', 'RewardPool', r.get('BigGuaranteePoolID')) or {}
+    cards = [x.get('ItemID') for x in pool.get('Items', []) if d.item_tag(x.get('ItemID') or 0) == 'EBagItemTag_Card']
+    return cards[0] if len(cards) == 1 else r.get('CharacterID1')
+
+
 def permanent_banners(d):
     """Banner ids for qol.json permanent_banners: every banner, but a salvager featured on several (reruns,
     China-only copies) keeps only one: the Global one, else the first run."""
@@ -957,7 +966,7 @@ def permanent_banners(d):
             continue
         # a rerun (or a China-only copy) repeats a banner already listed: same salvager, same name or same art
         art = ((d.row('ui', 'UIGachaIcon', r.get('IconID')) or {}).get('AssetFullName') or [None])[0]
-        keys = {('char', r.get('CharacterID1')), ('text', r.get('TextID')), ('art', art)}
+        keys = {('char', banner_salvager(d, r)), ('text', r.get('TextID')), ('art', art)}
         keys = {k for k in keys if k[1]}
         if cfg.get('one_per_character', True) and keys & seen:
             continue
