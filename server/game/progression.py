@@ -44,7 +44,7 @@ def aidx(d):
         for row in d.table('character', 'CharacterAchieve').values():   # character badge achievements count the same way
             for it in row.get('AchieveInfo', []):
                 reward.setdefault(it['AchieveID'], None)
-        badge_aids, key_aids = [], set()
+        badge_aids, key_aids, key_boxes = [], set(), {}
         for row in d.table('moonstone', 'StoneRewardQuestData').values():   # Laplace Tree / Star Sigil achievements
             for it in row.get('StoneRewardQuestDataGroupInfo', []):
                 aid = it.get('AchieveConditionID')
@@ -55,6 +55,7 @@ def aidx(d):
             for it in row.get('StoneUnlockDataGroupInfo', []):
                 for aid in it.get('UnlockAchieveID') or []:
                     key_aids.add(aid)
+                    key_boxes.setdefault(aid, []).append((row.get('ID'), it.get('BoxID')))
                     if aid not in badge_aids:
                         reward.setdefault(aid, None)
                         badge_aids.append(aid)
@@ -62,7 +63,8 @@ def aidx(d):
             t = (ach.get(aid) or {}).get('NewAchieveCondition')
             by_type.setdefault(t, []).append(aid)
         _AIDX[id(d)] = {'groups': groups, 'reward': reward, 'group_reward': group_reward,
-                        'by_type': by_type, 'ach': ach, 'badge_aids': badge_aids, 'key_aids': key_aids}
+                        'by_type': by_type, 'ach': ach, 'badge_aids': badge_aids, 'key_aids': key_aids,
+                        'key_boxes': key_boxes}
     return _AIDX[id(d)]
 
 
@@ -126,6 +128,8 @@ def badge_achieves(p):
     world = p.s.get('world') or {}
     # Map AchieveCondition -> ECollectionType for per-scene collectible counts
     cond_to_ctype = {91: 1, 98: 2, 94: 3, 93: 4, 100: 5, 92: 6, 97: 7, 95: 8}
+    rec = ((p.s.get('records') or {}).get('AbilityBadgeListReq') or {}).get('{}') or {}
+    active = {pg.get('page'): set(pg.get('activeBoxIds') or []) for pg in rec.get('abilityBadgePages', [])}
     out = []
     for aid in ix['badge_aids']:
         cfg = ix['ach'].get(aid) or {}
@@ -156,7 +160,11 @@ def badge_achieves(p):
                 a['count'][str(aid)] = cur
                 p.dirty = True
         if aid in ix['key_aids'] and cur < need:
-            continue   # Atlas key unlocks are only sent once met (the prologue opens page 1 box 31 before level 5)
+            # A box the player already activated keeps its key: the prologue opens page 1 box 31 (Double Jump)
+            # before level 5, and accounts that did so on an older build must not lose the box (and Double Jump)
+            if any(b in active.get(pg, ()) for pg, b in ix['key_boxes'].get(aid, [])):
+                out.append({'achieveId': aid, 'count': str(need)})
+            continue   # otherwise Atlas key unlocks are only sent once met
         if cur > 0:
             out.append({'achieveId': aid, 'count': str(cur)})
     return out

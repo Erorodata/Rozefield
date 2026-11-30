@@ -210,7 +210,7 @@ class Player:
             quests.accept(self, q)
         # Clear pending mid-session notices created during initial account setup;
         # PlayerMainDataRsp delivers full unlockFunctions/quests on login.
-        for k in ('_new_unlocks', '_new_expressions', '_exp_changed', '_qchanged', '_qpack', '_achanged'):
+        for k in ('_new_unlocks', '_new_expressions', '_exp_changed', '_qchanged', '_qpack', '_achanged', '_appearance_changed'):
             self.__dict__.pop(k, None)
 
     def save(self):
@@ -274,6 +274,18 @@ class Player:
             if not ap.get(field):
                 ap[field] = int(inst_id)
                 self.dirty = True
+                # the client only learns of it by CharacterAppearanceUpdateNotice (sent by quests.flush after the PackNotice)
+                self.__dict__.setdefault('_appearance_changed', {})[field] = int(inst_id)
+
+    def _shared_tools(self):
+        """Life tools a new character starts with: official accounts carry the same tools on every character."""
+        out = {}
+        for ch in self.s.get('characters', {}).values():
+            for field in self._LIFE_TOOL_AP_FIELD.values():
+                v = (ch.get('characterAppearance') or {}).get(field)
+                if v and field not in out and str(v) in self.s.get('weapons', {}):
+                    out[field] = v
+        return out
 
     def sync_all_umbrella_tools(self):
         any_ch = False
@@ -564,7 +576,7 @@ class Player:
               'outfitPresets': [{'presetIndex': i, 'hair': c.get('HairID', 0), 'clothes': c.get('ClothID', 0),
                                  'hat': c.get('HatID', 0), 'ornament': orns[0] if orns else 0, 'outfitHideInfo': {}}
                                 for i in range(3)],
-              'characterAppearance': {}, 'characterSkillList': []}
+              'characterAppearance': self._shared_tools(), 'characterSkillList': []}
         for f in self._char_default_outfits(c):
             if f:
                 # QOL: slot 0 stays original outfit colors (selectable, protected from dyeing); slot 1 is unlocked for custom dye

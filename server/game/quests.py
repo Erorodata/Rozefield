@@ -414,7 +414,7 @@ def login(p):
         if q.get('status') == IN_PROGRESS and q.get('questId'):
             _check_state_conditions(p, q)
     p.__dict__.pop('_qchanged', None)   # main data carries everything at login
-    for k in ('_exp_changed', '_new_expressions', '_new_unlocks', '_prof_changed'):
+    for k in ('_exp_changed', '_new_expressions', '_new_unlocks', '_prof_changed', '_appearance_changed'):
         p.__dict__.pop(k, None)
     p.__dict__.pop('_achanged', None)
 
@@ -444,6 +444,9 @@ def flush(ctx):
     pk = p.__dict__.pop('_qpack', None)
     if pk:
         ctx.push('PackNotice', {'status': 'StatusCode_OK', 'items': pk})
+    ap = p.__dict__.pop('_appearance_changed', None)
+    if ap:   # a new life tool went into empty tool slots: show it on the Tools bar now, not after the next login
+        ctx.push('CharacterAppearanceUpdateNotice', {'status': 'StatusCode_OK', 'appearance': ap})
     ach = p.__dict__.pop('_achanged', None)
     if ach:
         ctx.push('AchieveNotice', {'status': 'StatusCode_OK', 'achieves': ach})

@@ -1358,7 +1358,7 @@ static int line_matches(const wchar_t *l) {
     switch (g_filter) {
     case 1: return wcsstr(l, L"login") || wcsstr(l, L"gate connection") || wcsstr(l, L"logged in") || wcsstr(l, L"imported");
     case 2: return wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror");
-    case 3: return wcsstr(l, L"[bug]") != NULL;
+    case 3: return wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]");
     case 4: return wcsstr(l, L"[chat]") != NULL;
     case 5: return wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]");
     case 6: return wcsstr(l, L"HTTP ") != NULL;
@@ -1374,7 +1374,7 @@ static int line_matches(const wchar_t *l) {
 /* colour by kind: errors red, admin green, logins yellow, a player's own lines blue */
 enum { K_OTHER, K_ERR, K_ADMIN, K_LOGIN, K_PLAYER, K_BUG };
 static int line_kind(const wchar_t *l) {
-    if (wcsstr(l, L"[bug]")) return K_BUG;
+    if (wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]")) return K_BUG;
     if (wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror")) return K_ERR;
     if (wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]")) return K_ADMIN;
     if (wcsstr(l, L" HTTP ")) return wcsstr(l, L"/rozefield/login") || wcsstr(l, L"/rozefield/register") ? K_LOGIN : K_OTHER;
@@ -1773,7 +1773,7 @@ static void click(int b) {
     case B_BUGS:   /* players send these with /bug in chat */
         snprintf(p, sizeof p, "%ssave\\bug_reports.log", g_dir);
         if (GetFileAttributesA(p) == INVALID_FILE_ATTRIBUTES)
-            MessageBoxW(g_win, L"No bug reports yet.\n\nPlayers send one by typing  /bug <what happened>  in any chat. Reports show in the live log (Bugs filter) and are kept in save\\bug_reports.log.", APPNAME, MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(g_win, L"No bug reports yet.\n\nPlayers send one by typing  /bug <what happened>  or  /feature <idea>  in any chat. Reports show in the live log (Bugs filter) and are kept in save\\bug_reports.log.", APPNAME, MB_OK | MB_ICONINFORMATION);
         else ShellExecuteA(NULL, "open", p, NULL, NULL, SW_SHOWNORMAL);
         break;
     default:

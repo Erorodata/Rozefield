@@ -516,7 +516,9 @@ def register(H, pack, scene_player):
             first = not r.get('isWin')
             r['isWin'] = True
             r['state'] = 'Finish'                              # official (2026-11-27 capture): client waits for state='Finish'
-            rsp['dynamicTreasureBoxBaseInfo'] = dyn_box(ctx, box_id=2002)   # official capture: boxId 2002 present box
+            # Riddle table: RewardPoolID first clear (2001, red present), RepeatRewardPoolID after (2002, green present)
+            rcfg = p.d.row('riddle', 'Riddle', rid) or {}
+            rsp['dynamicTreasureBoxBaseInfo'] = dyn_box(ctx, box_id=int((rcfg.get('RewardPoolID') if first else rcfg.get('RepeatRewardPoolID')) or (2001 if first else 2002)))
             if first:
                 from game.progression import ach_event
                 ach_event(p, 'Riddle0')
@@ -541,7 +543,9 @@ def register(H, pack, scene_player):
             c['star'] = max(int(c.get('star', 0) or 0), 3)
             if req.get('use_time') and (not c.get('useTime') or req['use_time'] < c['useTime']):
                 c['useTime'] = req['use_time']
-            rsp['dynamicTreasureBoxBaseInfo'] = dyn_box(ctx, box_id=2002)   # official capture: boxId 2002 on finish
+            # first clear: red present (box 2001), repeats: green (2002), as riddles (Riddle RewardPoolID / RepeatRewardPoolID).
+            # Build 51 used 2002 for every finish (not from a capture); players remember red for a first clear
+            rsp['dynamicTreasureBoxBaseInfo'] = dyn_box(ctx, box_id=2001 if first else 2002)
             if first:
                 from game.progression import ach_event
                 ach_event(p, 'Challenge12', cid)

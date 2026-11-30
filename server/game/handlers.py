@@ -418,12 +418,13 @@ def sit(ctx, req):
 
 
 # ============================================================ chat
-def bug_report(ctx, report):
-    """One line per report: in the server log ([bug], the panel's Bugs filter) and in save/bug_reports.log."""
+def bug_report(ctx, report, kind='bug'):
+    """One line per report (/bug or /feature): in the server log ([bug] / [feature], the panel's Bugs filter)
+    and in save/bug_reports.log."""
     import logging, os
     s = ctx.p.s
     where = f"scene {s.get('scene_id', '?')}, channel {s.get('channel_label', s.get('channel_id', '?'))}"
-    line = f"[bug] {s['name']} (UID {s.get('player_label', s.get('player_id'))}, Lv {s.get('level', 1)}, {where}): {report}"
+    line = f"[{kind}] {s['name']} (UID {s.get('player_label', s.get('player_id'))}, Lv {s.get('level', 1)}, {where}): {report}"
     logging.getLogger('rozefield').info(line)
     try:
         d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'save')
@@ -444,11 +445,12 @@ def chat(ctx, req):
     # Bug report: "/bug <what happened>" in any chat goes to the server owner (panel Bugs filter, save/bug_reports.log),
     # not to other players. Rozefield addition (official had an in-game feedback form, which needs the official service)
     low = text.strip().lower()
-    if low.startswith('/bug') and (len(low) == 4 or low[4] in ' :'):
-        report = text.strip()[4:].lstrip(' :').strip()
-        if report:
-            bug_report(ctx, report)
-        return
+    for cmd, kind in (('/features', 'feature'), ('/feature', 'feature'), ('/bug', 'bug')):
+        if low.startswith(cmd) and (len(low) == len(cmd) or low[len(cmd)] in ' :'):
+            report = text.strip()[len(cmd):].lstrip(' :').strip()
+            if report:
+                bug_report(ctx, report, kind)
+            return
     # Snakes & Ladders plaza minigame commands (/sl ...) are open to all players
     if text.strip().lower().startswith('/sl'):
         from game import snakes_ladders

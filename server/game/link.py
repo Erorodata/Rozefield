@@ -57,6 +57,8 @@ def handler(http_handle, gate_handle):
                         if not b:
                             break
                         r2.feed_data(b)
+                except (ConnectionError, OSError):
+                    pass   # the player closed the game or lost the connection
                 finally:
                     r2.feed_eof()
             asyncio.ensure_future(feed())
@@ -65,7 +67,10 @@ def handler(http_handle, gate_handle):
         h = gate_handle if kind == 'gate' else http_handle
         if h is None:
             writer.close(); return
-        await h(r2, writer)
+        try:
+            await h(r2, writer)
+        except (ConnectionError, OSError):
+            pass   # connection dropped mid-session: the handler's own cleanup already ran
     return handle
 
 
