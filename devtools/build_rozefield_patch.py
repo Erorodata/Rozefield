@@ -51,18 +51,37 @@ SCENE_DISABLE_GROUPS = ('活动家具', '包围盒v1')
 
 
 def patch_home_scene(src_bytes):
+    """Switch off each group and every direct child of it. The game turns the 活动家具 group back on at runtime
+    in public channels, so switching off the group alone is not enough: children that are off stay off."""
     env = UnityPy.load(src_bytes)
     changed = {}
+    gos, trs = {}, {}
     for o in env.objects:
         if o.type.name == 'GameObject':
-            g = o.read()
-            if g.m_Name in SCENE_DISABLE_GROUPS:
-                if g.m_IsActive:
-                    g.m_IsActive = False
-                    g.save()
-                    changed[g.m_Name] = changed.get(g.m_Name, 0) + 1
-                else:
-                    changed.setdefault(g.m_Name, 0)
+            gos[o.path_id] = o
+        elif o.type.name == 'Transform':
+            trs[o.path_id] = o.read()
+    go_of = {pid: t.m_GameObject.path_id for pid, t in trs.items()}
+    reads = {pid: o.read() for pid, o in gos.items()}
+    groups = {}   # transform id -> group name
+    for pid, t in trs.items():
+        g = reads.get(go_of[pid])
+        if g is not None and g.m_Name in SCENE_DISABLE_GROUPS:
+            groups[pid] = g.m_Name
+    targets = {}
+    for pid, name in groups.items():
+        targets[go_of[pid]] = name
+    for pid, t in trs.items():
+        fa = t.m_Father.path_id if t.m_Father else 0
+        if fa in groups:
+            targets[go_of[pid]] = groups[fa]
+    for gid, name in targets.items():
+        g = reads[gid]
+        changed.setdefault(name, 0)
+        if g.m_IsActive:
+            g.m_IsActive = False
+            g.save()
+            changed[name] += 1
     return env.file.save(packer='lz4'), changed
 
 
@@ -320,7 +339,7 @@ def apply_remove_outfit_gender(g):
 
 def plaza_stage(g):
     """Plaza stage (qol.json plaza_stage): every event stage's dates removed (default stage), then the chosen
-    SceneTheme row gets a permanent date window, so the game shows it (it picks the last row whose window holds today)."""
+    SceneTheme row gets a permanent date window, so the game shows it (it picks a row whose window holds today; windows never overlap)."""
     import datetime
     n = clear_event_themes(g)
     cfg = QOL.get('plaza_stage') or {}
@@ -328,10 +347,17 @@ def plaza_stage(g):
     by_id = {int(r.get('ID', 0)): r for r in rows}
     out = [f'{n} off']
     tid = cfg.get('theme_id')
-    if tid and int(tid) in by_id:
-        by_id[int(tid)]['OpeningTime'], by_id[int(tid)]['ClosingTime'] = '2000-01-01 00:00:00', '2099-12-31 23:59:59'
-        out.append(f'stage {tid} on')
     rot = cfg.get('rotation') or {}
+    if tid and int(tid) in by_id:
+        # windows never overlap, so the stage is the same whichever matching row the game takes (first or last):
+        # with a rotation, the chosen stage starts when the rotation ends
+        opening = '2000-01-01 00:00:00'
+        if rot.get('enabled') and rot.get('themes'):
+            import datetime as _dt
+            st = _dt.datetime.strptime(rot['start'], '%Y-%m-%d %H:%M:%S')
+            opening = (st + _dt.timedelta(days=int(rot.get('days', 1)))).strftime('%Y-%m-%d %H:%M:%S')
+        by_id[int(tid)]['OpeningTime'], by_id[int(tid)]['ClosingTime'] = opening, '2099-12-31 23:59:59'
+        out.append(f'stage {tid} on from {opening}')
     if rot.get('enabled') and rot.get('themes'):
         fmt = '%Y-%m-%d %H:%M:%S'
         t = datetime.datetime.strptime(rot['start'], fmt)

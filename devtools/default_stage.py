@@ -1,7 +1,7 @@
 """Rozefield: the plaza always shows the default stage (no seasonal event decoration).
 
 The client picks the plaza stage itself (SceneHomeController.InitSceneTheme): it skips SceneTheme ID 1 (default),
-and uses the last row whose OpeningTime..ClosingTime holds the current date; rows without dates are skipped.
+and uses the first row whose OpeningTime..ClosingTime holds the current date (seen in game, build 115); rows without dates are skipped.
 Clearing the dates of every event row means none ever matches, so the default stage stays.
 
     py tools\\default_stage.py <pbstaticconfigure.bundle>          (patches the bundle in place)
