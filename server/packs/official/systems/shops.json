@@ -120,6 +120,13 @@
      "BuyMaxCount": 1
     }
    ]
-  }
+  },
+  "shop_tabs": [
+   {
+    "ID": 18200,
+    "UIIndex": 10,
+    "_about": "Camellia Moon Memories Shop (China): Wish Stones (125); Friendship's Weight 4645001 for 100, limit 1, plus 7 more items. Global sent Friendship's Weight by mail; China sold it here. Not opened by any global screen, so it becomes a Shop tab after ROTA Point."
+   }
+  ]
  }
 }

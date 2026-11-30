@@ -117,8 +117,7 @@ Status: **Fixed** = fixed and confirmed in game · **Fixed, retest** = fixed on 
 | 85 | Monsters in dungeons hardly ever drop loot | Official (caps): dungeon kills drop gear / materials into temp storage, normal 16 of 215, elite 14 of 37, boss 16 of 24; ours only for the 2 monsters with a RewardPoolID | Needs a drop table from the captures | Open, next |
 | 86 | No rain | Official: weather is server-driven (SceneData weatherType, SceneWeatherChangeNotice, forecast) | Needs a rain schedule (design to confirm) | Open, next |
 
-| 87 | Phone cases show a question mark | The game has pictures for only 2 of the 31 cases (7006, 7012); 18 more have a 3D model but no picture, 11 (7020-7030) are empty entries. Checked every client copy on the host PC and the latest official update: same 2 pictures, no China assets | No picture available. Options: make pictures from the cases' own textures, or keep the empty ones out of rewards | Open, needs decision |
-| 88 | Friendship's Weight (back pendant you can sit on, 4645001) cannot be obtained | Global sent it by mail. The tables also hold the China shop "Camellia Moon Memories Shop" (18200, Wish Stones): Friendship's Weight for 100 Wish Stones, limit 1, with 7 other items; no screen in the global client opens that shop. Sewing it needs owning one first | Proposed: make shop 18200 reachable | Open, needs decision |
+| 88 | Friendship's Weight (back pendant you can sit on, 4645001) cannot be obtained | Global sent it by mail. The tables also hold the China shop "Camellia Moon Memories Shop" (18200, Wish Stones): Friendship's Weight for 100 Wish Stones, limit 1, with 7 other items; no screen in the global client opens that shop. Sewing it needs owning one first | The shop is a Shop screen tab after ROTA Point, China prices (patch); the server already sold from it (Build 124) | Fixed, retest: rebuild the patch, Shop > Camellia Moon Memories Shop |
 | 89 | Penguin Costume missing from the Toy Costume shop | Pool 807 is in the tables but shop 800 has no slot 7 | Slot 7 added in the server and the patch (Build 123) | Fixed, retest: rebuild the patch, open Shop > Toy Costume |
 | 90 | No fireworks or meteor shower | Official fireworks are server-driven (24 Nov sample); the meteor shower belongs to the Ferris Wheel event stages | Nightly fireworks (Build 123). Meteor shower: look when Ferris Wheel day 9 is in the plaza rotation | Fireworks fixed, retest at 21:25; meteor shower open |
 | 91 | Only one Wishing Tree open | Each tree opened only on its own dates | All 65 trees open (Build 123) | Fixed, retest: rebuild the patch |
@@ -126,5 +125,14 @@ Status: **Fixed** = fixed and confirmed in game · **Fixed, retest** = fixed on 
 | 93 | Season out of step with official? | The game takes the season from the server date by weekday; insect and gathering rewards match the official capture's day | Nothing to fix | Approved 2026-12-01 |
 | 94 | Quest tracker shows two "(Optional)" steps instead of one main step | Quest 100053 has two condition sets: defeat the creatures or help the researchers; either finishes it | As official | Closed (official behaviour) |
 | 95 | Items already bought on a new account | The account is the GM test account (all outfits granted); every "Sold Out" item checked is owned, unowned items can be bought | Nothing to fix | Closed (not a bug) |
+
+## Official game issues
+
+Problems in the official game itself (client or official data), not caused by Rozefield. Kept for the record; fixed only where an asset or official answer exists.
+
+| # | Issue | Cause | Status |
+|---|---|---|---|
+| 87 | Phone cases show a question mark | The official client has pictures for only 2 of the 31 cases (7006, 7012); 18 more have a 3D model but no picture, 11 (7020-7030) are empty entries. Every client copy checked and the latest official update have the same 2 pictures; no China pictures either | Official game issue |
+
 All storylines still need a full pass; see [STORY_CHECKLIST.md](STORY_CHECKLIST.md).
 Values still estimated (no official answer recorded) are listed in [OFFICIAL_CAPTURE_CHECKLIST.md](OFFICIAL_CAPTURE_CHECKLIST.md).

@@ -9,7 +9,7 @@ Applies Rozefield's client-side resource tweaks to copies of the two patched bun
      - scene.bytes: clears seasonal event theme dates (default stage).
      - shop.bytes: applies packs/official/systems/shops.json (removes rod from Sherry 15000, adds all 10 rods + 3 Feline Token pools to Chang 16000).
      - teamgameplay.bytes: sets Co-op PlayerMin to packs/official/systems/coop.json min_players (2).
-    - shop.bytes: shops.json `restore` (official slots missing from the grids, always: Toy Costume slot 7 Penguin Costume).
+    - shop.bytes: shops.json `restore` (always): Toy Costume slot 7 Penguin Costume; Camellia Moon Memories Shop (18200) as a Shop tab.
     - npc.bytes: world.json event_dungeons.npcs opened (seasonal event dungeon characters).
     - blessingtree.bytes: qol.json wishing_trees_open (every Wishing Tree open).
 
@@ -150,6 +150,24 @@ def apply_shop_overrides(g, shops_cfg):
         existing_pools.add(pid)
         added_pools += 1
     return {'removed_grids': removed, 'added_grids': added_grids, 'added_pools': added_pools}
+
+
+def apply_shop_tabs(g, tabs):
+    """Shops the global client never opens, made Shop screen tabs (shops.json restore.shop_tabs): a `Shop` row
+    plus the shop's UIIndex (tab order). The shop's own Info, Grid and Pools are already in the tables."""
+    rows = g.setdefault('Shop', {}).setdefault('datas', [])
+    have = {int(r.get('ID', 0)) for r in rows}
+    info = {int(r.get('ID', 0)): r for r in g.get('Info', {}).get('datas', [])}
+    n = 0
+    for t in tabs:
+        sid = int(t['ID'])
+        if sid not in info:
+            continue
+        if sid not in have:
+            rows.append({'ID': sid}); have.add(sid); n += 1
+        if t.get('UIIndex'):
+            info[sid]['UIIndex'] = int(t['UIIndex'])
+    return n
 
 
 def apply_coop_min_players(g, min_players):
@@ -439,6 +457,7 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
     if 'shop.bytes' in by_base:
         def shops_fn(g):
             out = {'restored': apply_shop_overrides(g, shops_cfg.get('restore') or {})}   # official slots, always
+            out['tabs'] = apply_shop_tabs(g, (shops_cfg.get('restore') or {}).get('shop_tabs') or [])
             if qol_on('shop_rods_in_chang'):
                 out['rods'] = apply_shop_overrides(g, shops_cfg)
             return out
@@ -561,6 +580,7 @@ def build_patch(patch_dir, new_version='2026-11-28-07-45-00-rz-park'):
         'Chang store fishing rods & Sherry cleanup (shop config)',
         'Co-op min players 2 (teamgameplay config)',
         'Penguin Costume in Toy Costume shop (shop config)',
+        'Camellia Moon Memories Shop tab (shop config)',
         'event dungeon characters open (npc config)',
         'all Wishing Trees open (blessingtree config)',
         'Umbrella Tool in temporary Shovel slot 22 (weapon + item config)',
