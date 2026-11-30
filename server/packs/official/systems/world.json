@@ -1596,5 +1596,33 @@
   "52": 1002,
   "53": 1003,
   "99": 9999
+ },
+ "event_dungeons": {
+  "_about": "Seasonal event dungeons. Official: each is entered through an event character in its themed plaza, open only during that event. The client patch opens these characters (npcs); the server allows a dungeon only while the plaza rotation (qol.json plaza_stage.rotation) shows its theme. Dungeons not listed here are not gated.",
+  "npcs": [
+   10211,
+   10212,
+   10221,
+   10222,
+   10223,
+   10231,
+   10232,
+   10233,
+   10271,
+   10281
+  ],
+  "dungeon_theme": {
+   "9600102": 57,
+   "9600106": 3,
+   "9600105": 12,
+   "9600109": 12,
+   "9600110": 23,
+   "9600103": 11,
+   "9600104": 11,
+   "9600107": 11,
+   "9600108": 11
+  },
+  "npc_open": "2000-01-01 00:00:00",
+  "npc_close": "2099-12-31 23:59:59"
  }
 }

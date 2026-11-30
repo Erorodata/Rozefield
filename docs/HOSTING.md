@@ -14,9 +14,10 @@
 |---|---|
 | Window | Resize from any edge or corner, maximize (button or double-click the top bar), Windows Snap; size and place are remembered |
 | Theme | Top bar button: Auto (follows Windows), Light, Dark |
-| Players | Find by name or UID; choose a player to see their level, status and traffic, and the 12 actions (password, rename, GM, mail, chat log, kick, ban, mute, old ID, new ID, delete) |
+| Players | Find by name or UID; choose a player to see their level, status and traffic, and the 13 actions (password, rename, GM, mail, chat log, re-check account, kick, ban, mute, old ID, new ID, delete) |
 | Live log | Filters: All, Logins, Errors, Bugs, Chat, Admin, HTTP, Player (the chosen player's lines); search box |
 | Bug reports | Players type `/bug <what happened>` (or `/feature <idea>`) in any chat. Other players don't see it; it shows in the live log (Bugs filter, purple) and is kept in `save/bug_reports.log` with the player, UID, level, map and channel. Tools > Bug reports opens the file |
+| Account repairs | If a player lost something to an older bug (an ability, a tool on the Tools bar), they type `/fixme` in any chat, or you choose them and press **Re-check account**. The same checks run at every login. Each change shows in the live log as `[repair]` (Bugs filter). |
 | Footer | Traffic now, today and downloads, with a 10-minute graph |
 
 ## Players from anywhere (router port forward)

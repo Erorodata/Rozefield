@@ -8,6 +8,7 @@ Rewards: Dungeon.RewardID (story dungeons, reward pool) or ManualShowReward[Show
 the items the dungeon screen shows, ShowNum each). Resource dungeons cost ItemID/ItemNum (vitality, item 10),
 charged when the reward is paid. Vitality regenerates 1 per Player_Recover_Vitality_Second up to the max.
 """
+import logging
 import random
 import time
 
@@ -15,6 +16,30 @@ from game import quests as Q
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 VITALITY = 10
+
+
+def plaza_theme(now=None):
+    """Plaza stage theme showing now, from the client patch's rotation (qol.json plaza_stage.rotation: slots of
+    `minutes` from `start`, cycling `themes`, for `days`). None outside the rotation or with it off."""
+    from game import packs as _pk
+    rot = (_pk.qol('plaza_stage', 'rotation') or {})
+    if not (rot.get('enabled') and rot.get('themes')):
+        return None
+    try:
+        start = time.mktime(time.strptime(rot['start'], '%Y-%m-%d %H:%M:%S'))
+    except (KeyError, ValueError):
+        return None
+    t = (now or time.time()) - start
+    if t < 0 or t >= int(rot.get('days', 1)) * 86400:
+        return None
+    return int(rot['themes'][int(t // (int(rot.get('minutes', 10)) * 60)) % len(rot['themes'])])
+
+
+def event_dungeon_open(did, now=None):
+    """Seasonal event dungeons (world.json event_dungeons) are open only while the plaza shows their theme."""
+    from game import packs as _pk
+    theme = ((_pk.system('world', 'event_dungeons', {}) or {}).get('dungeon_theme') or {}).get(str(did))
+    return theme is None or plaza_theme(now) == int(theme)
 
 
 def vitality(p):
@@ -146,6 +171,9 @@ def register(H, pack, enter_scene, scene_player):
         did = ctx.__dict__.get('dungeon_id') if repeat else req.get('dungeon_id', 0)
         cfg = p.d.row('dungeon', 'Dungeon', did)
         if not cfg or cfg.get('NeedPlayerLevel', 1) > p.s['level']:
+            return ctx.reply({'status': FAIL})
+        if not repeat and not event_dungeon_open(did):
+            logging.getLogger('rozefield').info('[%s] event dungeon %s refused: the plaza is not showing its theme', p.s.get('name'), did)
             return ctx.reply({'status': FAIL})
         if cfg.get('ItemID') and cfg.get('ItemNum') and (vitality(p) if cfg['ItemID'] == VITALITY else p.count(cfg['ItemID'])) < cfg['ItemNum']:
             return ctx.reply({'status': FAIL})

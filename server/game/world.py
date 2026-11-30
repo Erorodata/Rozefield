@@ -424,7 +424,7 @@ def register(H, pack, scene_player):
             items = [(STARSTONE, hc.get('starstone', 20)), (GOLD, int(random.randint(*hc.get('gold', [400, 800])) * gmult))]
             qol = _packs.system('world', 'qol_hidden_chest_unowned_items', {}) or {}
             unowned = [iid for iid in (qol.get('pools') or {}).get(str(sid), [])
-                       if p.count(iid) <= 0 and p.d.row('item', 'Item', iid)] if _packs.qol('hidden_chest_unowned_items') else []
+                       if p.owned(iid) <= 0 and p.d.row('item', 'Item', iid)] if _packs.qol('hidden_chest_unowned_items') else []
             if unowned:
                 items.insert(0, (unowned[idx % len(unowned)], 1))
             else:

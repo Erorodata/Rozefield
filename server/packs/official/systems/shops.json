@@ -108,5 +108,18 @@
     }
    ]
   }
+ },
+ "restore": {
+  "_about": "Official shop slots missing from the game's shop grids, always applied (not a QOL). Toy Costume shop 800 slot 7: Penguin Costume (pool 807 is already in the tables: 6026020 for 1 Mascot Suit Coupon 114), shown after Doll Costume Pack.",
+  "add_grids": {
+   "800": [
+    {
+     "GridID": 7,
+     "Index": 9,
+     "ShopPoolID": 807,
+     "BuyMaxCount": 1
+    }
+   ]
+  }
  }
 }

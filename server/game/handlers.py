@@ -346,6 +346,11 @@ def enter_scene(ctx, scene_id, label=None, target_label=None, before_push=None):
                 'gardenName': 'Rota Garden Plaza',
                 'furnitureCurrentPointNum': 0,
             }
+    if scene_id == PUBLIC_SCENE:   # official: fireworks show in the plaza and gardens while it is on
+        from game import fireworks as _fw
+        fi = _fw.info()
+        if fi:
+            data['fireworksInfo'] = fi
     from game import extras as _ex
     _ex.add_scene(ctx, data, owner)   # moon spots, voice regions, room decor
     # Cache all placed furniture (own garden, other player's garden, or Seasonal Plaza) so ChangeMusicalItemReq
@@ -464,6 +469,12 @@ def chat(ctx, req):
             if report:
                 bug_report(ctx, report, kind)
             return
+    # "/fixme": re-check this account now (same repairs as at login); the result goes to the bug log for the owner
+    if low == '/fixme' or low.startswith('/fixme '):
+        from game import repairs
+        out = repairs.run(ctx.p, why='/fixme')
+        bug_report(ctx, 'asked /fixme: ' + ('; '.join(f'{t}: {w}' for t, w in out) if out else 'nothing to repair'), 'repair')
+        return
     # Snakes & Ladders plaza minigame commands (/sl ...) are open to all players
     if text.strip().lower().startswith('/sl'):
         from game import snakes_ladders
@@ -861,6 +872,10 @@ def shop_grids(ctx, shop_id):
     info = ctx.d.row('shop', 'Info', shop_id)
     grid = ctx.d.row('shop', 'Grid', (info or {}).get('GridID', shop_id))
     items = list((grid or {}).get('Items', []))
+    restore = (_packs.system('shops', 'restore', {}) or {}).get('add_grids', {}).get(str(shop_id), [])
+    if restore:   # official slots missing from the global tables (always on)
+        have = {g.get('GridID') for g in items}
+        items += [g for g in restore if g.get('GridID') not in have]
     if not _packs.qol('shop_rods_in_chang'):   # QOL off: official shops
         return items
     rm = set((_packs.system('shops', 'remove_grids', {}) or {}).get(str(shop_id), []))

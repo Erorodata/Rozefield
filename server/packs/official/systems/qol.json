@@ -81,5 +81,22 @@
    "first_row_id": 90000,
    "_about": "The stages take turns every N minutes (calendar order: Spring Festival, Sakura, Ferris Wheel, Cake, Band Recruit, Half-Anniversary, Halloween, Christmas, Christmas 2.0, Hot Pot) from start (game time UTC+8) for the given days (365 = 52,560 rows; rebuild the patch with a new start before it runs out); after that the default stage shows. Windows never overlap (the game takes the first matching row). The game picks the stage when the plaza loads, so re-enter the plaza (or change channel) to see the next one. Rebuild the patch after changing."
   }
+ },
+ "wishing_trees_open": {
+  "enabled": true,
+  "patch": true,
+  "open": "2026-11-30 00:00:00",
+  "close": "2099-12-31 23:59:59",
+  "_about": "All 65 Wishing Trees (main and event trees) open at once from `open` to `close`. Official: each tree opened for its own 2-4 weeks (BlessingTree OpeningTime/ClosingTime); several overlapped. Off = official dates (all past, so no tree open). Client patch: blessingtree.bytes."
+ },
+ "fireworks": {
+  "enabled": true,
+  "real_hour": 21,
+  "game_hour": 20,
+  "seconds": 900,
+  "ids": [
+   10006
+  ],
+  "_about": "Nightly fireworks over the plaza and gardens. The show starts at the first in-game game_hour:00 at or after real_hour:00 (real time) and runs `seconds`; ids cycle one per day (10000-10005 first stage, 10006 Year of the Horse, 10007 anniversary). Banners before it follow the official Fireworks_Notice_Info times. Official sample 24 Nov 2026: real hour 21, in-game 20:00 -> 21:25, 900 s, show 10006 (game table default real hour 20). The official day-to-day schedule is unknown. Off = no fireworks."
  }
 }

@@ -140,7 +140,7 @@ def state_value(p, a):
     if t == C['GoSomeScene']:
         return int(a.get('CountParam', 1) or 1) if par and p.s.get('scene_id') in par else None
     if t == C['ItemNum'] and par:
-        return p.count(par[0])
+        return p.owned(par[0])
     if t == C['PlayerLv']:
         return p.s.get('level', 1)
     if t == C['AreaUlockNum']:   # "Access Area Terminal": an area terminal already opened counts
@@ -384,20 +384,7 @@ def on_level(p):
 def on_items(p, pairs):
     for iid, n in pairs:
         event(p, C['GetItem'], iid, n)
-        event(p, C['ItemNum'], iid, absolute=p.count(iid))
-
-
-def _atlas_repair(p):
-    """Astral Atlas boxes activated on an older build paid Gold instead of their unlock (e.g. Double Jump):
-    give the missing unlock items once, so the quest that waits for them can finish."""
-    rewards = _packs.system('atlas', 'box_rewards', {}) or {}
-    rec = ((p.s.get('records') or {}).get('AbilityBadgeListReq') or {}).get('{}') or {}
-    for pg in rec.get('abilityBadgePages', []):
-        for b in pg.get('activeBoxIds', []):
-            for iid, n in rewards.get(f"{pg.get('page')}:{b}", []):
-                if p.count(iid) < 1:
-                    p.add_items([(iid, n)])
-                    p.dirty = True
+        event(p, C['ItemNum'], iid, absolute=p.owned(iid))
 
 
 def login(p):
@@ -408,7 +395,8 @@ def login(p):
     event(p, 82, absolute=p.s['login_days'])            # EAchieveCondition_LoginDays
     event(p, C['PlayerLv'], absolute=p.s.get('level', 1))
     refresh_daily(p)
-    _atlas_repair(p)
+    from game import repairs
+    repairs.run(p)   # what older builds got wrong on this account (Atlas unlocks, unlocked functions, tools...)
     advance_main(p)
     for q in list(p.s['quests'].values()):
         if q.get('status') == IN_PROGRESS and q.get('questId'):

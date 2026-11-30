@@ -126,6 +126,16 @@ def _do(server, act, kv):
         out = gm_command(sess, kv.get('cmd', '').strip())
         log.info('[admin] GM %s on %s: %s', kv.get('cmd'), pid, out)
         return 'OK|' + out
+    if act == 'recheck':   # panel "Re-check account": the login repairs, now (game/repairs.py)
+        if not sess or not sess.p:
+            return 'OK|Not online: the account is re-checked automatically the next time they log in.'
+        from game import repairs, quests
+        out = repairs.run(sess.p, why='panel')
+        try:
+            quests.flush(sess)   # unlocked functions / tool slots reach the client right away
+        except Exception:
+            log.exception('[repair] flush')
+        return 'OK|' + ('\n'.join(f'{t}: {w}' for t, w in out) if out else 'Nothing to repair on this account.')
     if act == 'mail':
         items = []
         for part in (kv.get('items') or '').replace(' ', '').split(','):

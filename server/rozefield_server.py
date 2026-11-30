@@ -977,6 +977,8 @@ async def main():
     # by hand). End any playitd.exe an older build left running in the background.
     from game import playit
     playit.end_leftovers()
+    from game import fireworks
+    loop.create_task(fireworks.run(game))   # nightly fireworks (qol.json fireworks)
     log.info('Rozefield up: dispatch port %s, gate port %s, address %s', a.http_port, a.gate_port, a.public_ip)
     await asyncio.gather(*(s.serve_forever() for s in servers))
 

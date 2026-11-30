@@ -9,6 +9,9 @@ Applies Rozefield's client-side resource tweaks to copies of the two patched bun
      - scene.bytes: clears seasonal event theme dates (default stage).
      - shop.bytes: applies packs/official/systems/shops.json (removes rod from Sherry 15000, adds all 10 rods + 3 Feline Token pools to Chang 16000).
      - teamgameplay.bytes: sets Co-op PlayerMin to packs/official/systems/coop.json min_players (2).
+    - shop.bytes: shops.json `restore` (official slots missing from the grids, always: Toy Costume slot 7 Penguin Costume).
+    - npc.bytes: world.json event_dungeons.npcs opened (seasonal event dungeon characters).
+    - blessingtree.bytes: qol.json wishing_trees_open (every Wishing Tree open).
 
 Usage:
     py -3.13 devtools\\build_rozefield_patch.py <patch_dir> [new_version]
@@ -26,6 +29,12 @@ try:   # Rozefield QOL switches (same file the server reads)
     QOL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'server', 'packs', 'official', 'systems', 'qol.json'), encoding='utf-8'))
 except Exception:
     QOL = {}
+
+
+try:   # world rules (same file the server reads)
+    WORLD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'server', 'packs', 'official', 'systems', 'world.json'), encoding='utf-8'))
+except Exception:
+    WORLD = {}
 
 
 def qol_on(name):
@@ -371,6 +380,30 @@ def plaza_stage(g):
     return ', '.join(out)
 
 
+def open_event_npcs(g):
+    """Seasonal event characters (world.json event_dungeons.npcs): their date window opened, so each event
+    dungeon's character can stand in its themed plaza; the server lets players in only while that theme shows."""
+    cfg = WORLD.get('event_dungeons') or {}
+    ids = {int(i) for i in cfg.get('npcs', [])}
+    n = 0
+    for r in g.get('Info', {}).get('datas', []):
+        if int(r.get('ID', 0)) in ids:
+            r['OpeningTime'], r['ClosingTime'] = cfg.get('npc_open', '2000-01-01 00:00:00'), cfg.get('npc_close', '2099-12-31 23:59:59')
+            n += 1
+    return n
+
+
+def open_wishing_trees(g):
+    """qol.json wishing_trees_open: every Wishing Tree (BlessingTree) open from `open` to `close`, so all of them
+    can be used at once (official opened each for its own few weeks; several were already open at the same time)."""
+    cfg = QOL.get('wishing_trees_open') or {}
+    n = 0
+    for r in g.get('BlessingTree', {}).get('datas', []):
+        r['OpeningTime'], r['ClosingTime'] = cfg.get('open', '2026-11-30 00:00:00'), cfg.get('close', '2099-12-31 23:59:59')
+        n += 1
+    return n
+
+
 def clear_dates(table, skip_field=None, skip_values=()):
     """Remove OpeningTime / ClosingTime from every row of a table (qol.json permanent_banners / permanent_events):
     the game then treats the banner or event as always open and shows no countdown."""
@@ -403,8 +436,17 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
 
     if 'scene.bytes' in by_base:
         report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', plaza_stage)
-    if 'shop.bytes' in by_base and qol_on('shop_rods_in_chang'):
-        report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', lambda g: apply_shop_overrides(g, shops_cfg))
+    if 'shop.bytes' in by_base:
+        def shops_fn(g):
+            out = {'restored': apply_shop_overrides(g, shops_cfg.get('restore') or {})}   # official slots, always
+            if qol_on('shop_rods_in_chang'):
+                out['rods'] = apply_shop_overrides(g, shops_cfg)
+            return out
+        report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', shops_fn)
+    if 'npc.bytes' in by_base and WORLD.get('event_dungeons'):
+        report['event_npcs_open'] = _patch_table(by_base['npc.bytes'], 'protocol.AllNPCDatas', open_event_npcs)
+    if 'blessingtree.bytes' in by_base and qol_on('wishing_trees_open'):
+        report['wishing_trees_open'] = _patch_table(by_base['blessingtree.bytes'], 'protocol.AllBlessingTreeDatas', open_wishing_trees)
     if 'teamgameplay.bytes' in by_base:
         report['coop_min_updated'] = _patch_table(by_base['teamgameplay.bytes'], 'protocol.AllTeamGameplayDatas', lambda g: apply_coop_min_players(g, min_players))
     if umbrellas and 'weapon.bytes' in by_base and qol_on('parasol_tool'):
@@ -518,6 +560,9 @@ def build_patch(patch_dir, new_version='2026-11-28-07-45-00-rz-park'):
         'plaza park invisible wall off (包围盒v1)',
         'Chang store fishing rods & Sherry cleanup (shop config)',
         'Co-op min players 2 (teamgameplay config)',
+        'Penguin Costume in Toy Costume shop (shop config)',
+        'event dungeon characters open (npc config)',
+        'all Wishing Trees open (blessingtree config)',
         'Umbrella Tool in temporary Shovel slot 22 (weapon + item config)',
     ]
     open(patch_meta_path, 'w', encoding='utf-8').write(json.dumps(meta, ensure_ascii=False))

@@ -502,16 +502,17 @@ static void show_text(const wchar_t *title, const wchar_t *text) {   /* long res
 /* ---------------------------------------------------------------- actions */
 enum { B_NONE, B_CLOSE, B_MIN, B_START, B_STOP, B_RESTART, B_SAVEDIR, B_LOGFILE, B_IMPORT, B_MAILALL,
        B_CONNECT, B_HOSTING, B_IMPORTS, B_MOVE, B_PACKAGE, B_SHARE, B_SETUP, B_PUSH, B_DELETED, B_MASTER, B_MAX, B_THEME, B_BUGS,
-       A_FIRST, A_RESETPW = A_FIRST, A_CLEARPW, A_RENAME, A_GM, A_MAIL, A_CHAT, A_KICK, A_BAN, A_MUTE, A_RECLAIM, A_ASSIGN, A_DELETE, A_LAST,
+       A_FIRST, A_RESETPW = A_FIRST, A_CLEARPW, A_RENAME, A_GM, A_MAIL, A_CHAT, A_RECHECK, A_KICK, A_BAN, A_MUTE, A_RECLAIM, A_ASSIGN, A_DELETE, A_LAST,
        F_FIRST = 50 };
 static const wchar_t *ACT_LABEL[] = {L"Reset password", L"Clear password", L"Rename", L"GM commands", L"Send mail", L"Chat log",
-                                     L"Kick", L"Ban", L"Mute", L"Reclaim old ID", L"Assign ID", L"Delete player"};
+                                     L"Re-check account", L"Kick", L"Ban", L"Mute", L"Reclaim old ID", L"Assign ID", L"Delete player"};
 static const wchar_t *FILTERS[] = {L"All", L"Logins", L"Errors", L"Bugs", L"Chat", L"Admin", L"HTTP", L"Player"};
 #define NFILT 8
 #define F_PLAYER 7
 /* Main window layout: worked out from the window size on every resize (layout()); clicks go to hot zones. */
 static RECT r_close, r_min, r_max, r_theme, r_start, r_stop, r_restart, r_import, r_mailall, r_connect, r_deleted;
-static RECT r_act[12], r_filt[NFILT];
+#define NACT 13
+static RECT r_act[NACT], r_filt[NFILT];
 struct hz { RECT r; int id; }; static struct hz g_hz[64]; static int g_nhz;
 
 static struct pl *sel(void) { return (g_sel >= 0 && g_sel < g_npl) ? &g_pl[g_sel] : NULL; }
@@ -1258,6 +1259,8 @@ static void do_action(int a) {
         r = act(b, &ok); result(L"Mail", r, ok); break; }
     case A_CHAT:
         snprintf(b, sizeof b, "chatlog\npid=%d", p->pid); r = act(b, &ok); show_text(L"Chat log", r); free(r); break;
+    case A_RECHECK:
+        snprintf(b, sizeof b, "recheck\npid=%d", p->pid); r = act(b, &ok); result(L"Re-check account", r, ok); break;
     case A_KICK:
         if (MessageBoxW(g_win, L"Disconnect this player now?", who, MB_YESNO | MB_ICONQUESTION) != IDYES) return;
         snprintf(b, sizeof b, "kick\npid=%d", p->pid); r = act(b, &ok); result(L"Kick", r, ok); break;
@@ -1310,7 +1313,7 @@ static int line_matches(const wchar_t *l) {
     switch (g_filter) {
     case 1: return wcsstr(l, L"login") || wcsstr(l, L"gate connection") || wcsstr(l, L"logged in") || wcsstr(l, L"imported");
     case 2: return wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror");
-    case 3: return wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]");
+    case 3: return wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]") || wcsstr(l, L"[repair]");
     case 4: return wcsstr(l, L"[chat]") != NULL;
     case 5: return wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]");
     case 6: return wcsstr(l, L"HTTP ") != NULL;
@@ -1326,7 +1329,7 @@ static int line_matches(const wchar_t *l) {
 /* colour by kind: errors red, admin green, logins yellow, a player's own lines blue */
 enum { K_OTHER, K_ERR, K_ADMIN, K_LOGIN, K_PLAYER, K_BUG };
 static int line_kind(const wchar_t *l) {
-    if (wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]")) return K_BUG;
+    if (wcsstr(l, L"[bug]") || wcsstr(l, L"[feature]") || wcsstr(l, L"[repair]")) return K_BUG;
     if (wcsstr(l, L"WARNING") || wcsstr(l, L"ERROR") || wcsstr(l, L"Traceback") || wcsstr(l, L"failed") || wcsstr(l, L"refused") || wcsstr(l, L"rror")) return K_ERR;
     if (wcsstr(l, L"[admin]") || wcsstr(l, L"[panel]")) return K_ADMIN;
     if (wcsstr(l, L" HTTP ")) return wcsstr(l, L"/rozefield/login") || wcsstr(l, L"/rozefield/register") ? K_LOGIN : K_OTHER;
@@ -1526,12 +1529,12 @@ static void layout(void) {
     int fw = (r_deleted.left - S(8)) - (g_pp.left + S(130)); if (fw > S(240)) fw = S(240);
     if (g_find) MoveWindow(g_find, r_deleted.left - S(8) - fw, g_pp.top + S(13), fw, S(28), TRUE);
     if (g_list) MoveWindow(g_list, g_pp.left + S(8), g_pp.top + S(52), g_pp.right - g_pp.left - S(16), g_pp.bottom - g_pp.top - S(60), TRUE);
-    /* player card: 12 actions in a grid */
+    /* player card: NACT actions in a grid */
     g_act_cols = 3;
     int ax = g_pc.left + S(14), aw = (g_pc.right - g_pc.left - S(28) - (g_act_cols - 1) * S(8)) / g_act_cols, ay = g_pc.top + S(80);
-    int ah = S(34), avail = g_pc.bottom - S(12) - ay, rows = (12 + g_act_cols - 1) / g_act_cols;
+    int ah = S(34), avail = g_pc.bottom - S(12) - ay, rows = (NACT + g_act_cols - 1) / g_act_cols;
     if (rows * (ah + S(8)) - S(8) > avail) ah = (avail + S(8)) / rows - S(8);
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < NACT; i++) {
         int c = i % g_act_cols, rw = i / g_act_cols;
         r_act[i] = (RECT){ax + c * (aw + S(8)), ay + rw * (ah + S(8)), ax + c * (aw + S(8)) + aw, ay + rw * (ah + S(8)) + ah};
         hz_add(r_act[i], A_FIRST + i);
@@ -1624,8 +1627,8 @@ static void paint(HWND h) {
             swprintf(m, 120, L"  \x00B7  %ls \x2193  %ls \x2191", a, b); wcscat(sub, m); break; }
         RECT r2 = {g_pc.left + S(16), g_pc.top + S(44), g_pc.right - S(16), g_pc.top + S(70)}; txt(dc, m_small, C_MUTE, r2, sub, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
-    static const wchar_t *ICONS[] = {L"\xE192", L"\xE785", L"\xE70F", L"\xE756", L"\xE715", L"\xE8BD", L"\xE7E8", L"\xE733", L"\xE74F", L"\xE77B", L"\xE8AC", L"\xE74D"};
-    for (int i = 0; i < 12; i++) {
+    static const wchar_t *ICONS[] = {L"\xE192", L"\xE785", L"\xE70F", L"\xE756", L"\xE715", L"\xE8BD", L"\xE90F", L"\xE7E8", L"\xE733", L"\xE74F", L"\xE77B", L"\xE8AC", L"\xE74D"};
+    for (int i = 0; i < NACT; i++) {
         const wchar_t *lb = ACT_LABEL[i]; int danger = 0, en = p != NULL;
         if (i == A_BAN - A_FIRST) { lb = p && p->banned ? L"Unban" : L"Ban"; danger = 1; }
         if (i == A_MUTE - A_FIRST) lb = p && p->muted ? L"Unmute" : L"Mute";

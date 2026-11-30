@@ -344,6 +344,17 @@ class Player:
     def count(self, item_id):
         return int(self.s['items'].get(str(item_id), 0))
 
+    _INSTANCE_KEYS = {'EBagItemTag_Weapon': ('weapons', 'weaponId'), 'EBagItemTag_Armor': ('armors', 'armorId'),
+                      'EBagItemTag_Poster': ('posters', 'posterId'), 'EBagItemTag_Pet': ('pets', 'petId')}
+
+    def owned(self, item_id):
+        """How many the account owns: weapons, armor, imprints and pets are instances (not in the bag counts),
+        everything else is a bag count. Use for "own item X" checks; count() is for spending."""
+        k = self._INSTANCE_KEYS.get(self.d.item_tag(item_id))
+        if k:
+            return sum(1 for x in (self.s.get(k[0]) or {}).values() if x.get(k[1]) == int(item_id))
+        return self.count(item_id)
+
     def _daily_task(self):
         try:
             from game.events import _daily_task

@@ -237,7 +237,7 @@ def temp_store(p):
     finally:
         p._in_quest_items = False
     for iid, _ in pairs:
-        Q.event(p, Q.C['ItemNum'], iid, absolute=p.count(iid))
+        Q.event(p, Q.C['ItemNum'], iid, absolute=p.owned(iid))
     p.dirty = True
     return changed
 
