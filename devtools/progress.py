@@ -109,13 +109,13 @@ def svg(cfg, m, areas):
         parts.append(f'<text x="{x}" y="{yy}" font-family="{fam}" font-size="{size}" fill="{fill}" font-weight="{weight}" '
                      f'text-anchor="{anchor}">{escape(s)}</text>')
 
-    def segbar(x, yy, w, v, col, n=40, h=12):
+    def segbar(x, yy, w, v, col, n=40, h=12, rest=GREY):
         sw = w / n
-        on = round(v * n) if v < 1 else n
+        on = int(v * n) if v < 1 else n   # a cell turns on only when fully reached
         if 0 < v and on == 0:
             on = 1
         for i in range(n):
-            parts.append(f'<rect x="{x + i * sw:.1f}" y="{yy}" width="{sw - 2:.1f}" height="{h}" rx="1" fill="{col if i < on else GREY}"/>')
+            parts.append(f'<rect x="{x + i * sw:.1f}" y="{yy}" width="{sw - 2:.1f}" height="{h}" rx="1" fill="{col if i < on else rest}"/>')
 
     area_vals = [_area_score(rows) for _, rows in areas]
     overall = sum(area_vals) / len(area_vals)
@@ -123,11 +123,11 @@ def svg(cfg, m, areas):
     text(pad, y, cfg['title'], 32, weight=600)
     text(W - pad, y, f'Overall {overall * 100:.2f}%', 32, weight=600, anchor='end', mono=True)
     y += 26
-    segbar(pad, y, W - 2 * pad, overall, YELLOW, n=110, h=14)
+    segbar(pad, y, W - 2 * pad, overall, GREEN, n=110, h=14, rest=YELLOW)   # green = completed, yellow = left to do
     y += 40
     text(pad, y, ' · '.join(f'{n} {v * 100:.1f}%' for (n, _), v in zip(areas, area_vals)), 18, DIM)
     y += 26
-    text(pad, y, 'Overall = average of the areas; each area = average of its rows (done 1, in progress 0.5, blocked / not yet 0; bars = fraction).', 15, DIM)
+    text(pad, y, f'Top bar: green = completed {overall * 100:.2f}%, yellow = left to do {(1 - overall) * 100:.2f}%. Overall = average of the areas (rows: done 1, in progress 0.5, not yet 0).', 15, DIM)
     y += 24
     text(pad, y, cfg['subtitle'] + '  Updated ' + time.strftime('%Y-%m-%d') + ' by devtools/progress.py.', 15, DIM)
     y += 34
@@ -190,7 +190,15 @@ def _prev_table(cfg, areas, overall):
     pdate = prev['date']
     ndate = time.strftime('%Y-%m-%d')
     pareas = prev.get('areas') or {}
-    lines = [f'| Area | Before ({pdate}) | Now ({ndate}) | Done / Total |', '|---|---:|---:|---:|']
+    # date columns (private handoff rule): same day as `latest` -> Before | Now; the next day -> Before | Latest |
+    # On-going; 2+ days later the caller rolls `latest` into `previous` (2 columns again)
+    lat = cfg.get('latest')
+    import datetime as _dt
+    three = bool(lat) and (_dt.date.fromisoformat(ndate) - _dt.date.fromisoformat(lat['date'])).days == 1
+    if three:
+        lines = [f'| Area | Before ({pdate}) | Latest ({lat["date"]}) | On-going ({ndate}) | Done / Total |', '|---|---:|---:|---:|---:|']
+    else:
+        lines = [f'| Area | Before ({pdate}) | Now ({ndate}) | Done / Total |', '|---|---:|---:|---:|']
     total_done = total_rows = 0
     for name, rows in areas:
         active_rows = [r for r in rows if r[1] is not None]
@@ -200,12 +208,14 @@ def _prev_table(cfg, areas, overall):
         pv = pareas.get(name, v)
         diff = round(v - pv, 1)
         dtxt = f' (+{diff:.1f}%)' if diff > 0 else (f' ({diff:.1f}%)' if diff < 0 else '')
-        lines.append(f'| **{name}** | {pv:.1f}% | **{v:.1f}%{dtxt}** | {done_n} / {len(active_rows)} |')
+        mid = f' {(lat["areas"].get(name, v)):.1f}% |' if three else ''
+        lines.append(f'| **{name}** | {pv:.1f}% |{mid} **{v:.1f}%{dtxt}** | {done_n} / {len(active_rows)} |')
     now_pct = round(overall * 100, 2)
     odiff = round(now_pct - float(prev['overall']), 2)
     odtxt = f' (+{odiff:.2f}%)' if odiff > 0 else (f' ({odiff:.2f}%)' if odiff < 0 else '')
     left = total_rows - total_done
-    lines.append(f'| **Overall** | **{prev["overall"]:.2f}%** | **{now_pct:.2f}%{odtxt}** | **{left} items left** |')
+    mid = f' **{float(lat["overall"]):.2f}%** |' if three else ''
+    lines.append(f'| **Overall** | **{prev["overall"]:.2f}%** |{mid} **{now_pct:.2f}%{odtxt}** | **{left} items left** |')
     return lines
 
 

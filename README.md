@@ -2,13 +2,13 @@
 
 `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` **91.67%**
 
-| Area | Before (2026-11-26) | Now (2026-11-30) | Done / Total |
-|---|---:|---:|---:|
-| **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
-| **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
-| **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **87.5% (+27.3%)** | 33 / 44 |
-| **Overall** | **83.29%** | **91.67% (+8.38%)** | **13 items left** |
+| Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
+|---|---:|---:|---:|---:|
+| **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
+| **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
+| **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
+| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
+| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
 
 OverField preservation: run the game on your own server after the official one closes.
 
@@ -120,7 +120,7 @@ OverField preservation: run the game on your own server after the official one c
 
 ![Rozefield progress chart](docs/progress.png)
 
-_Updated 2026-11-30 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
+_Updated 2026-12-01 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
 
 ## About
 

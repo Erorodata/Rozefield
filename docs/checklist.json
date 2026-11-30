@@ -1,6 +1,7 @@
 {
   "title": "Rozefield progress",
   "subtitle": "OverField preservation: run the game on your own server after the official one closes.",
+  "latest": {"date": "2026-11-30", "overall": 91.67, "areas": {"Preservation & archive": 100.0, "Server & connection": 91.7, "Content (Global + CN)": 87.5, "Gameplay": 87.5}},
   "previous": {
     "date": "2026-11-26",
     "overall": 83.29,

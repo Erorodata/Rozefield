@@ -2,15 +2,15 @@
 
 ![progress](progress.png)
 
-| Area | Before (2026-11-26) | Now (2026-11-30) | Done / Total |
-|---|---:|---:|---:|
-| **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
-| **Server & connection** | 91.7% | **91.7%** | 5 / 6 |
-| **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | **87.5% (+27.3%)** | 33 / 44 |
-| **Overall** | **83.29%** | **91.67% (+8.38%)** | **13 items left** |
+| Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
+|---|---:|---:|---:|---:|
+| **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
+| **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
+| **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
+| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
+| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
 
-_OverField preservation: run the game on your own server after the official one closes. Updated 2026-11-30; regenerate with `py devtools/progress.py`._
+_OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-01; regenerate with `py devtools/progress.py`._
 
 ## Preservation & archive (100.0%)
 
