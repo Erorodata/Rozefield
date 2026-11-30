@@ -19,16 +19,19 @@
 | Bug reports | Players type `/bug <what happened>` (or `/feature <idea>`) in any chat. Other players don't see it; it shows in the live log (Bugs filter, purple) and is kept in `save/bug_reports.log` with the player, UID, level, map and channel. Tools > Bug reports opens the file |
 | Footer | Traffic now, today and downloads, with a 10-minute graph |
 
-## Players from anywhere (playit.gg, built in)
+## Players from anywhere (router port forward)
 
-When your router doesn't open port **TCP 18880** by itself, Start sets up playit.gg for you:
+Everything the game needs goes through one TCP port, 18880 (the link port). UDP is only used on the home network (finding servers, asking the router to open the port), so players from the internet need nothing but that TCP port. Players install nothing.
 
-1. The first time only, a playit.gg page opens. Sign in there (free).
-2. Overfield Server makes the tunnel and shows the address in the log, e.g. `word-word.gl.at.ply.gg:12345`.
-3. The address never changes. **Share** shows it, and **Game package** puts it in the game download.
+| Step | What to do |
+|---|---|
+| 1. Automatic | Start asks the router to open TCP 18880 (UPnP). Share shows `Router: open ...` when it worked |
+| 2. By hand | If not: Share > Router page, then Port Forwarding (or Virtual Server): TCP 18880 to this PC's home address (Share shows it). Give this PC a fixed address in the router too. Then Share > Check router again |
+| 3. Test | On a phone with Wi-Fi off, open `http://<public address>:18880/` or the server's download page |
+| CGNAT | If it still fails, the internet provider may share one address between homes. Ask them for a public IP, or run the server on a VPS |
+| Own name | Hosting > Internet address: a domain or DDNS name that points at your public address (optional). The invite message uses it |
 
-This works with any router or internet provider, including ones that share one internet address between customers (CGNAT).
-Turn it off in **Hosting** if you only play on your own network.
+playit.gg was removed in Build 121. It needed a playit account, and its program (`playitd.exe`) kept running in the background after the server stopped (one more copy after every stop or restart). The server ends any copy an older build left behind when it starts.
 
 ## Windows Firewall
 

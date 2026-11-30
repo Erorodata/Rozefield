@@ -23,9 +23,8 @@ DEFAULTS = {
     'download_link': '',              # e.g. a Google Drive link to Rozefield.zip (tried before this server)
     'public_list': False,             # offer servers.json for a server list on GitHub
     'lan_discovery': True,            # answer launchers looking for servers on the home network
-    'tunnel': 'auto',                 # auto (router first, then playit.gg) | playit | off
-    'tunnel_address': '',
-    'playit_wanted': False,           # use playit.gg even when the router opened the port             # the playit.gg address players use, e.g. word-word.gl.at.ply.gg:12345
+    'tunnel_address': '',             # optional internet address players use (own domain / DDNS name, name:port);
+                                      # empty = the public address. playit.gg was removed in Build 121
 }
 _lock = threading.Lock()
 _seen = {}
@@ -37,7 +36,9 @@ def load():
     except Exception:
         s = {}
     out = dict(DEFAULTS)
-    out.update({k: v for k, v in s.items() if k in DEFAULTS or k == 'admin'})   # old keys (e.g. DuckDNS) dropped
+    out.update({k: v for k, v in s.items() if k in DEFAULTS or k == 'admin'})   # old keys (e.g. DuckDNS, playit) dropped
+    if 'ply.gg' in str(out.get('tunnel_address', '')).lower() or 'playit' in str(out.get('tunnel_address', '')).lower():
+        out['tunnel_address'] = ''   # a playit.gg address no longer reaches this server
     return out
 
 

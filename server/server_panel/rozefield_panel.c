@@ -149,7 +149,7 @@ static int http_at(const char *host, int remote, const unsigned char *key, DWORD
                    const char *method, const char *path, const char *body, int blen, char **out, int *outlen) {
     *out = NULL; if (outlen) *outlen = 0;
     struct addrinfo hints = {0}, *ai = NULL; hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
-    /* host may carry a port (a playit.gg address: name:port, which reaches the server's link port) */
+    /* host may carry a port (name:port, which reaches the server's link port) */
     char port[16], hn[256]; snprintf(port, sizeof port, "%d", g_port); snprintf(hn, sizeof hn, "%s", remote ? host : "127.0.0.1");
     { char *c = strrchr(hn, ':'); if (c && atoi(c + 1) > 0) { snprintf(port, sizeof port, "%d", atoi(c + 1)); *c = 0; } }
     /* this PC: the link port first (the game's Rozefield link may hold 18881 when the game started first) */
@@ -287,15 +287,6 @@ static DWORD WINAPI poller(LPVOID a) {
                     char *save2 = NULL;
                     for (char *l = strtok_s(nl + 1, "\n", &save2); l; l = strtok_s(NULL, "\n", &save2)) {
                         add_line(l);
-                        /* built-in playit.gg asks the host to sign in once: open that page on this PC */
-                        const char *u = strstr(l, "https://playit.gg/claim/");
-                        static char opened[96];
-                        if (u && strstr(l, "sign-in") && strncmp(opened, u, sizeof opened - 1)) {
-                            snprintf(opened, sizeof opened, "%.95s", u);
-                            if (!g_remote) ShellExecuteA(NULL, "open", opened, NULL, NULL, SW_SHOWNORMAL);
-                            note(g_remote ? L"playit.gg: open %hs on any device and sign in once (free), so players anywhere can join."
-                                          : L"playit.gg: sign in once on the page that opened (free) - then players anywhere can join.", opened);
-                        }
                     }
                 }
                 g_lognext = next;
@@ -567,11 +558,11 @@ static void autostart_set(int on) {
 
 static void do_connect(void) {
     wchar_t host[256]; MultiByteToWideChar(CP_UTF8, 0, g_host, -1, host, 256);
-    const wchar_t *lab[] = {L"Server address: its name, internet or home-network address, or its playit.gg address (leave empty for this PC)"}; const wchar_t *init[] = {host};
+    const wchar_t *lab[] = {L"Server address: its name, internet or home-network address, or name:port (leave empty for this PC)"}; const wchar_t *init[] = {host};
     if (!ask(L"Connect", L"Control the Overfield Server on another device (mini PC, Linux box, VPS) with its admin password.", 1, lab, init, 4)) return;
     char nh[256]; WideCharToMultiByte(CP_UTF8, 0, g_dlg_out[0], -1, nh, sizeof nh, NULL, NULL);
     { char *e = nh + strlen(nh); while (e > nh && (e[-1] == ' ' || e[-1] == '/')) *--e = 0; char *b = nh; while (*b == ' ') b++;
-      if (!strncmp(b, "http://", 7)) b += 7; memmove(nh, b, strlen(b) + 1); }   /* name:port is kept (playit.gg address) */
+      if (!strncmp(b, "http://", 7)) b += 7; memmove(nh, b, strlen(b) + 1); }   /* name:port is kept */
     if (!nh[0] || !strcmp(nh, "localhost") || !strcmp(nh, "127.0.0.1")) {
         g_host[0] = 0; g_remote = 0; g_haskey = 0; save_conn(); read_token(); note(L"Connected to this PC."); return;
     }
@@ -596,28 +587,28 @@ static void do_connect(void) {
 
 static void do_hosting(void) {
     char *js; if (!http("GET", "/admin/host/status", "", 0, &js)) { MessageBoxW(g_win, L"The server didn't answer.", L"Hosting", MB_OK); return; }
-    static const char *keys[] = {"display_name", "tunnel_address", "download_link", "tunnel", "upnp", "lan_discovery"};
-    wchar_t cur[6][600]; char v[1200];
-    for (int i = 0; i < 6; i++) { json_get(js, "\"settings\"", keys[i], v, sizeof v); if (i >= 4) strcpy(v, strcmp(v, "false") ? "yes" : "no"); MultiByteToWideChar(CP_UTF8, 0, v, -1, cur[i], 600); }
+    static const char *keys[] = {"display_name", "tunnel_address", "download_link", "upnp", "lan_discovery"};
+    wchar_t cur[5][600]; char v[1200];
+    for (int i = 0; i < 5; i++) { json_get(js, "\"settings\"", keys[i], v, sizeof v); if (i >= 3) strcpy(v, strcmp(v, "false") ? "yes" : "no"); MultiByteToWideChar(CP_UTF8, 0, v, -1, cur[i], 600); }
     char rt[300], lcode[32]; json_get(js, NULL, "router", rt, sizeof rt); json_get(js, NULL, "lan_code", lcode, sizeof lcode); free(js);
     wchar_t intro[900]; swprintf(intro, 900, L"Home network code %hs\nRouter: %hs", lcode, rt);
-    const wchar_t *lab[] = {L"Display name (shown in the login window and on the download page)", L"Internet address (playit.gg, filled in by itself)",
-                            L"Download link for Rozefield.zip (e.g. Google Drive), tried before this server", L"Players from anywhere through playit.gg (auto / off)", L"Open router ports automatically (yes / no)",
+    const wchar_t *lab[] = {L"Display name (shown in the login window and on the download page)", L"Internet address players use: your own name or DDNS name, optional (empty = your public address)",
+                            L"Download link for Rozefield.zip (e.g. Google Drive), tried before this server", L"Open router ports automatically (yes / no)",
                             L"Answer players searching the home network (yes / no)", L"Start with Windows, in the tray (yes / no)", L"New admin password for connecting from another device (empty = keep)"};
-    const wchar_t *init[8]; for (int i = 0; i < 6; i++) init[i] = cur[i];
-    init[6] = g_remote ? L"(only on that device)" : autostart_on() ? L"yes" : L"no"; init[7] = L"";
-    int n = g_remote ? 6 : 8;
-    if (!ask(L"Hosting", intro, n, lab, init, 4 | (1 << (8 + 7)))) return;
+    const wchar_t *init[7]; for (int i = 0; i < 5; i++) init[i] = cur[i];
+    init[5] = g_remote ? L"(only on that device)" : autostart_on() ? L"yes" : L"no"; init[6] = L"";
+    int n = g_remote ? 5 : 7;
+    if (!ask(L"Hosting", intro, n, lab, init, 4 | (1 << (8 + 6)))) return;
     char b[8192] = "{";
-    for (int i = 0; i < 6; i++) json_put(b, sizeof b, keys[i], g_dlg_out[i], i >= 4);
+    for (int i = 0; i < 5; i++) json_put(b, sizeof b, keys[i], g_dlg_out[i], i >= 3);
     strcat(b, "}");
     int ok; wchar_t *r = host_call("POST", "/admin/host/settings", b, (int)strlen(b), &ok);
     wchar_t msg[2000]; swprintf(msg, 2000, L"Settings: %ls", r); free(r);
     if (!g_remote) {
-        int on = g_dlg_out[6][0] == L'y' || g_dlg_out[6][0] == L'Y'; autostart_set(on);
+        int on = g_dlg_out[5][0] == L'y' || g_dlg_out[5][0] == L'Y'; autostart_set(on);
         wcscat(msg, on ? L"\nStarts with Windows: on (in the tray)." : L"\nStarts with Windows: off.");
-        if (g_dlg_out[7][0]) {
-            char pw[512]; WideCharToMultiByte(CP_UTF8, 0, g_dlg_out[7], -1, pw, sizeof pw, NULL, NULL);
+        if (g_dlg_out[6][0]) {
+            char pw[512]; WideCharToMultiByte(CP_UTF8, 0, g_dlg_out[6], -1, pw, sizeof pw, NULL, NULL);
             int ok2; wchar_t *r2 = host_call("POST", "/admin/host/password", pw, (int)strlen(pw), &ok2); SecureZeroMemory(pw, sizeof pw);
             wcscat(msg, L"\nAdmin password: "); wcscat(msg, r2); free(r2);
         }
@@ -715,10 +706,10 @@ static void share_fill(HWND d) {
     const char *vals[3] = {lcode[0] ? lcode : "(unknown)", tun[0] ? tun : code[0] ? code : "(internet address unknown)", dl};
     for (int i = 0; i < 3; i++) { wchar_t w[600]; MultiByteToWideChar(CP_UTF8, 0, vals[i], -1, w, 600); SetWindowTextW(g_sh_edit[i], w); }
     wchar_t warn[700];
-    if (tun[0]) swprintf(warn, 700, L"Internet: through playit.gg (%hs) - works with any router or internet provider.", tun);
-    else if (!strncmp(router, "open", 4)) swprintf(warn, 700, L"Router: %hs", router);
-    else swprintf(warn, 700, L"Internet players can't reach you yet: your router or internet provider blocks them. Easiest: press Use playit.gg (free, works with any connection). "
-                             L"Or forward TCP 18880 to %hs in your router. (Same Wi-Fi works now.)", lan);
+    if (!strncmp(router, "open", 4)) swprintf(warn, 700, L"Router: %hs%ls%hs", router, tun[0] ? L"  \x00B7  players use " : L"", tun);
+    else swprintf(warn, 700, L"Internet players can't reach you yet (same Wi-Fi works now). In your router's page (Router page button), forward TCP port 18880 to %hs "
+                             L"(Port Forwarding / Virtual Server), then press Check router again. If it still fails, your internet provider may share one address "
+                             L"between homes (CGNAT): ask them for a public IP, or run the server on a VPS.", lan);
     if (strncmp(pkg, "done", 4) && !link[0]) wcscat(warn, L"\nThe game download needs Game package first (or a Drive link in Hosting).");
     SetWindowTextW(g_sh_warn, warn);
     const char *join = tun[0] ? tun : name[0] ? name : code;
@@ -730,14 +721,6 @@ static void share_fill(HWND d) {
              "3. In the login window press + and enter: %s - then Create account (or Bring my account).\r\n"
              "Same Wi-Fi as me? Use %s instead, or press the search button.", dl, join, lcode);
 }
-/* playit.gg: a free tunnel that gives this server an internet address through any router or provider (CGNAT) */
-static void do_playit(HWND owner) {   /* the server sets playit.gg up itself; the host only signs in once */
-    if (MessageBoxW(owner, L"Use playit.gg so anyone can join from anywhere, with any router or internet provider?\n\n"
-                           L"Overfield Server sets it up by itself. The first time only, a playit.gg page opens: sign in there (free). "
-                           L"Players install nothing; the address never changes.", L"Use playit.gg", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
-    int ok; wchar_t *r = host_call("POST", "/admin/host/playit", "", 0, &ok);
-    note(L"playit.gg: %ls", r); free(r);
-}
 static LRESULT CALLBACK ShareProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_CTLCOLOREDIT: case WM_CTLCOLORSTATIC:
@@ -748,7 +731,10 @@ static LRESULT CALLBACK ShareProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         int id = LOWORD(w);
         if (id >= 100 && id < 103) { wchar_t t[600]; GetWindowTextW(g_sh_edit[id - 100], t, 600); to_clipboard(t); SetWindowTextW(GetDlgItem(h, id), L"Copied"); }
         else if (id == 110) { wchar_t t[2000]; MultiByteToWideChar(CP_UTF8, 0, g_sh_msg, -1, t, 2000); to_clipboard(t); SetWindowTextW(GetDlgItem(h, 110), L"Copied - paste it in chat"); }
-        else if (id == 112) { do_playit(h); share_fill(h); }
+        else if (id == 112) {   /* the router's own page, to forward the port by hand */
+            MIB_IPFORWARDROW rt; char gw[64] = "192.168.1.1";
+            if (GetBestRoute(inet_addr("8.8.8.8"), 0, &rt) == NO_ERROR) { struct in_addr a; a.s_addr = rt.dwForwardNextHop; snprintf(gw, sizeof gw, "%s", inet_ntoa(a)); }
+            char url[96]; snprintf(url, sizeof url, "http://%s/", gw); ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL); }
         else if (id == 111) { SetWindowTextW(g_sh_warn, L"Asking the router\x2026"); UpdateWindow(h); char *o; if (http("POST", "/admin/host/router", "", 0, &o)) free(o); share_fill(h); }
         else if (id == IDCANCEL) DestroyWindow(h);
         return 0; }
@@ -774,7 +760,7 @@ static void do_share(void) {
     HWND b1 = CreateWindowW(L"BUTTON", L"Copy invite message", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 18, 290, 220, 34, d, (HMENU)110, NULL, NULL);
     HWND b2 = CreateWindowW(L"BUTTON", L"Check router again", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 248, 290, 170, 34, d, (HMENU)111, NULL, NULL);
     HWND b3 = CreateWindowW(L"BUTTON", L"Close", WS_CHILD | WS_VISIBLE | WS_TABSTOP, W - 124, 290, 96, 34, d, (HMENU)IDCANCEL, NULL, NULL);
-    HWND b4 = CreateWindowW(L"BUTTON", L"Use playit.gg\x2026", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 428, 290, 140, 34, d, (HMENU)112, NULL, NULL); SendMessageW(b4, WM_SETFONT, (WPARAM)f_small, TRUE);
+    HWND b4 = CreateWindowW(L"BUTTON", L"Router page\x2026", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 428, 290, 140, 34, d, (HMENU)112, NULL, NULL); SendMessageW(b4, WM_SETFONT, (WPARAM)f_small, TRUE);
     HWND hint = CreateWindowW(L"STATIC", L"The invite message has the download link, the code (or fixed name) and 3 steps, ready to paste in chat.", WS_CHILD | WS_VISIBLE, 18, 332, W - 40, 22, d, NULL, NULL, NULL);
     SendMessageW(b1, WM_SETFONT, (WPARAM)f_small, TRUE); SendMessageW(b2, WM_SETFONT, (WPARAM)f_small, TRUE); SendMessageW(b3, WM_SETFONT, (WPARAM)f_small, TRUE); SendMessageW(hint, WM_SETFONT, (WPARAM)f_small, TRUE);
     share_fill(d);
@@ -785,7 +771,7 @@ static void do_share(void) {
 static void fill(HDC dc, RECT r, COLORREF c, int rad);
 static void txt(HDC dc, HFONT f, COLORREF c, RECT r, const wchar_t *s, UINT fmt);
 /* ---------------------------------------------------------------- setup wizard
- * 1 Name (display name, start with Windows)  2 Who joins (me / Wi-Fi / internet)  3 Address (playit.gg)
+ * 1 Name (display name, start with Windows)  2 Who joins (me / Wi-Fi / internet)  3 (was: playit.gg address; skipped since Build 121)
  * 4 Letting friends in (Windows Firewall, router)  5 Share (game zip, Drive link, invite message).
  * Opens from the sidebar's Setup only (never by itself). Everything is also in Hosting. */
 enum { W_NAME, W_WHO, W_ADDR, W_ROUTER, W_SHARE, W_N };
@@ -831,22 +817,6 @@ static void wz_router(void) {
                           L"and give this PC a fixed address there. Then press Check again.\n\nTest it: on your phone with Wi-Fi off, open http://<your server name>/.", lan);
     SetWindowTextW(g_wzc[W_ROUTER][1], m); free(r);
 }
-static void wz_check_addr(void) {   /* the playit.gg address: save it, then reach this server through it */
-    wchar_t a[300]; GetWindowTextW(g_wzc[W_ADDR][2], a, 300);
-    wchar_t *b = a; while (*b == L' ') b++; wchar_t *e = b + wcslen(b); while (e > b && (e[-1] == L' ' || e[-1] == L'/')) *--e = 0;
-    if (!wcsncmp(b, L"tcp://", 6)) b += 6;
-    if (!b[0]) { wz_note(W_ADDR, C_BAD, L"Paste the address playit shows for your tunnel first."); return; }
-    char body[700] = "{"; json_put(body, sizeof body, "tunnel_address", b, 0); strcat(body, "}");
-    int ok; wchar_t *r = host_call("POST", "/admin/host/settings", body, (int)strlen(body), &ok); free(r);
-    wz_note(W_ADDR, C_MUTE, L"Checking the address\x2026"); UpdateWindow(g_wz);
-    char a8[300]; WideCharToMultiByte(CP_UTF8, 0, b, -1, a8, sizeof a8, NULL, NULL);
-    if (!strchr(a8, ':')) { wz_note(W_ADDR, C_BAD, L"The address needs its port too, like word-word.gl.at.ply.gg:12345."); g_wz_addr_ok = 0; return; }
-    char *out = NULL; unsigned char nokey[32] = {0};
-    g_wz_addr_ok = http_at(a8, 1, nokey, 8000, "GET", "/rozefield/info", "", 0, &out, NULL) == 1 && out && strstr(out, "rozefield-info");
-    free(out);
-    wz_note(W_ADDR, g_wz_addr_ok ? C_OK : C_BAD, g_wz_addr_ok ? L"\x2713 Players anywhere reach this server at %hs" :
-            L"Nothing answered at %hs yet. Check that playit is running and its tunnel goes to local port 18880, then press Check.", a8);
-}
 static void wz_package_note(void) {
     char *o; if (!http("GET", "/admin/host/package", "", 0, &o)) return;
     long long done = 0, total = 0; char st[32] = ""; sscanf(o, "%31[^|]|%lld|%lld", st, &done, &total); free(o);
@@ -857,9 +827,8 @@ static void wz_package_note(void) {
 static void wz_enter(int step) {
     g_wz_step = step; wz_show();
     if (step == W_ROUTER) { wz_firewall();
-        if (g_wz_who == 2 && !g_wz_addr_ok) wz_router();
-        else SetWindowTextW(g_wzc[W_ROUTER][1], g_wz_who == 2 ? L"\x2713 Internet players come in through playit.gg: nothing to change on your router." :
-                                                                L"\x2713 Friends on your Wi-Fi can join now: in their login window, Find on my network."); }
+        if (g_wz_who == 2) wz_router();
+        else SetWindowTextW(g_wzc[W_ROUTER][1], L"\x2713 Friends on your Wi-Fi can join now: in their login window, Find on my network."); }
     if (step == W_SHARE) wz_package_note();
 }
 static void wz_next(void) {
@@ -873,10 +842,6 @@ static void wz_next(void) {
         for (int i = 0; i < 3; i++) if (SendMessageW(g_wzc[W_WHO][1 + i], BM_GETCHECK, 0, 0) == BST_CHECKED) g_wz_who = i;
         if (g_wz_who == 0) { wz_post_setting("upnp", L"no", 1); setup_mark(); DestroyWindow(g_wz); return; }
         wz_post_setting("upnp", g_wz_who == 2 ? L"yes" : L"no", 1);
-        wz_enter(g_wz_who == 2 ? W_ADDR : W_ROUTER); break;
-    case W_ADDR:
-        if (!g_wz_addr_ok) wz_check_addr();
-        if (!g_wz_addr_ok && MessageBoxW(g_wz, L"The playit.gg address isn't answering yet. Continue anyway (you can finish it later in Share > Use playit.gg)?", L"Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
         wz_enter(W_ROUTER); break;
     case W_ROUTER: wz_enter(W_SHARE); break;
     case W_SHARE:
@@ -886,7 +851,7 @@ static void wz_next(void) {
 }
 static void wz_back(void) {
     int to = g_wz_step - 1;
-    if (g_wz_step == W_ROUTER && g_wz_who == 1) to = W_WHO;
+    if (g_wz_step == W_ROUTER) to = W_WHO;
     if (g_wz_step == W_SHARE && g_wz_who == 0) to = W_WHO;
     if (to >= 0) wz_enter(to);
 }
@@ -899,10 +864,11 @@ static LRESULT CALLBACK WizProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND: { RECT r; GetClientRect(h, &r); FillRect((HDC)w, &r, br_panel); return 1; }
     case WM_PAINT: {
         PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
-        static const wchar_t *names[] = {L"1 Name", L"2 Who joins", L"3 Address", L"4 Letting in", L"5 Share"};
-        for (int i = 0; i < W_N; i++) {
-            RECT r = {18 + i * 106, 14, 18 + i * 106 + 100, 42};
-            int skipped = (g_wz_who != 2 && i == W_ADDR) || (g_wz_who == 0 && i > W_WHO);
+        static const wchar_t *names[] = {L"1 Name", L"2 Who joins", L"", L"3 Letting in", L"4 Share"};
+        for (int i = 0, col = 0; i < W_N; i++) {
+            if (i == W_ADDR) continue;   /* the playit.gg address step is gone */
+            RECT r = {18 + col * 132, 14, 18 + col * 132 + 124, 42}; col++;
+            int skipped = g_wz_who == 0 && i > W_WHO;
             fill(dc, r, i == g_wz_step ? C_ACC : i < g_wz_step && !skipped ? RGB(225, 245, 238) : C_TILE, 10);
             txt(dc, f_small, i == g_wz_step ? RGB(255, 255, 255) : i < g_wz_step && !skipped ? RGB(15, 110, 86) : C_MUTE, r, names[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
@@ -911,11 +877,7 @@ static LRESULT CALLBACK WizProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HWND c = (HWND)l;
         if (c == g_wz_next) wz_next();
         else if (c == g_wz_back) wz_back();
-        else if (c == g_wzc[W_ADDR][0]) { int ok; wchar_t *r = host_call("POST", "/admin/host/playit", "", 0, &ok); free(r);
-                                            wz_note(W_ADDR, C_MUTE, L"Sign in on the playit.gg page that opens (first time only). The address appears here by itself; then press Check."); SetTimer(h, 2, 3000, NULL); }
-        else if (c == g_wzc[W_ADDR][6]) { g_wz_addr_ok = 0; wz_check_addr(); }
-        else if (c == g_wzc[W_ADDR][2] && HIWORD(w) == EN_CHANGE) g_wz_addr_ok = 0;
-        else if (c == g_wzc[W_ROUTER][2]) { wz_firewall(); if (g_wz_who == 2 && !g_wz_addr_ok) wz_router(); }
+        else if (c == g_wzc[W_ROUTER][2]) { wz_firewall(); if (g_wz_who == 2) wz_router(); }
         else if (c == g_wzc[W_ROUTER][3]) {
             MIB_IPFORWARDROW rt; char gw[64] = "192.168.1.1";
             if (GetBestRoute(inet_addr("8.8.8.8"), 0, &rt) == NO_ERROR) { struct in_addr a; a.s_addr = rt.dwForwardNextHop; snprintf(gw, sizeof gw, "%s", inet_ntoa(a)); }
@@ -928,11 +890,6 @@ static LRESULT CALLBACK WizProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             wz_show(); }
         return 0; }
     case WM_TIMER:
-        if (w == 2) {   /* waiting for the server's playit address */
-            char *js; char a[300] = "";
-            if (http("GET", "/admin/host/status", "", 0, &js)) { json_get(js, "\"settings\"", "tunnel_address", a, sizeof a); free(js); }
-            if (a[0]) { KillTimer(h, 2); wchar_t wa[300]; MultiByteToWideChar(CP_UTF8, 0, a, -1, wa, 300); SetWindowTextW(g_wzc[W_ADDR][2], wa); wz_check_addr(); }
-            return 0; }
         if (g_wz_step == W_SHARE) wz_package_note(); return 0;
     case WM_CLOSE: DestroyWindow(h); return 0;
     case WM_DESTROY: KillTimer(h, 1); KillTimer(h, 2); g_wz = NULL; EnableWindow(g_win, TRUE); SetForegroundWindow(g_win); return 0;
@@ -963,19 +920,10 @@ static void do_wizard(void) {
     g_wz_note[W_NAME] = wz_ctl(L"STATIC", L"You can change all of this later in Hosting.", 0, X, y + 124, CWD, 40, f_small);
     /* 2 who */
     g_wzc[W_WHO][0] = wz_ctl(L"STATIC", L"Who will play on your server?", 0, X, y, CWD, 24, f_h);
-    const wchar_t *who[] = {L"Only me, on this PC", L"Friends on my Wi-Fi / home network", L"Friends over the internet (free playit.gg address)"};
+    const wchar_t *who[] = {L"Only me, on this PC", L"Friends on my Wi-Fi / home network", L"Friends over the internet (port forward in my router)"};
     for (int i = 0; i < 3; i++) g_wzc[W_WHO][1 + i] = wz_ctl(L"BUTTON", who[i], WS_TABSTOP | BS_AUTORADIOBUTTON | (i == 0 ? WS_GROUP : 0), X, y + 36 + i * 36, CWD, 30, f_body);
     SendMessageW(g_wzc[W_WHO][1 + g_wz_who], BM_SETCHECK, BST_CHECKED, 0);
     g_wz_note[W_WHO] = wz_ctl(L"STATIC", L"Same Wi-Fi friends join with the home-network code or the search button in their login window.", 0, X, y + 150, CWD, 40, f_small);
-    /* 3 address */
-    g_wzc[W_ADDR][0] = wz_ctl(L"BUTTON", L"Set up playit.gg (free; you sign in once, nothing to install)", WS_TABSTOP, X, y, CWD, 32, f_small);
-    g_wzc[W_ADDR][1] = wz_ctl(L"STATIC", L"Overfield Server runs playit by itself and makes the tunnel. Or paste an address you already have:", 0, X, y + 44, CWD, 22, f_small);
-    g_wzc[W_ADDR][4] = wz_ctl(L"STATIC", L"Internet address (like word-word.gl.at.ply.gg:12345)", 0, X, y + 76, CWD, 20, f_small);
-    g_wzc[W_ADDR][2] = wz_ctl(L"EDIT", w2, WS_TABSTOP | ES_AUTOHSCROLL, X, y + 100, CWD - 120, 30, f_body);
-    g_wzc[W_ADDR][6] = wz_ctl(L"BUTTON", L"Check", WS_TABSTOP, X + CWD - 110, y + 100, 110, 30, f_small);
-    g_wz_note[W_ADDR] = wz_ctl(L"STATIC", sn[0] ? L"An address is already set: press Next, or paste a new one and press Check." :
-                               L"Works with any router or internet provider. Players install nothing; they type this address in the login window.", 0, X, y + 146, CWD, 60, f_small);
-    if (sn[0]) g_wz_addr_ok = 1;
     /* 4 letting friends in */
     g_wzc[W_ROUTER][0] = wz_ctl(L"STATIC", L"Letting friends in", 0, X, y, CWD, 24, f_h);
     g_wz_note[W_ROUTER] = wz_ctl(L"STATIC", L"", 0, X, y + 34, CWD, 40, f_small);

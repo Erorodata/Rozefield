@@ -300,12 +300,10 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
             i = self.info()
             st = dict(i, uptime=int(time.time() - START), router=netsvc.STATUS['router'],
                       public_ip=netsvc.STATUS['public_ip'], package=hostdata.package_status(),
-                      settings=hostcfg.public_view(), local=local, playit=__import__('game.playit', fromlist=['STATE']).STATE)
+                      settings=hostcfg.public_view(), local=local)
             return json.dumps(st, ensure_ascii=False).encode('utf-8'), 200, 'application/json'
-        if p == 'playit' and method == 'POST':   # Share > Use playit.gg
-            from game import playit
-            st = playit.want_now()
-            return f"OK|{st.get('state')}|{st.get('address') or st.get('url') or st.get('msg')}".encode('utf-8'), 200, txt
+        if p == 'playit' and method == 'POST':   # older panels: playit.gg was removed (Build 121)
+            return b'ERR|playit.gg was removed: forward TCP port 18880 in your router (Share shows how)', 200, txt
         if p == 'settings' and method == 'POST':
             try:
                 hostcfg.update(json.loads(body.decode('utf-8')))
@@ -975,11 +973,10 @@ async def main():
     migrate_local_ids(log.info)   # Rozefield-made accounts never sit on an official player id
     from game import netsvc
     netsvc.start(([a.link_port] if a.link_port else []) + ([80, a.http_port, a.gate_port] if a.dns_port else [a.http_port, a.gate_port]), http.info)
-    from game import playit   # players anywhere: playit.gg when the router didn't open the port
-    playit.end_leftovers()    # one left by a server that was ended without its cleanup (older builds)
-    playit.start(a.link_port, lambda: str(netsvc.STATUS.get('router', '')).startswith('open'))
-    import atexit
-    atexit.register(playit.stop)
+    # playit.gg was removed (Build 121): players from anywhere come in through the router's port forward (UPnP or
+    # by hand). End any playitd.exe an older build left running in the background.
+    from game import playit
+    playit.end_leftovers()
     log.info('Rozefield up: dispatch port %s, gate port %s, address %s', a.http_port, a.gate_port, a.public_ip)
     await asyncio.gather(*(s.serve_forever() for s in servers))
 
