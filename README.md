@@ -9,13 +9,13 @@ At 100% Playability the project is usable; drop rates, stats and rewards reach t
 
 ### Playability
 
-| Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
-|---|---:|---:|---:|---:|
-| **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
-| **Server & connection** | 91.7% | 91.7% | **81.8% (-9.9%)** | 7 / 11 |
-| **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | 87.5% | **84.5% (+24.3%)** | 89 / 129 |
-| **Overall** | **83.29%** | **91.67%** | **88.45% (+5.16%)** | **45 items left** |
+| Area | Before (2026-11-26) | Now (2026-12-02) | Done / Total |
+|---|---:|---:|---:|
+| **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
+| **Server & connection** | 91.7% | **81.8% (-9.9%)** | 7 / 11 |
+| **Content (Global + CN)** | 87.5% | **87.5%** | 3 / 4 |
+| **Gameplay** | 60.2% | **84.5% (+24.3%)** | 89 / 129 |
+| **Overall** | **83.29%** | **88.45% (+5.16%)** | **45 items left** |
 
 ### Data Sync
 
@@ -228,7 +228,7 @@ OverField preservation: run the game on your own server after the official one c
 
 ![Rozefield progress chart](docs/progress.png)
 
-_Updated 2026-12-01 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
+_Updated 2026-12-02 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
 
 ## About
 

@@ -20,7 +20,6 @@ Kept up to date with every build; the capture rows that would fix each line are 
 |---|---|---|
 | Astral Atlas boxes: 22 "Gain [X]" boxes from the game files (Build 142), 10 more from captures (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40); about 150 ability / map / blessing boxes and 14 "Gain" boxes whose name matches no item exactly (e.g. 1:4 Mining Pick, 3 x "Starstone" where the item is "Starstones") | Nothing (logged `[atlas]`; no estimate) | 1 |
 | Astral Atlas page reward | Starstone | 2 |
-| Dye: the colour of a random dye (401), guaranteed 5/5 included | Random, not official: made by the client's dye shader from the pattern (pictureId + 64 params), not in the game tables or captures; needs the shader decoded from the client bundles. Fixed dyes (402-470) are official (dyestuff.DyeData) | 1 |
 | Area level-up | **Official** (game reward pool 3 + map + area + step per level, Build 137; capture area 2008 Lv 2 matches) | 4 |
 | Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83) | 5 |
 | Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98) | 6, 7 |

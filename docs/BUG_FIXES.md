@@ -238,6 +238,13 @@ Every bug fixed in Rozefield, oldest first. Sources: git history (Builds 1–34 
 
 | First recruit forced Shiika (no source) | Build 145: switchable QOL `qol.json` `first_recruit_salvager` (owner: on) | Owner QOL |
 
+
+## Build 146
+
+| Bug | Fix | Source |
+|---|---|---|
+| Dye: random colour not one of the 5 boxes; 5/5 did not give the picked colour | Boxes computed like the client (swirl shader + base pictures + 5 ruler ticks); guaranteed dye = picked box, others 1 of 5 | Game files (shader, pictures) + capture (2 coefficients, guarantee rule) |
+
 ## Open after the cross-check
 
 | Row | What | Why open |

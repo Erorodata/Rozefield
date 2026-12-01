@@ -1782,10 +1782,24 @@ def outfit_dye(ctx, req):
     elif req.get('specifyColor'):
         col = {k: v for k, v in req['specifyColor'].items() if k != 'pos'}
     else:
-        # NOT OFFICIAL (no source yet): the random-dye colour comes from the client's dye shader (pattern pictureId +
-        # 64 params + uvy + boosted swatch). Neither the game tables nor the captures give it, so it is random until
-        # that shader is decoded from the client bundles. docs/NOT_BUILT.md lists it.
-        col = {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
+        # Official: one of the 5 Dye Assistant boxes, worked out like the client (game/dyeswirl.py: the client's swirl
+        # shader + base pictures + the slider's 5 ticks). The guaranteed dye (counter back to 0) gives the box the player
+        # picked (addRateColorIndex 1-5; 4/4 captures); any other dye, one of the 5 at random (captures: 3 of 14 hit the
+        # picked box, as 1 in 5; no rate in the game files).
+        import logging
+        from game import dyeswirl
+        pat = p.s.get('dye_param', {}).get(str(oid))
+        if pat:
+            boxes = dyeswirl.five_colours(pat.get('pictureId', 1), pat.get('params') or [0] * 64, req.get('uvy', 0))
+            pick = int(req.get('addRateColorIndex') or 0)
+            r, g, b = boxes[pick - 1] if n == 0 and 1 <= pick <= 5 else random.choice(boxes)
+            logging.getLogger('rozefield').info('[dye] %s outfit %s uvy %.3f boxes %s pick %s%s -> %02X%02X%02X', p.s.get('name'), oid,
+                     float(req.get('uvy') or 0), ' '.join('%02X%02X%02X' % c for c in boxes), pick,
+                     ' (guaranteed)' if n == 0 else '', r, g, b)
+            col = {'red': r, 'green': g, 'blue': b}
+        else:   # no pattern selected yet (should not happen: the client selects the colorant first)
+            logging.getLogger('rozefield').warning('[dye] %s outfit %s: no pattern, random colour', p.s.get('name'), oid)
+            col = {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
     col = dict({c: v for c, v in col.items() if v}, pos=req.get('pos', 0))
     p.s.setdefault('dye_pending', {})[str(oid)] = {'schemeIndex': si, 'color': col}
     p.s['dye_total'] = n
