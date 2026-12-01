@@ -24,8 +24,23 @@ _FLAGS = {'--instance': 'ROZEFIELD_INSTANCE', '--patch-dir': 'ROZEFIELD_PATCH_DI
           '--packs-dir': 'ROZEFIELD_PACKS_DIR'}
 
 
+def _fix_quotes(argv):
+    """Windows reads a folder written as "C:\\dir\\" (a .bat %~dp0 in quotes) as C:\\dir" plus the rest of the line in
+    one argument: the backslash before the closing quote makes it a literal quote. Split it back into its arguments."""
+    out = []
+    for a in argv:
+        if '"' in a:
+            head, rest = a.split('"', 1)
+            out.append(head.rstrip('\\/') or head)
+            out += rest.replace('"', ' ').split()
+        else:
+            out.append(a)
+    return out
+
+
 def set_instance_from_argv(argv):
     """Read --instance / --patch-dir / --dlc-dir before the game modules import (they take their folders at import)."""
+    argv = _fix_quotes(argv)
     for i, a in enumerate(argv):
         for flag, env in _FLAGS.items():
             if a == flag and i + 1 < len(argv):
@@ -34,6 +49,7 @@ def set_instance_from_argv(argv):
                 os.environ[env] = a.split('=', 1)[1]
 
 
+sys.argv[:] = _fix_quotes(sys.argv)   # the server's own argument parser gets the repaired line too
 set_instance_from_argv(sys.argv)   # before anything takes its folders
 INSTANCE = re.sub(r'[^a-z0-9]', '', (os.environ.get('ROZEFIELD_INSTANCE') or '').lower())
 
@@ -47,6 +63,12 @@ PATCH = os.environ.get('ROZEFIELD_PATCH_DIR') or _named('patch')   # --patch-dir
 DLC = os.environ.get('ROZEFIELD_DLC_DIR') or _named('dlc')         # --dlc-dir: load DLC packs from elsewhere
 EXTRA_PACKS = os.environ.get('ROZEFIELD_PACKS_DIR') or ''           # --packs-dir: more content packs, after packs/
 LOGS = _named('logs')
+
+
+def missing_dirs():
+    """Folders given with --patch-dir / --dlc-dir / --packs-dir that do not exist (logged at start)."""
+    return [(f, os.environ[e]) for f, e in _FLAGS.items() if f != '--instance' and os.environ.get(e)
+            and not os.path.isdir(os.environ[e])]
 ACCOUNTS = os.path.join(SAVE, 'accounts')
 MAIN_ACCOUNTS = os.path.join(HERE, 'save', 'accounts')   # the default instance's accounts (copy source)
 

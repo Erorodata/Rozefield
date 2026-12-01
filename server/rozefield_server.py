@@ -974,6 +974,8 @@ async def main():
     logging.getLogger().addHandler(admin.RING)
     from game import dlc as _dlc
     _dlc.report()   # "DLC loaded ..." lines kept from startup
+    for flag, d in paths.missing_dirs():
+        log.warning('%s %s: folder not found, nothing loaded from it', flag, d)
     from game import hostdata
     hostdata.apply_incoming(log.info)   # a server export imported from the panel switches in here
     try:   # the panel finds a server left running from an earlier start by this file
