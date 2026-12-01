@@ -1,14 +1,14 @@
-# Rozefield progress — 91.67%
+# Rozefield progress — 90.81%
 
-`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` **91.67%**
+`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` **90.81%**
 
 | Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
 |---|---:|---:|---:|---:|
 | **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
-| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
+| **Gameplay** | 60.2% | 87.5% | **84.1% (+23.9%)** | 30 / 44 |
+| **Overall** | **83.29%** | **91.67%** | **90.81% (+7.52%)** | **16 items left** |
 
 OverField preservation: run the game on your own server after the official one closes.
 
@@ -26,7 +26,7 @@ OverField preservation: run the game on your own server after the official one c
 | Preservation & archive | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` | **100.0%** |
 | Server & connection | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **91.7%** |
 | Content (Global + CN) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
-| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` | **87.5%** |
+| Gameplay | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱` | **84.1%** |
 
 🟩 done · 🟨 in progress (`test` / `retest` / `captured`) · 🟥 blocked · ⬛ not yet · ⬜ isolated
 
@@ -63,7 +63,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | CN-only text translated to English | done |
 | 🟨 | English UI after the CN patch | in progress — fix shipped, needs an in-game check |
 
-## Gameplay — 87.5%
+## Gameplay — 84.1%
 
 | | Item | Stage | Status |
 |---|---|---|---|
@@ -77,13 +77,13 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Chat and GM console: world and channel history kept across logins and restarts | `done` | done — confirmed in Build 76 play-test |
 | 🟩 | Umbrella / badge / tool appearance | `test` | done — needs in-game check |
 | 🟩 | Garden plaza: lift, presets, 500,000 limit | `done` | done — confirmed in play-test |
-| 🟩 | Recruit banners and pulls | `done` | done |
+| 🟨 | Recruit banners and pulls | `retest` | in progress — Build 130: each banner by its own table row and Details text (limited: featured within 70, count shared by limited banners; Beginner 50 and closes at 50; Standard 300-pull pick; Footage pity on SSR Footage); needs in-game check |
 | 🟩 | Recruit result screen (animation, can't leave) | `done` | done — confirmed in Build 51 play-test; results carry official bonus items + quality |
-| 🟨 | Quest engine: main story, story rewards, daily, delegate | `retest` | in progress |
+| 🟨 | Quest engine: main story, story rewards, daily, delegate | `retest` | in progress — daily / side / Part-Time claims failed from Build 110 to 130 (fixed in 131); needs in-game check |
 | 🟩 | Quest steps with an event rule | `done` | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 1,265/1,265 |
 | 🟩 | Main story quests cleared by an automated new account | `done` | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` 100.00% 648/648 |
 | 🟩 | Achievements: view archived progress | `test` | done |
-| 🟩 | Achievements: earn and claim | `retest` | done — counted from play, claim + group rewards; needs in-game check |
+| 🟨 | Achievements: earn and claim | `retest` | in progress — player reports 2026-12-01: character achievements not updating, reward step unlocked before the badge; needs a fix and an in-game check |
 | 🟨 | Dye | `retest` | in progress — each dye uses 1 colorant as official; needs in-game check |
 | 🟩 | Scrap (disassemble) | `test` | done |
 | 🟩 | Life skills: cooking, sewing, making, handicraft, fishing | `test` | done — recipes, success chance, levels, skills, handbook rewards; needs in-game check |
@@ -107,7 +107,7 @@ OverField preservation: run the game on your own server after the official one c
 | 🟩 | Gift-bag bulk open, lock gear | `test` | done — needs in-game check |
 | ⬜ | Gomoku vs AI reward | `isolated` | isolated — Cannot access Event |
 | 🟨 | Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting | `test` | in progress — tested with 2 local clients; needs in-game check |
-| 🟩 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `test` | done — official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check |
+| 🟨 | Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) | `retest` | in progress — Part-Time Job tiers built in Build 133 from GlobalConfig DayFiveQuestBonus (start 1 orange / 2 blue / 2 green, refill green then blue then grey 1x, reward x multiplier); claims failed from Build 110 to 130; Moon Points to Wish Stones as official capture; needs in-game check |
 | ⬜ | Online Gomoku (2 players) | `isolated` | isolated — Cannot access Event |
 | 🟨 | Photo wall (upload, browse, like, favourite, delete) | `retest` | in progress — pictures served back to the game (full and thumbnail); needs in-game check |
 | 🟨 | Rankings: Abyss, Boss Rush (everyone on this server) | `test` | in progress |
@@ -155,7 +155,7 @@ Rozefield preserves OverField: the archived client and a private server that run
 | **Outfits & Dye** | Protected original dye slot (Slot 0) | Every outfit keeps Slot 0 for its original colors (selectable anytime, cannot be dyed over) with Slot 1 unlocked by default for custom dyeing. |
 | **Co-op** | Minimum players reduced (3 → 2) | Pop Balloons and Aerial Adventure can start with 2 players instead of 3. |
 | **Shops** | All Fishing Rods on Chang's Store | All 10 Fishing Rods moved from Sherry to Chang's Lifestyle Store with official currencies (unpriced rods in Feline Tokens to encourage co-op). |
-| **New Players** | First recruit 100% guarantees Shiika | New accounts always receive Shiika (`102001`) on their first recruit, matching the prologue story. |
+| **New Players** | First recruit brings Shiika | While a new account has fewer than 2 Salvagers, its first recruit brings Shiika (`102001`): Recruit unlocks at prologue quest 100013 (`GlobalConfig Gacha_QuestUnlock`), where Shiika introduces herself; the official pull result was not recorded. |
 | **Hidden Chests** | Upgraded Hidden Chest rewards (no Skill Stones) | Skill Stones (`1102`) are easily farmed from regular play and less worthwhile for one-time Hidden Chests; replaced those slots with permanent orphan Costumes, Q4 Weapons, Umbrellas, Furniture, and Q4 Imprints that had no other origin in-game (ranked by rarity & release era). |
 | **Dungeons** | Multiplier works for Quick Raid | The stage multiplier (`x1`–`x3`) now applies to **Quick Raid** (`DungeonSweepReq`) in addition to manual Start, and all 152 Resource Dungeon stages scale accurately per stage tier. |
 | **Plaza** | Fixed Seasonal Plaza Channels (Seasonal > Theme World) | Public Channel 1 stays clean default; Channels 2–12 host fixed themes ordered **Seasonal first** (`Ch 2`: Sakura · `Ch 3`: Summer Beach · `Ch 4`: Apple Camping · `Ch 5`: Autumn · `Ch 6`: Christmas · `Ch 7`: New Year · `Ch 12`: Halloween) followed by **Theme Worlds** (`Ch 8`: Cake World · `Ch 9`: Hot Pot · `Ch 10`: Campus Band · `Ch 11`: Mushroom). |

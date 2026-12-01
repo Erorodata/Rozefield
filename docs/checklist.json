@@ -1,380 +1,446 @@
 {
-  "title": "Rozefield progress",
-  "subtitle": "OverField preservation: run the game on your own server after the official one closes.",
-  "latest": {"date": "2026-11-30", "overall": 91.67, "areas": {"Preservation & archive": 100.0, "Server & connection": 91.7, "Content (Global + CN)": 87.5, "Gameplay": 87.5}},
-  "previous": {
-    "date": "2026-11-26",
-    "overall": 83.29,
-    "areas": {
-      "Preservation & archive": 93.8,
-      "Server & connection": 91.7,
-      "Content (Global + CN)": 87.5,
-      "Gameplay": 60.2
-    }
+ "title": "Rozefield progress",
+ "subtitle": "OverField preservation: run the game on your own server after the official one closes.",
+ "latest": {
+  "date": "2026-11-30",
+  "overall": 91.67,
+  "areas": {
+   "Preservation & archive": 100.0,
+   "Server & connection": 91.7,
+   "Content (Global + CN)": 87.5,
+   "Gameplay": 87.5
+  }
+ },
+ "previous": {
+  "date": "2026-11-26",
+  "overall": 83.29,
+  "areas": {
+   "Preservation & archive": 93.8,
+   "Server & connection": 91.7,
+   "Content (Global + CN)": 87.5,
+   "Gameplay": 60.2
+  }
+ },
+ "story_autorun": {
+  "reached": 648,
+  "note": "new account, automated run with the level raised by GM when a story needs it: all 648 main-story quests finish"
+ },
+ "areas": [
+  {
+   "name": "Preservation & archive",
+   "rows": [
+    [
+     "Global client backup (playable copy)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "CN 1.1.12 client copy (source of CN content)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Protocol recovered: 154 proto files, 2,308 messages, 733 message ids",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Official traffic captures (redacted copies in repo)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Archived account imported and playable",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Public snapshot of 490 other players",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Player backup tool Overfield Backup.exe",
+     "done",
+     "approved & fixed during Rozefield build (480 read-only queries)",
+     ""
+    ],
+    [
+     "Import backup from the login window",
+     "done",
+     "",
+     ""
+    ]
+   ]
   },
-  "story_autorun": {
-    "reached": 648,
-    "note": "new account, automated run with the level raised by GM when a story needs it: all 648 main-story quests finish"
+  {
+   "name": "Server & connection",
+   "rows": [
+    [
+     "Dispatch, HTTPDNS and region info",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Login window with account picker",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Patch delivery through the game's own updater",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "@requests_handled",
+     "bar",
+     "",
+     ""
+    ],
+    [
+     "@requests_seen",
+     "bar",
+     "",
+     ""
+    ],
+    [
+     "Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script",
+     "partial",
+     "needs a test with a second PC",
+     ""
+    ]
+   ]
   },
-  "areas": [
-    {
-      "name": "Preservation & archive",
-      "rows": [
-        [
-          "Global client backup (playable copy)",
-          "done"
-        ],
-        [
-          "CN 1.1.12 client copy (source of CN content)",
-          "done"
-        ],
-        [
-          "Protocol recovered: 154 proto files, 2,308 messages, 733 message ids",
-          "done"
-        ],
-        [
-          "Official traffic captures (redacted copies in repo)",
-          "done"
-        ],
-        [
-          "Archived account imported and playable",
-          "done"
-        ],
-        [
-          "Public snapshot of 490 other players",
-          "done"
-        ],
-        [
-          "Player backup tool Overfield Backup.exe",
-          "done",
-          "approved & fixed during Rozefield build (480 read-only queries)"
-        ],
-        [
-          "Import backup from the login window",
-          "done"
-        ]
-      ]
-    },
-    {
-      "name": "Server & connection",
-      "rows": [
-        [
-          "Dispatch, HTTPDNS and region info",
-          "done"
-        ],
-        [
-          "Login window with account picker",
-          "done"
-        ],
-        [
-          "Patch delivery through the game's own updater",
-          "done"
-        ],
-        [
-          "@requests_handled",
-          "bar"
-        ],
-        [
-          "@requests_seen",
-          "bar"
-        ],
-        [
-          "Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script",
-          "partial",
-          "needs a test with a second PC"
-        ]
-      ]
-    },
-    {
-      "name": "Content (Global + CN)",
-      "rows": [
-        [
-          "CN-only table rows merged into Global data",
-          "done"
-        ],
-        [
-          "CN-only assets ported through the updater (1,120)",
-          "done"
-        ],
-        [
-          "CN-only text translated to English",
-          "done"
-        ],
-        [
-          "English UI after the CN patch",
-          "partial",
-          "fix shipped, needs an in-game check"
-        ]
-      ]
-    },
-    {
-      "name": "Gameplay",
-      "rows": [
-        [
-          "New account start, characters, team",
-          "done"
-        ],
-        [
-          "Outfits, gear equip, weapon / armor enhance",
-          "done"
-        ],
-        [
-          "Character level up, level break, star up, skill up",
-          "partial",
-          "costs from the game tables; needs in-game check",
-          "test"
-        ],
-        [
-          "Profile, outfit / gear presets, pets, visit a friend's garden",
-          "done",
-          "confirmed in Build 76 play-test",
-          "done"
-        ],
-        [
-          "Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset",
-          "done",
-          "needs in-game check",
-          "retest"
-        ],
-        [
-          "Food buffs and item use",
-          "done"
-        ],
-        [
-          "Channels, scenes, fields, friends' gardens",
-          "done"
-        ],
-        [
-          "Chat and GM console: world and channel history kept across logins and restarts",
-          "done",
-          "confirmed in Build 76 play-test",
-          "done"
-        ],
-        [
-          "Umbrella / badge / tool appearance",
-          "done",
-          "needs in-game check",
-          "test"
-        ],
-        [
-          "Garden plaza: lift, presets, 500,000 limit",
-          "done",
-          "confirmed in play-test"
-        ],
-        [
-          "Recruit banners and pulls",
-          "done"
-        ],
-        [
-          "Recruit result screen (animation, can't leave)",
-          "done",
-          "confirmed in Build 51 play-test; results carry official bonus items + quality"
-        ],
-        [
-          "Quest engine: main story, story rewards, daily, delegate",
-          "partial",
-          "",
-          "retest"
-        ],
-        [
-          "@quest_steps",
-          "bar"
-        ],
-        [
-          "@story_autorun",
-          "bar"
-        ],
-        [
-          "Achievements: view archived progress",
-          "done",
-          "",
-          "test"
-        ],
-        [
-          "Achievements: earn and claim",
-          "done",
-          "counted from play, claim + group rewards; needs in-game check",
-          "retest"
-        ],
-        [
-          "Dye",
-          "partial",
-          "each dye uses 1 colorant as official; needs in-game check",
-          "retest"
-        ],
-        [
-          "Scrap (disassemble)",
-          "done",
-          "",
-          "test"
-        ],
-        [
-          "Life skills: cooking, sewing, making, handicraft, fishing",
-          "done",
-          "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
-          "test"
-        ],
-        [
-          "Gathering tools (net, axe, hammer, gloves, bottle)",
-          "done",
-          "confirmed in play-test"
-        ],
-        [
-          "Dungeons (story, resource), vitality, sweep, monster drops",
-          "done",
-          "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed"
-        ],
-        [
-          "Field treasure chests, encounters, riddles, challenges, moons",
-          "done",
-          "confirmed in Build 76 play-test",
-          "done"
-        ],
-        [
-          "Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server)",
-          "partial",
-          "all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check",
-          "retest"
-        ],
-        [
-          "Perform (instruments, emotes)",
-          "done"
-        ],
-        [
-          "Events: Pass, Gashapon, 7-day sign-in (official flow)",
-          "done",
-          "confirmed in Build 51 play-test (Event menu clean, table-driven rewards)"
-        ],
-        [
-          "Wishing tree and Wish Stone exchange",
-          "done",
-          "from the capture; Wish Stone income is estimated",
-          "captured"
-        ],
-        [
-          "Abyss: info, teams, team switch, best time",
-          "partial",
-          "from the capture",
-          "retest"
-        ],
-        [
-          "Group emotes, dice, friend gifts (friendship points)",
-          "done",
-          "confirmed in Build 76 play-test",
-          "done"
-        ],
-        [
-          "Energy / vitality purchases (official prices)",
-          "done",
-          "needs in-game check",
-          "test"
-        ],
-        [
-          "Exploration (send a team out), team exploration",
-          "partial",
-          "official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check",
-          "test"
-        ],
-        [
-          "Handbook, imprint, treasure, badge, character achievement rewards",
-          "partial",
-          "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
-          "retest"
-        ],
-        [
-          "Field extras: coins, supply box, campfire, sitting, clap, music notes",
-          "done",
-          "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
-          "test"
-        ],
-        [
-          "Digging (TreasureDigReq)",
-          "isolated",
-          "Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage",
-          "isolated"
-        ],
-        [
-          "Redemption codes (server owner sets them in save/codes.json)",
-          "done"
-        ],
-        [
-          "Boss Rush (solo), Abyss quest rewards",
-          "partial",
-          "needs in-game check",
-          "test"
-        ],
-        [
-          "Pet release",
-          "done",
-          "tested & verified",
-          "done"
-        ],
-        [
-          "Gift-bag bulk open, lock gear",
-          "done",
-          "needs in-game check",
-          "test"
-        ],
-        [
-          "Gomoku vs AI reward",
-          "isolated",
-          "Cannot access Event",
-          "isolated"
-        ],
-        [
-          "Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting",
-          "partial",
-          "tested with 2 local clients; needs in-game check",
-          "test"
-        ],
-        [
-          "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
-          "done",
-          "official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check",
-          "test"
-        ],
-        [
-          "Online Gomoku (2 players)",
-          "isolated",
-          "Cannot access Event",
-          "isolated"
-        ],
-        [
-          "Photo wall (upload, browse, like, favourite, delete)",
-          "partial",
-          "pictures served back to the game (full and thumbnail); needs in-game check",
-          "retest"
-        ],
-        [
-          "Rankings: Abyss, Boss Rush (everyone on this server)",
-          "partial",
-          "",
-          "test"
-        ],
-        [
-          "Restaurant mini-game (buy, merge, sell, serve, quests)",
-          "isolated",
-          "Cannot access Event",
-          "isolated"
-        ],
-        [
-          "Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling)",
-          "done",
-          "official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json"
-        ],
-        [
-          "Overfield Backup: background start, follows a Steam restart, log file",
-          "done",
-          "approved & fixed during Rozefield build",
-          "done"
-        ],
-        [
-          "World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]",
-          "done",
-          "ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check",
-          "test"
-        ]
-      ]
-    }
-  ]
+  {
+   "name": "Content (Global + CN)",
+   "rows": [
+    [
+     "CN-only table rows merged into Global data",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "CN-only assets ported through the updater (1,120)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "CN-only text translated to English",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "English UI after the CN patch",
+     "partial",
+     "fix shipped, needs an in-game check",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Gameplay",
+   "rows": [
+    [
+     "New account start, characters, team",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Outfits, gear equip, weapon / armor enhance",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Character level up, level break, star up, skill up",
+     "partial",
+     "costs from the game tables; needs in-game check",
+     "test"
+    ],
+    [
+     "Profile, outfit / gear presets, pets, visit a friend's garden",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset",
+     "done",
+     "needs in-game check",
+     "retest"
+    ],
+    [
+     "Food buffs and item use",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Channels, scenes, fields, friends' gardens",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Chat and GM console: world and channel history kept across logins and restarts",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Umbrella / badge / tool appearance",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Garden plaza: lift, presets, 500,000 limit",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Recruit banners and pulls",
+     "partial",
+     "Build 130: each banner by its own table row and Details text (limited: featured within 70, count shared by limited banners; Beginner 50 and closes at 50; Standard 300-pull pick; Footage pity on SSR Footage); needs in-game check",
+     "retest"
+    ],
+    [
+     "Recruit result screen (animation, can't leave)",
+     "done",
+     "confirmed in Build 51 play-test; results carry official bonus items + quality",
+     ""
+    ],
+    [
+     "Quest engine: main story, story rewards, daily, delegate",
+     "partial",
+     "daily / side / Part-Time claims failed from Build 110 to 130 (fixed in 131); needs in-game check",
+     "retest"
+    ],
+    [
+     "@quest_steps",
+     "bar",
+     "",
+     ""
+    ],
+    [
+     "@story_autorun",
+     "bar",
+     "",
+     ""
+    ],
+    [
+     "Achievements: view archived progress",
+     "done",
+     "",
+     "test"
+    ],
+    [
+     "Achievements: earn and claim",
+     "partial",
+     "player reports 2026-12-01: character achievements not updating, reward step unlocked before the badge; needs a fix and an in-game check",
+     "retest"
+    ],
+    [
+     "Dye",
+     "partial",
+     "each dye uses 1 colorant as official; needs in-game check",
+     "retest"
+    ],
+    [
+     "Scrap (disassemble)",
+     "done",
+     "",
+     "test"
+    ],
+    [
+     "Life skills: cooking, sewing, making, handicraft, fishing",
+     "done",
+     "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
+     "test"
+    ],
+    [
+     "Gathering tools (net, axe, hammer, gloves, bottle)",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Dungeons (story, resource), vitality, sweep, monster drops",
+     "done",
+     "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed",
+     ""
+    ],
+    [
+     "Field treasure chests, encounters, riddles, challenges, moons",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server)",
+     "partial",
+     "all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check",
+     "retest"
+    ],
+    [
+     "Perform (instruments, emotes)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Events: Pass, Gashapon, 7-day sign-in (official flow)",
+     "done",
+     "confirmed in Build 51 play-test (Event menu clean, table-driven rewards)",
+     ""
+    ],
+    [
+     "Wishing tree and Wish Stone exchange",
+     "done",
+     "from the capture; Wish Stone income is estimated",
+     "captured"
+    ],
+    [
+     "Abyss: info, teams, team switch, best time",
+     "partial",
+     "from the capture",
+     "retest"
+    ],
+    [
+     "Group emotes, dice, friend gifts (friendship points)",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Energy / vitality purchases (official prices)",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Exploration (send a team out), team exploration",
+     "partial",
+     "official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check",
+     "test"
+    ],
+    [
+     "Handbook, imprint, treasure, badge, character achievement rewards",
+     "partial",
+     "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
+     "retest"
+    ],
+    [
+     "Field extras: coins, supply box, campfire, sitting, clap, music notes",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Digging (TreasureDigReq)",
+     "isolated",
+     "Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage",
+     "isolated"
+    ],
+    [
+     "Redemption codes (server owner sets them in save/codes.json)",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Boss Rush (solo), Abyss quest rewards",
+     "partial",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Pet release",
+     "done",
+     "tested & verified",
+     "done"
+    ],
+    [
+     "Gift-bag bulk open, lock gear",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Gomoku vs AI reward",
+     "isolated",
+     "Cannot access Event",
+     "isolated"
+    ],
+    [
+     "Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
+     "partial",
+     "Part-Time Job tiers built in Build 133 from GlobalConfig DayFiveQuestBonus (start 1 orange / 2 blue / 2 green, refill green then blue then grey 1x, reward x multiplier); claims failed from Build 110 to 130; Moon Points to Wish Stones as official capture; needs in-game check",
+     "retest"
+    ],
+    [
+     "Online Gomoku (2 players)",
+     "isolated",
+     "Cannot access Event",
+     "isolated"
+    ],
+    [
+     "Photo wall (upload, browse, like, favourite, delete)",
+     "partial",
+     "pictures served back to the game (full and thumbnail); needs in-game check",
+     "retest"
+    ],
+    [
+     "Rankings: Abyss, Boss Rush (everyone on this server)",
+     "partial",
+     "",
+     "test"
+    ],
+    [
+     "Restaurant mini-game (buy, merge, sell, serve, quests)",
+     "isolated",
+     "Cannot access Event",
+     "isolated"
+    ],
+    [
+     "Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling)",
+     "done",
+     "official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json",
+     ""
+    ],
+    [
+     "Overfield Backup: background start, follows a Steam restart, log file",
+     "done",
+     "approved & fixed during Rozefield build",
+     "done"
+    ],
+    [
+     "World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]",
+     "done",
+     "ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check",
+     "test"
+    ]
+   ]
+  }
+ ]
 }

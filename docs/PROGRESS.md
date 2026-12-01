@@ -1,4 +1,4 @@
-# Rozefield progress: 91.67%
+# Rozefield progress: 90.81%
 
 ![progress](progress.png)
 
@@ -7,8 +7,8 @@
 | **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
-| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
+| **Gameplay** | 60.2% | 87.5% | **84.1% (+23.9%)** | 30 / 44 |
+| **Overall** | **83.29%** | **91.67%** | **90.81% (+7.52%)** | **16 items left** |
 
 _OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-01; regenerate with `py devtools/progress.py`._
 
@@ -39,7 +39,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] CN-only text translated to English
 - [~] English UI after the CN patch: fix shipped, needs an in-game check
 
-## Gameplay (87.5%)
+## Gameplay (84.1%)
 
 - [x] New account start, characters, team
 - [x] Outfits, gear equip, weapon / armor enhance
@@ -51,13 +51,13 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Chat and GM console: world and channel history kept across logins and restarts: confirmed in Build 76 play-test
 - [x] Umbrella / badge / tool appearance: needs in-game check
 - [x] Garden plaza: lift, presets, 500,000 limit: confirmed in play-test
-- [x] Recruit banners and pulls
+- [~] Recruit banners and pulls [`retest`]: Build 130: each banner by its own table row and Details text (limited: featured within 70, count shared by limited banners; Beginner 50 and closes at 50; Standard 300-pull pick; Footage pity on SSR Footage); needs in-game check
 - [x] Recruit result screen (animation, can't leave): confirmed in Build 51 play-test; results carry official bonus items + quality
-- [~] Quest engine: main story, story rewards, daily, delegate [`retest`]
+- [~] Quest engine: main story, story rewards, daily, delegate [`retest`]: daily / side / Part-Time claims failed from Build 110 to 130 (fixed in 131); needs in-game check
 - [x] Quest steps with an event rule (100.00% 1,265/1,265)
 - [x] Main story quests cleared by an automated new account (100.00% 648/648)
 - [x] Achievements: view archived progress
-- [x] Achievements: earn and claim: counted from play, claim + group rewards; needs in-game check
+- [~] Achievements: earn and claim [`retest`]: player reports 2026-12-01: character achievements not updating, reward step unlocked before the badge; needs a fix and an in-game check
 - [~] Dye [`retest`]: each dye uses 1 colorant as official; needs in-game check
 - [x] Scrap (disassemble)
 - [x] Life skills: cooking, sewing, making, handicraft, fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
@@ -81,7 +81,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Gift-bag bulk open, lock gear: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
 - [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
-- [x] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day): official 2026-11-29 capture verified (DailyTaskExchangeReq -> Wish Stone 125, Moon Points 5/10/20/25); needs in-game check
+- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`retest`]: Part-Time Job tiers built in Build 133 from GlobalConfig DayFiveQuestBonus (start 1 orange / 2 blue / 2 green, refill green then blue then grey 1x, reward x multiplier); claims failed from Build 110 to 130; Moon Points to Wish Stones as official capture; needs in-game check
 - [-] Online Gomoku (2 players) [`isolated`]: Cannot access Event
 - [~] Photo wall (upload, browse, like, favourite, delete) [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
 - [~] Rankings: Abyss, Boss Rush (everyone on this server) [`test`]

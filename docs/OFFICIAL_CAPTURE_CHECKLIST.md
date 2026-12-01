@@ -38,6 +38,8 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 | 27 | Place a moon spot; collect a voice region | `PlaceMoonSpotReq`, `CollectVoiceRegionReq` | Accepted only | Needed |
 | 28 | Clap, pop an emoji, sit in a vehicle next to another player | `ClapReq`, `PopEmojiReq`, `SceneSitVehicleReq` + notices to others | Others don't see these yet | Needed |
 | 29 | Photo share: buy an upload slot; copy an outfit dye | `PhotoSharePaymentAddUploadGridReq`, `PhotoShareCopyFashionDyeReq` | Accepted only | Needed |
+| 30 | Part-Time Job: claim the orange 20x task, then keep claiming until the bonus tasks run out | `ClaimQuestRewardRsp` + the next `QuestNotice` (`bonusTimes`, `dailyQuestDayBonusInfo`) | Refill after an orange claim and after the greens run out is not recorded (game files give the counts only); owner: 1 orange a day | Needed |
+| 31 | Pull on two different limited banners in a row | `GachaListRsp` / `GachaRsp` `info.guarantee` on both | Banner text says limited pity is shared across limited banners; not yet seen in traffic | Needed |
 
 ## Captures read so far
 

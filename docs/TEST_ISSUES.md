@@ -75,13 +75,13 @@ Status: **Fixed** = fixed and confirmed in game · **Fixed, retest** = fixed on 
 | 48 | Two optional quest branches both marked finished when only one was solved | `quests.finish` set every condition to `FINISH` unconditionally | Only marks actually completed conditions as `FINISH` | Fixed, retest |
 | 49 | Seasonal Plaza Channels (Ch 2–12) show no decorations; Ch 1 not clean default garden | `enter_scene` sent `furnitureList` instead of `SceneGardenData.gardenFurnitureInfoMap` | Fixed `gardenFurnitureInfoMap` schema for Ch 2–12 and empty default garden for Ch 1 (`handlers.py`) | Fixed, retest |
 | 50 | World Selection: Behaim Reverse (`Scene 4`) shows `UNAVAILABLE`; DLC Field lost Snowglobe/Hot Pot/School (`1001–1003`) | Global `ShowPara1` NOP exposed unreleased `Scene 1000` (`UNAVAILABLE`), and synthetic `Quest 9001` (`10090011`) triggered `ConditionSystem` NRE (`UID 000000`) | Selectively clears `Para1`/`ShowPara1`/`NewSceneUnlockType`/`NewSceneShowType` for `Scene 4` only in `overfield_native.dll` (Scene 6 dev-unfinished & Scene 1000 kept hidden) | Fixed (`Scene 4` approved) |
-| 51 | Abyss: dyed outfits missing, team stuck inside center pillar on enter, Team 2 switch teleports under floor | `DungeonEnterReq` omitted `outfitPreset` & `char3` start point (`y=897`); `AbyssTeamSwitchReq` leaked overworld `last_pos` | Full `SceneCharacter` with saved `dyeSchemes`, `99031901` `char1–3` at `y=897` (`dungeon_starts.json`), stripped `Pos`/`Rot` on Team 2 switch | Fixed, retest |
-| 52 | Abyss Rating Rewards stuck `In Progress` after clearing `1/3` | Rating Rewards popup reads id-less `Quest` entries (`QuestNotice`, `17100101–17100106`), not `AchieveNotice` | `_sync_abyss_achieves()` & `AbyssQuestRewardReq` update id-less `Quest` entries and push `QuestNotice` | Fixed, retest |
+| 51 | Abyss: dyed outfits missing, team stuck inside center pillar on enter, Team 2 switch teleports under floor | `DungeonEnterReq` omitted `outfitPreset` & `char3` start point (`y=897`); `AbyssTeamSwitchReq` leaked overworld `last_pos` | Full `SceneCharacter` with saved `dyeSchemes`, `99031901` `char1–3` at `y=897` (`dungeon_starts.json`), stripped `Pos`/`Rot` on Team 2 switch | Superseded: team 2 position by #100 (this fix sent none) |
+| 52 | Abyss Rating Rewards stuck `In Progress` after clearing `1/3` | Rating Rewards popup reads id-less `Quest` entries (`QuestNotice`, `17100101–17100106`), not `AchieveNotice` | `_sync_abyss_achieves()` & `AbyssQuestRewardReq` update id-less `Quest` entries and push `QuestNotice` | Superseded by #99 (clears were never saved) |
 | 53 | Campfire interaction does not spawn; own & other players' musical instruments fail to open Play UI | `Place/RemoveCampFireReq` never broadcast notices; `PlaceFurnitureReq` rejected public plaza channels; 64-bit furniture instance IDs weren't cached | Broadcasts `Place/RemoveCampFireNotice`; supports temporary placed furniture on Ch 1–12, caches `scene_furniture` 64-bit IDs, exact stop-note `PlayMusicNoteRsp` | Fixed |
 | 54 | Dye menu missing (`Part to Dye`, `Color Preview`, `Start Dyeing`) after picking dye bottle | `OutfitColorantSelectRsp` sent `pictureId: 401, isDye: True` with no `params` floats | Official `214912.rzcap` format: `401` returns `pictureId: 1\|2` + 64 floats (`-0.9..0.99`); `402`/`403` return `StatusCode_OK` only | Fixed, retest |
 | 55 | Collectibles, Files, Tape, Data missing items from official backup | `GetCollectItemIdsReq` only returned static cached record | Dynamically unions official record + owned `EBagItemTag_Collection` items + per-scene `world` collections (`handlers.py`, `import_extras.py`) | Fixed, retest |
 | 56 | Team Exploration (`IntervalRewardReq`) awarded Vitality instead of EXP/Coin/Gold | Handler gave `NeedItemID` (entry cost) instead of reward | Exact official `183618.rzcap` rewards (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103`, scaled by duration + Captain bonus) | Fixed, retest |
-| 57 | Part-Time Job (`EQuestType_RandomEventQuest`) refilled Common tasks instead of Rare first | `_new_parttime` picked from `521/522/523` without priority and didn't refill on claim | Always draws & refills from Rare → Common (`524` Orange → `523` Blue → `522` Green → `521` Common) | Fixed, retest |
+| 57 | Random events (52xxxx, `EQuestType_RandomEventQuest`; earlier called "Part-Time Job" here by mistake, the Part-Time Job is #101) refilled Common tasks instead of Rare first | `_new_parttime` picked from `521/522/523` without priority and didn't refill on claim | Always draws & refills from Rare → Common (`524` Orange → `523` Blue → `522` Green → `521` Common) | Fixed, retest |
 | 58 | Monster-kill achievement appeared at `50/50` after defeating only a few monsters | Forensic check of the archived account save + `server_2026-11-29.log`: `60060061` (`Param=[1104]`, `50/50`) was already `50/50` unclaimed in the imported official backup (`arch=50`, `arch_rew=False`), while live kills increment strictly `+1` (`60090053`: `188 → 192` over 4 kills; fresh accounts `3/5/6/11/36`) | Verified accurate (`+1` per kill in `dungeon.py:311-312`); no server bug | Fixed (Verified) |
 
 ## Backup Tool & Save Sync (Builds 103–109)
@@ -139,6 +139,23 @@ Problems in the official game itself (client or official data), not caused by Ro
 | # | Issue | Cause | Status |
 |---|---|---|---|
 | 87 | Phone cases show a question mark | The official client has pictures for only 2 of the 31 cases (7006, 7012); 18 more have a 3D model but no picture, 11 (7020-7030) are empty entries. Every client copy checked and the latest official update have the same 2 pictures; no China pictures either | Official game issue |
+
+## Retest queue (2026-12-01)
+
+Fixed but not yet checked in game, grouped so one session covers a group. A group passes when every item in it works.
+
+| Group | Issues |
+|---|---|
+| Recruit | 30, 37, 96, 97 |
+| Quests, Part-Time Job, story | 22, 29, 31, 34, 48, 57, 98, 101 |
+| Abyss | 99, 100 |
+| Achievements, handbook, collections | 25, 36, 46, 55 |
+| Plaza and channels | 8, 9, 12, 42, 47, 49 |
+| Fields, chests, challenges | 13, 15, 24, 35, 38, 40, 43, 44, 45 |
+| Dye | 21, 54 |
+| Co-op, wish list, photo wall | 23, 26, 28 |
+| Second PC | 27 |
+| Open | 85 dungeon loot, 86 rain and meteor shower: need your OK on the proposed fix |
 
 All storylines still need a full pass; see [STORY_CHECKLIST.md](STORY_CHECKLIST.md).
 Values still estimated (no official answer recorded) are listed in [OFFICIAL_CAPTURE_CHECKLIST.md](OFFICIAL_CAPTURE_CHECKLIST.md).

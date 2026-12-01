@@ -7,7 +7,8 @@ This document explains the architectural direction, reasoning, and technical cho
 ## 1. Guiding Principles
 - **Priority order:** `Gameplay > Server > Builder` (GitHub Releases held until testing reaches 100%).
 - **Fix the whole class of a bug:** Prefer table-driven or systemic fixes in `server/packs/official/systems/*.json` and reusable tooling over one-off hardcodes.
-- **Official-first with intentional QOL:** Match official captures and `GlobalConfig` tables by default, while keeping approved QOL improvements clearly documented.
+- **Official-first with intentional QOL:** Match the official game by default, while keeping approved QOL improvements clearly documented and switchable.
+- **Game files first, captures as guidance (owner rule, 2026-12-01):** every change is checked against the game's own files first (data tables such as `GlobalConfig`, `Gacha`, `Quest`, `Character`, weapon / armor / imprint / buff tables, `StringGacha` rule texts, the protocol and the client code dump). A capture only shows one player's numbers after their level, gear, imprints and buffs, so it is used to confirm a result, never as the only source. Each value in packs names its source: game file, capture or player report.
 - **Zero impact on official installs:** Client resource patches and IL2CPP plugins target only the Rozefield client copy — never Steam or Bilibili installations.
 
 ---
@@ -32,7 +33,7 @@ This document explains the architectural direction, reasoning, and technical cho
 
 ### Co-op Minimum Players & Fishing Rod Shop Rework (Builds 54–55, 59)
 - **Co-op min players (`3 -> 2`):** Updated `packs/official/systems/coop.json`, `game/coop.py`, and client `teamgameplay.bytes` so small groups can launch Game Hall co-op modes (Pop Balloons, Aerial Adventure) with 2 players.
-- **New player first recruit:** First recruit 100% guarantees Shiika (`102001`) to match the prologue story (`game/handlers.py`).
+- **New player first recruit:** the first recruit brings Shiika (`102001`) while the player has fewer than 2 Salvagers (`packs/official/systems/gacha.json first_recruit`). Game files: Recruit unlocks at prologue quest 100013 on banner 2000 (`GlobalConfig Gacha_QuestUnlock`), and 100013 is where Shiika introduces herself; the official pull result itself was not recorded, so this stays listed as QOL.
 - **Chang's Lifestyle Store (`16000`) & Sherry (`15000`):** Moved all 10 Fishing Rods (`1006001–1006010`) into Chang's Store via `packs/official/systems/shops.json` and removed rods from Sherry, keeping official currencies and pricing the 3 unpriced rods (`1006004/1006007/1006008`) in Feline Tokens (`109`: `5,000 / 8,000 / 12,000`) to encourage co-op play.
 - **Practical Fishing Rod (`1006004`) icon fix (Build 59):** Investigation showed `1006004` had its 3D prefab (`weapon_fishingrod_04.prefab`) and saved correctly in player inventory, but `icon_caijidaoju_yugan_04` was the **only** rod icon missing from the client YooAsset manifest (`0/3` PNGs vs `3/3` for the other 9 rods). Patched `Icon 1006004` in `ui.bytes` to reuse `icon_caijidaoju_yugan_01` so it renders and equips cleanly.
 
@@ -79,11 +80,11 @@ This document explains the architectural direction, reasoning, and technical cho
 ## 6. Live Gameplay, Plaza, Abyss & Dye Fixes (Builds 81–102)
 - **Fixed Seasonal Plaza Channels (`Ch 1` Default Garden + `Ch 2–12` Seasonal):** `enter_scene` in `handlers.py` sends `SceneGardenData.gardenFurnitureInfoMap` (ordered `Seasonal Based > Theme World` in `packs/official/systems/world.json`, `Ch 1` clean default garden).
 - **Campfire & Musical Instruments (Build 95):** `Place/RemoveCampFireReq` broadcasts `Place/RemoveCampFireNotice`; `PlaceFurnitureReq` allows temporary placed instruments on Public Plaza Ch 1–12, caches 64-bit `scene_furniture` IDs, and returns exact stop-note `PlayMusicNoteRsp`.
-- **Abyss Fixes (Builds 93, 101):**
-  - **Dyed outfits & Team 2 switch:** `DungeonEnterReq` sends full `SceneCharacter` with saved `dyeSchemes`; `AbyssTeamSwitchReq` strips overworld `Pos`/`Rot` so Team 2 doesn't teleport under the floor.
-  - **Spawn point (`99031901`):** Moved `char1–3` onto the arena floor (`y = 897`) in `dungeon_starts.json` & `dungeon.py` (retest pending).
-  - **Abyss Rating Rewards (`17100101–17100106`):** Official client reads id-less `Quest` entries in `p.s['quests']` via `QuestNotice` (not `AchieveNotice`). `_sync_abyss_achieves()` and `AbyssQuestRewardReq` (`events.py`, `misc.py`) now update id-less `Quest` entries and push `QuestNotice` (retest pending).
-- **Part-Time Job Rare → Common Refill (Build 101):** `_new_parttime` and `refill_parttime` always draw & refill in strict rarity order: **`524` (Orange/Rare) → `523` (Blue) → `522` (Green) → `521` (Common)**.
+- **Abyss (Builds 93, 101, corrected in 131):**
+  - **Entry:** `DungeonEnterReq` sends the full `SceneCharacter` (saved `dyeSchemes`) at the official start points (`dungeon_starts.json`, arena floor `y = 897`).
+  - **Team 2:** `AbyssTeamSwitchRsp` gives team 2 the same start points as the entry (official capture 2026-11-25). Builds 93-130 sent no position (team 2 appeared in the wrong place).
+  - **Clears and Rating Rewards (`17100101-17100106`):** `DungeonFinishReq` has no fields (protocol), so a clear is saved when it arrives; the time is team 1 + team 2 (each `DungeonOperateReq END`). Builds 93-130 waited for an `is_success` field that does not exist, so no clear was saved. The Rating Rewards popup reads id-less `Quest` entries (`QuestNotice`); a rating can only be claimed once reached.
+- **Part-Time Job (daily quests 500xxx, Build 133; Build 101's "Rare -> Common" note was about the random events 52xxxx, a different system):** game files: `GlobalConfig DayFiveQuestBonus1..3` = [multiplier, tasks a day, tasks on the start-of-day board] = orange 20x (3, 1), blue 10x (5, 2), green 5x (10, 5); `DayFiveQuestMaxNum` 5; `DayFiveQuestMaxAdd` 99999. Start of day 1 orange, 2 blue, 2 green; reward x multiplier; a claim takes 1 from its tier and a new task appears: green, then blue, then grey 1x without limit (captures: 4 of 4 refills green; owner on official: 1 orange a day). Refill order in `packs/official/systems/quests.json parttime_refill_order`.
 - **Official Dye Menu (`OutfitColorantSelectRsp`, Build 102):** Verified against `capture_20261129_214912.rzcap`:
   - Random Dye (`401`) MUST return `param = {pictureId: 1|2, params: [64 floats in -0.9..0.99]}` with **no `isDye` field**.
   - Pure White (`402`) & Pure Black (`403`) MUST return `{"status": "StatusCode_OK"}` with **no `param`**.

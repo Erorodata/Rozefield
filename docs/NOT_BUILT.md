@@ -9,6 +9,8 @@ Kept up to date with every build; the capture rows that would fix each line are 
 | Feature | What happens now | Capture row |
 |---|---|---|
 | Photo share: buy an upload slot, copy an outfit dye | Accepted, nothing happens | 29 |
+| Selector banners (8000-8002 footage selectors, 9000 / 9001 Salvager selectors: pick a featured item, 50% per SSR, guaranteed within 70, banner closes once obtained) | Not listed; their table rows have no pull pools, so a pull would fail | — |
+| Rota Featured (4000) wishlist: +5% for wishlisted items, +5% more after each 10-pull without one | Pulls are uniform over the banner's pools; the wishlist is ignored | — |
 | Plaza theme stage per channel (Ch 2 Spring Festival, Ch 3 Sakura, Ch 4 Ferris Wheel, Ch 5 Cake, Ch 6 Band Recruit, Ch 7 Half-Anniversary, Ch 8 Halloween, Ch 9 Christmas, Ch 10 Christmas 2.0, Ch 11 Hot Pot) | The game picks the stage itself, by date, the same for every channel; needs a hook in the game client that picks it by channel. Ch 2–12 show placed decorations for now | — |
 | New story content made with Overfield Builder | Server side ready (content packs); the game-side files (dialogue, NPC spots, areas) need the Builder | — |
 
