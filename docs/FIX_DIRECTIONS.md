@@ -8,7 +8,7 @@ This document explains the architectural direction, reasoning, and technical cho
 - **Priority order:** `Gameplay > Server > Builder` (GitHub Releases held until testing reaches 100%).
 - **Fix the whole class of a bug:** Prefer table-driven or systemic fixes in `server/packs/official/systems/*.json` and reusable tooling over one-off hardcodes.
 - **Official-first with intentional QOL:** Match the official game by default, while keeping approved QOL improvements clearly documented and switchable.
-- **Game files first, captures as guidance (owner rule, 2026-12-01):** every change is checked against the game's own files first (data tables such as `GlobalConfig`, `Gacha`, `Quest`, `Character`, weapon / armor / imprint / buff tables, `StringGacha` rule texts, the protocol and the client code dump). A capture only shows one player's numbers after their level, gear, imprints and buffs, so it is used to confirm a result, never as the only source. Each value in packs names its source: game file, capture or player report.
+- **The game itself is the only source (owner rule, 2026-12-01; full rules in `docs/RULES.md`):** every value comes from the game files (data tables, text tables, protocol, client dump) or official captures. Game files are checked first, then confirmed against every capture that shows the value; if they disagree the cause is found before building. Guides and videos are pointers only. No estimates: an unknown value gives nothing, is logged, and is listed in `NOT_BUILT.md` and the capture checklist. Each value names its source and match count.
 - **Zero impact on official installs:** Client resource patches and IL2CPP plugins target only the Rozefield client copy — never Steam or Bilibili installations.
 
 ---
