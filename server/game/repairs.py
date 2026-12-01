@@ -79,9 +79,59 @@ def atlas_weapon_dupes(p):
     return ', '.join(f'{gone.count(w)} extra {w}' for w in sorted(set(gone)))
 
 
+def chest_states(p):
+    """Builds before 76 saved opened field chests as {'refresh': 0} with no chest id, so a normal chest stayed opened
+    for good. Each such entry gets its chest id from the map layout; a chest that resets (game files: 4 h) is opened
+    again now, a one-time hidden chest stays opened."""
+    from game.world import layout, chest_refresh_secs
+    fixed = []
+    for sid, w in (p.s.get('world') or {}).items():
+        boxes = (w or {}).get('boxes') if isinstance(w, dict) else None
+        if not boxes:
+            continue
+        lay = {b['index']: b for b in layout().get(str(sid), {}).get('treasureBoxes', [])}
+        for k, st in list(boxes.items()):
+            if st.get('boxId') or not str(k).isdigit():
+                continue
+            b = lay.get(int(k))
+            if not b:
+                continue
+            st['boxId'], st['type'] = b['boxId'], b.get('type', 'ETreasureBoxType_Normal')
+            if chest_refresh_secs(p.d, b['boxId']) and not st.get('refresh'):
+                del boxes[k]
+                fixed.append(f'{sid}:{k}')
+    # hidden chests opened before Build 135 gave Starstones / Gold / gear instead of their item: give the item now
+    # (only items that can't be duplicated: Crescent Stones are skipped, the player may have spent them)
+    from game.world import hidden_chest, hidden_chest_item
+    given = []
+    for sid, w in (p.s.get('world') or {}).items():
+        boxes = (w or {}).get('boxes') if isinstance(w, dict) else None
+        if not boxes:
+            continue
+        lay = {b['index']: b['boxId'] for b in layout().get(str(sid), {}).get('treasureBoxes', [])}
+        for k, st in boxes.items():
+            bid = st.get('boxId') or (lay.get(int(k)) if str(k).isdigit() else None)
+            if not bid or st.get('refresh') or not hidden_chest(p.d, bid):
+                continue
+            hc = hidden_chest_item(bid)
+            if hc and hc[0] not in (1101, 1102, 1103) and p.owned(hc[0]) <= 0 and p.d.row('item', 'Item', hc[0]):
+                _, ch = p.add_items([hc])
+                p.__dict__.setdefault('_qpack', []).extend(ch)
+                given.append(hc[0])
+    if fixed or given:
+        p.dirty = True
+    out = []
+    if fixed:
+        out.append(f'{len(fixed)} field chests reset ({", ".join(fixed[:10])})')
+    if given:
+        out.append(f'hidden chest items given: {", ".join(map(str, given))}')
+    return '; '.join(out)
+
+
 LEGACY_FLAGS = {}          # key -> older save flag that already means "done"
 ONE_TIME = [               # (key, build, title, fn): run once per account, in this order
     ('b123_atlas_weapon_dupes', 123, 'Atlas weapon copies', atlas_weapon_dupes),
+    ('b135_chest_states', 135, 'Field chests stuck opened', chest_states),
 ]
 
 

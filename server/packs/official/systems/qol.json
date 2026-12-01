@@ -31,10 +31,6 @@
   "patch": true,
   "_about": "Parasol Etiquette tool (umbrella in hand). Ids: progression.json parasol_tool"
  },
- "hidden_chest_unowned_items": {
-  "enabled": false,
-  "_about": "Field hidden chests give an item you do not own from world.json qol_hidden_chest_unowned_items pools (instead of the official-style estimate)"
- },
  "snakes_ladders": {
   "enabled": true,
   "_about": "/sl board game in Rota Plaza (rules: coop.json snakes_ladders)"

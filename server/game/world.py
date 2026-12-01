@@ -27,6 +27,35 @@ _OBSERVED = None
 _GEAR = {}
 
 
+def chest_refresh_secs(d, box_id):
+    """Seconds until a field chest can be opened again, from the game files: CollectionTreasureBox RefreshTime
+    (field chests xx01: 14400 s), 0 for one-time chests (TreasureBox ShowType 3 = Single, the hidden chests); other
+    field chests have no row and reset like their xx01 sibling (4 h)."""
+    try:
+        row = d.table('treasurebox', 'CollectionTreasureBox').get(box_id)
+    except Exception:
+        row = None
+    if row:
+        return int((row.get('RefreshTime') or [0])[0] or 0)
+    return 0 if hidden_chest(d, box_id) else 14400
+
+
+def hidden_chest_item(box_id):
+    """(item, n) of a one-time field hidden chest from packs world.json hidden_chest_items.chests (captured or guide), else None."""
+    e = ((_packs.system('world', 'hidden_chest_items', {}) or {}).get('chests') or {}).get(str(box_id))
+    return (int(e['item']), int(e.get('n', 1))) if e and e.get('item') else None
+
+
+def hidden_chest(d, box_id):
+    """One-time hidden chest: ShowType 3 (Single) and no refresh time in the game files."""
+    cfg = d.row('treasurebox', 'TreasureBox', box_id) or {}
+    try:
+        row = d.table('treasurebox', 'CollectionTreasureBox').get(box_id) or {}
+    except Exception:
+        row = {}
+    return cfg.get('NewTreasureBoxRewardShowType', 1) >= 3 and not (row.get('RefreshTime') or [0])[0]
+
+
 def layout():
     global _LAYOUT
     if _LAYOUT is None:
@@ -338,8 +367,9 @@ def register(H, pack, scene_player):
                 if seen:
                     loot = [tuple(x) for x in seen]
                 elif is_secret:
-                    # Exact official 1-to-1 mapping (verified: 21110202 -> 100002102 Documents Map; 56/56 match):
-                    # 2{world}11{01..14}02 -> 100002{world}{01..14} (Crystal/Documents/Data/Tape/... Map unlocks)
+                    # Estimate for hidden chests not captured yet (captured ones come from dungeon_box_items.json):
+                    # 2{world}11{01..14}02 -> 100002{world}{01..14} map unlock. Matches 1 of 7 captured hidden chests
+                    # (21110202 -> 100002102); the other 6 give a weapon, an umbrella or a different map.
                     bs = str(box['boxId'])
                     map_item = (100002000 + int(bs[1]) * 100 + int(bs[4:6])) if (len(bs) == 8 and bs[0] == '2' and bs.endswith('02')) else 0
                     if map_item and p.d.row('item', 'Item', map_item):
@@ -394,18 +424,8 @@ def register(H, pack, scene_player):
         if st and (not st.get('refresh') or _secs(st['refresh']) > time.time()):
             return ctx.reply({'status': FAIL})
         cfg = (p.d.row('treasurebox', 'TreasureBox', box['boxId']) or {}) if box else {}
-        refresh = 0
-        try:
-            coll = p.d.table('treasurebox', 'CollectionTreasureBox')
-        except Exception:
-            coll = {}
-        if box and box['boxId'] in coll:
-            # official: the chest's own RefreshTime (field chests 14400 s = 4 h); 0 = one-time permanent
-            secs = (coll[box['boxId']].get('RefreshTime') or [0])[0]
-            refresh = int(time.time()) + secs if secs else 0
-        else:
-            # unindexed field chest: default 4 h countdown so claimed status -> inactive -> active at 0
-            refresh = int(time.time()) + 14400
+        secs = chest_refresh_secs(p.d, box['boxId']) if box else 14400   # game files: 4 h, or 0 = one-time
+        refresh = int(time.time()) + secs if secs else 0
         w['boxes'][str(idx)] = {
             'refresh': refresh,
             'boxId': box['boxId'] if box else 0,
@@ -417,17 +437,15 @@ def register(H, pack, scene_player):
         tr_rate = p.drop_rate_info()['treasureDropRate']
         tmult = tr_rate / 100.0
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
-        is_hidden_field = (refresh == 0 and big)   # One-time permanent Hidden Chest (e.g. Garden Day/Night 12, Behaim 24)
+        is_hidden_field = bool(box) and hidden_chest(p.d, box['boxId'])   # one-time hidden chest (game files)
         fc = _packs.system('world', 'field_chests', {}) or {}
-        if is_hidden_field:   # one-time hidden chest: no fatigue decay
-            hc = fc.get('hidden', {})
-            items = [(STARSTONE, hc.get('starstone', 20)), (GOLD, int(random.randint(*hc.get('gold', [400, 800])) * gmult))]
-            qol = _packs.system('world', 'qol_hidden_chest_unowned_items', {}) or {}
-            unowned = [iid for iid in (qol.get('pools') or {}).get(str(sid), [])
-                       if p.owned(iid) <= 0 and p.d.row('item', 'Item', iid)] if _packs.qol('hidden_chest_unowned_items') else []
-            if unowned:
-                items.insert(0, (unowned[idx % len(unowned)], 1))
-            else:
+        if is_hidden_field:   # one-time hidden chest: its one item (ShowType 3 = Single; packs world.json hidden_chest_items)
+            hc_item = hidden_chest_item(box['boxId'])
+            if hc_item and p.d.row('item', 'Item', hc_item[0]):
+                items = [hc_item]
+            else:   # no item known for this chest (estimate)
+                hc = fc.get('hidden', {})
+                items = [(STARSTONE, hc.get('starstone', 20)), (GOLD, int(random.randint(*hc.get('gold', [400, 800])) * gmult))]
                 items += roll_gear(p.d, hc.get('gear', 2), wl)
         elif big:   # estimate (no official sample)
             bc = fc.get('big', {})

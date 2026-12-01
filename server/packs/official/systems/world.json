@@ -1303,122 +1303,13 @@
    ],
    "starstone": 20,
    "gear": 2,
-   "_estimate": true
+   "_estimate": true,
+   "_about": "Only for hidden chests with no item in hidden_chest_items (estimate)."
   },
   "moon_points": {
    "chance": 0.5,
    "id": 1120,
    "n": 5
-  }
- },
- "qol_hidden_chest_unowned_items": {
-  "_about": "QOL (not official): one-time field hidden chests give an item from this per-map list the player does not own yet (items with no other way to get them). Off = official-style estimate above. On/off: qol.json hidden_chest_unowned_items",
-  "pools": {
-   "1": [
-    5041907,
-    4200,
-    4200203,
-    4200202,
-    4200201,
-    1403303,
-    1102304,
-    4100191,
-    4100292,
-    4100293,
-    4057,
-    4100
-   ],
-   "2": [
-    4314,
-    4260,
-    4200283,
-    4200282,
-    4200272,
-    4200273,
-    4100032,
-    4100033,
-    1401304,
-    1302302,
-    1202302,
-    1102303,
-    4610191,
-    4645005,
-    4259,
-    4262,
-    4270,
-    4274,
-    4307,
-    4310,
-    4311,
-    4313,
-    1102507,
-    1104507
-   ],
-   "3": [
-    4354,
-    5041908,
-    4100043,
-    4100042,
-    4062,
-    1302305,
-    1201305,
-    4061,
-    4204,
-    4352,
-    1102508,
-    1103508
-   ],
-   "4": [
-    1201508,
-    1202508,
-    1301503,
-    10250,
-    10560,
-    10780,
-    10800,
-    10820,
-    5044009,
-    5044010,
-    5044011
-   ],
-   "5": [
-    12010,
-    12020,
-    7201,
-    7203,
-    7204,
-    7205,
-    7206,
-    7207,
-    7208,
-    7209
-   ],
-   "6": [
-    7101,
-    7104,
-    7105,
-    7106,
-    7107,
-    7108,
-    7109,
-    7110,
-    7210,
-    7211
-   ],
-   "1001": [
-    1102306,
-    4317,
-    4100102,
-    4100103
-   ],
-   "1002": [
-    1102305,
-    4100073,
-    1202307,
-    4153,
-    4100072,
-    4054
-   ]
   }
  },
  "field_kill_drops": {
@@ -1624,5 +1515,340 @@
   },
   "npc_open": "2000-01-01 00:00:00",
   "npc_close": "2099-12-31 23:59:59"
+ },
+ "hidden_chest_items": {
+  "_about": "Item of each one-time field hidden chest, by chest id (game files: TreasureBox ShowType 3 = Single, CollectionTreasureBox RefreshTime 0; the game files do not name the item). src 'capture_...' = official TreasureBoxOpenRsp for that chest (exact). src 'guide' = item from the 25NiGO hidden-chest videos (Garden Day 12, Behaim 24, Garden Night 12, Snowdome 7, Hot Pot 11 of 12), given to the chests not captured yet in route order, fixed until a capture records the chest. Crescent Stone tier is not shown by the guide: Crescent Stone [1] until captured (captured chests give [1], [2] or [3], 1 each). Chests not listed (Hot Pot 152106, map 5, School) use field_chests.hidden (estimate).",
+  "chests": {
+   "101004": {
+    "item": 1101,
+    "n": 1,
+    "src": "capture_20261126_204253"
+   },
+   "101104": {
+    "item": 4200,
+    "n": 1,
+    "src": "capture_20261129_185325"
+   },
+   "101001": {
+    "item": 5041907,
+    "n": 1,
+    "src": "guide"
+   },
+   "101002": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "101003": {
+    "item": 1403303,
+    "n": 1,
+    "src": "guide"
+   },
+   "101005": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "101006": {
+    "item": 4200203,
+    "n": 1,
+    "src": "guide"
+   },
+   "101007": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "101008": {
+    "item": 4200202,
+    "n": 1,
+    "src": "guide"
+   },
+   "101101": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "101102": {
+    "item": 1102304,
+    "n": 1,
+    "src": "guide"
+   },
+   "101103": {
+    "item": 4200201,
+    "n": 1,
+    "src": "guide"
+   },
+   "103103": {
+    "item": 4062,
+    "n": 1,
+    "src": "capture_20261130_114053"
+   },
+   "103001": {
+    "item": 4354,
+    "n": 1,
+    "src": "guide"
+   },
+   "103002": {
+    "item": 1303304,
+    "n": 1,
+    "src": "guide"
+   },
+   "103003": {
+    "item": 5041908,
+    "n": 1,
+    "src": "guide"
+   },
+   "103004": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "103005": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "103006": {
+    "item": 4100043,
+    "n": 1,
+    "src": "guide"
+   },
+   "103007": {
+    "item": 1302305,
+    "n": 1,
+    "src": "guide"
+   },
+   "103008": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "103101": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "103102": {
+    "item": 1201305,
+    "n": 1,
+    "src": "guide"
+   },
+   "103104": {
+    "item": 4100042,
+    "n": 1,
+    "src": "guide"
+   },
+   "102006": {
+    "item": 1101,
+    "n": 1,
+    "src": "capture_20261129_143740"
+   },
+   "102007": {
+    "item": 1101,
+    "n": 1,
+    "src": "capture_20261127_231120"
+   },
+   "102008": {
+    "item": 1101,
+    "n": 1,
+    "src": "capture_20261129_143740"
+   },
+   "102011": {
+    "item": 1102,
+    "n": 1,
+    "src": "capture_20261129_143740"
+   },
+   "102012": {
+    "item": 1102,
+    "n": 1,
+    "src": "capture_20261127_231120"
+   },
+   "102015": {
+    "item": 1103,
+    "n": 1,
+    "src": "capture_20261127_195603"
+   },
+   "102103": {
+    "item": 4200272,
+    "n": 1,
+    "src": "capture_20261127_231120"
+   },
+   "102107": {
+    "item": 4260,
+    "n": 1,
+    "src": "capture_20261129_143740"
+   },
+   "102001": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102002": {
+    "item": 4314,
+    "n": 1,
+    "src": "guide"
+   },
+   "102003": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102004": {
+    "item": 4200283,
+    "n": 1,
+    "src": "guide"
+   },
+   "102005": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102009": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102010": {
+    "item": 4200282,
+    "n": 1,
+    "src": "guide"
+   },
+   "102013": {
+    "item": 4200273,
+    "n": 1,
+    "src": "guide"
+   },
+   "102014": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102016": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "102101": {
+    "item": 1401304,
+    "n": 1,
+    "src": "guide"
+   },
+   "102102": {
+    "item": 1302302,
+    "n": 1,
+    "src": "guide"
+   },
+   "102104": {
+    "item": 1202302,
+    "n": 1,
+    "src": "guide"
+   },
+   "102105": {
+    "item": 4100032,
+    "n": 1,
+    "src": "guide"
+   },
+   "102106": {
+    "item": 4100033,
+    "n": 1,
+    "src": "guide"
+   },
+   "102108": {
+    "item": 1102303,
+    "n": 1,
+    "src": "guide"
+   },
+   "151001": {
+    "item": 1102306,
+    "n": 1,
+    "src": "guide"
+   },
+   "151002": {
+    "item": 4317,
+    "n": 1,
+    "src": "guide"
+   },
+   "151003": {
+    "item": 100010108,
+    "n": 1,
+    "src": "guide"
+   },
+   "151004": {
+    "item": 4100102,
+    "n": 1,
+    "src": "guide"
+   },
+   "151101": {
+    "item": 100010105,
+    "n": 1,
+    "src": "guide"
+   },
+   "151102": {
+    "item": 100010107,
+    "n": 1,
+    "src": "guide"
+   },
+   "151103": {
+    "item": 4100103,
+    "n": 1,
+    "src": "guide"
+   },
+   "152001": {
+    "item": 1102305,
+    "n": 1,
+    "src": "guide"
+   },
+   "152002": {
+    "item": 4100073,
+    "n": 1,
+    "src": "guide"
+   },
+   "152003": {
+    "item": 1202307,
+    "n": 1,
+    "src": "guide"
+   },
+   "152004": {
+    "item": 4153,
+    "n": 1,
+    "src": "guide"
+   },
+   "152005": {
+    "item": 4100072,
+    "n": 1,
+    "src": "guide"
+   },
+   "152006": {
+    "item": 4054,
+    "n": 1,
+    "src": "guide"
+   },
+   "152101": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "152102": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "152103": {
+    "item": 8070,
+    "n": 1,
+    "src": "guide"
+   },
+   "152104": {
+    "item": 1101,
+    "n": 1,
+    "src": "guide (tier estimate)"
+   },
+   "152105": {
+    "item": 8103,
+    "n": 1,
+    "src": "guide"
+   }
+  }
  }
 }
