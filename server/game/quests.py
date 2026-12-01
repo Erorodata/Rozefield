@@ -192,6 +192,9 @@ def quest_rewards(p, q):
     out = []
     if cfg.get('Reward'):
         out += p.d.reward_items(cfg['Reward'], p.s['level'])
+        k = int(q.get('bonusTimes') or 1)
+        if k > 1:   # Part-Time Job: official 10x task paid 2000 (200 x 10), 5x paid 750 (150 x 5)
+            out = [(i, n * k) for i, n in out]
     if cfg.get('FirstReward') and not q.get('completeCount'):
         out += p.d.reward_items(cfg['FirstReward'], p.s['level'])
     return out
@@ -311,20 +314,75 @@ def day_key(t=None):
 DAILY_UNLOCK_ITEM = 100000030   # PlayerUnlock: EUnlockFunctionType_DailyQuest (granted by a story reward)
 
 
+def daily_tiers(d):
+    """Part-Time Job reward tiers from the game's own GlobalConfig: DayFiveQuestBonus1..3 = [reward multiplier, tasks
+    of that tier a day, draw weight] -> 20x (3 a day, weight 1), 10x (5, 2), 5x (10, 5)."""
+    out = []
+    for i in (1, 2, 3):
+        v = [int(x) for x in (d.config(f'DayFiveQuestBonus{i}', []) or [])]
+        if len(v) >= 3:
+            out.append({'key': f'bonus{i}Left', 'times': v[0], 'day': v[1], 'weight': v[2]})
+    return out
+
+
+def _draw_tier(p, exclude_on_board=True):
+    """The multiplier for a new Part-Time Job task: a tier is drawn by weight among tiers that still have tasks left
+    today (left minus the tier's tasks already on the board); 1x when none is left."""
+    left = p.s.get('daily_bonus') or {}
+    board = {}
+    for q in p.s['quests'].values():
+        if q.get('questId') and qtype(p.d, q['questId']) == DAILY and q.get('status') != FINISH:
+            board[q.get('bonusTimes', 1)] = board.get(q.get('bonusTimes', 1), 0) + 1
+    cand = [t for t in daily_tiers(p.d) if left.get(t['key'], 0) - board.get(t['times'], 0) > 0]
+    if not cand:
+        return 1
+    return random.choices(cand, weights=[t['weight'] for t in cand])[0]['times']
+
+
 def refresh_daily(p):
     k = day_key()
+    if p.s.get('daily_day') == k and p.s.get('daily_tiers_day') != k:
+        # today's board was drawn by an older build (every task 1x): give its open tasks their tiers once
+        p.s['daily_tiers_day'] = k
+        p.s['daily_bonus'] = {t['key']: t['day'] for t in daily_tiers(p.d)} or p.s.get('daily_bonus', {})
+        for q in list(p.s['quests'].values()):
+            if q.get('questId') and qtype(p.d, q['questId']) == DAILY and q.get('status') != FINISH \
+                    and q.get('bonusTimes', 1) == 1:
+                q['bonusTimes'] = _draw_tier(p)
+                _changed(p, q)
+        p.__dict__['_daily_bonus_changed'] = True
+        p.dirty = True
     if p.s.get('daily_day') == k or DAILY_UNLOCK_ITEM not in p.s.get('unlock_functions', []):
         return
+    p.s['daily_tiers_day'] = k
     x = idx(p.d)
     pool = [q for q in x['daily_pool'] if conditions_of(p.d, q)]
     for qid in list(p.s['quests']):
         if qtype(p.d, int(qid) if qid.isdigit() else 0) == DAILY:
             del p.s['quests'][qid]
+    p.s['daily_bonus'] = {t['key']: t['day'] for t in daily_tiers(p.d)} or {'bonus1Left': 3, 'bonus2Left': 5, 'bonus3Left': 10}
     n = int((p.d.config('DayFiveQuestMaxNum', ['5']) or ['5'])[0])
     for qid in random.sample(pool, min(n, len(pool))):
-        accept(p, qid)
+        accept(p, qid)['bonusTimes'] = _draw_tier(p)
     p.s['daily_day'] = k
-    p.s['daily_bonus'] = {'bonus1Left': 3, 'bonus2Left': 5, 'bonus3Left': 10}
+    p.dirty = True
+
+
+def daily_claimed(p, q):
+    """A Part-Time Job task was claimed (official capture 2026-11-27: claiming a 10x task takes 1 from bonus2Left and a
+    new task fills the board at once). Its tier's count goes down and a new task (not on the board) is drawn."""
+    t = next((t for t in daily_tiers(p.d) if t['times'] == q.get('bonusTimes', 1)), None)
+    left = p.s.setdefault('daily_bonus', {})
+    if t and left.get(t['key'], 0) > 0:
+        left[t['key']] -= 1
+    on_board = {q2.get('questId') for q2 in p.s['quests'].values() if q2.get('questId')}
+    pool = [x for x in idx(p.d)['daily_pool'] if x not in on_board and conditions_of(p.d, x)]
+    times = _draw_tier(p)
+    if pool and times > 1:   # no tier left today: the board stops refilling
+        nq = accept(p, random.choice(pool))
+        nq['bonusTimes'] = times
+        _changed(p, nq)
+    p.__dict__['_daily_bonus_changed'] = True
     p.dirty = True
 
 
@@ -438,8 +496,10 @@ def flush(ctx):
     ach = p.__dict__.pop('_achanged', None)
     if ach:
         ctx.push('AchieveNotice', {'status': 'StatusCode_OK', 'achieves': ach})
-    if ch:
-        ctx.push('QuestNotice', {'status': 'StatusCode_OK', 'quests': list(ch.values())})
+    if ch or p.__dict__.pop('_daily_bonus_changed', None):
+        ctx.push('QuestNotice', {'status': 'StatusCode_OK', 'quests': list((ch or {}).values()),
+                                 'dailyQuestDayBonusInfo': p.s.get('daily_bonus') or {},
+                                 'randomQuestBonusInfo': p.s.get('random_bonus') or {}})
         try:
             from game.world import story_flags_changed
             story_flags_changed(ctx, {str(q.get('questId')) for q in ch.values()})

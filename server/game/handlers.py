@@ -1506,6 +1506,8 @@ def claim_quest(ctx, req):
         return ctx.reply({'status': FAIL})
     got = []
     Q.finish(p, q, got)
+    if Q.qtype(p.d, int(qid or 0)) == Q.DAILY:   # Part-Time Job: tier count down, new task drawn
+        Q.daily_claimed(p, q)
     from game import events as _ev_mod
     if _ev_mod._pt_lo <= int(qid or 0) < _ev_mod._pt_hi:   # part-time job (packs events.json): refill the slot
         _ev_mod.refill_parttime(p, qid)
