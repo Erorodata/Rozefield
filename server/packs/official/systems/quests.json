@@ -17,5 +17,12 @@
   1000414,
   1000509,
   1000510
- ]
+ ],
+ "parttime_refill_order": [
+  3,
+  2
+ ],
+ "_sources": {
+  "parttime_refill_order": "Part-Time Job refill tiers in order (3 = green 5x, 2 = blue 10x, 1 = orange 20x), then grey 1x. Official captures 2026-11-24..27: every refill after a blue or green claim was green; start-of-day board always 1 orange / 2 blue / 2 green (GlobalConfig DayFiveQuestBonus third value). Player on official: 1 orange a day (GlobalConfig says 3 a day; the counter bonus1Left is still sent as official)."
+ }
 }

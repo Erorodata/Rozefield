@@ -315,28 +315,43 @@ DAILY_UNLOCK_ITEM = 100000030   # PlayerUnlock: EUnlockFunctionType_DailyQuest (
 
 
 def daily_tiers(d):
-    """Part-Time Job reward tiers from the game's own GlobalConfig: DayFiveQuestBonus1..3 = [reward multiplier, tasks
-    of that tier a day, draw weight] -> 20x (3 a day, weight 1), 10x (5, 2), 5x (10, 5)."""
+    """Part-Time Job tiers from the game's own GlobalConfig: DayFiveQuestBonus1..3 = [reward multiplier, tasks of that
+    tier a day, tasks of that tier on the start-of-day board] -> orange 20x (3, 1), blue 10x (5, 2), green 5x (10, 5)."""
     out = []
     for i in (1, 2, 3):
         v = [int(x) for x in (d.config(f'DayFiveQuestBonus{i}', []) or [])]
         if len(v) >= 3:
-            out.append({'key': f'bonus{i}Left', 'times': v[0], 'day': v[1], 'weight': v[2]})
+            out.append({'n': i, 'key': f'bonus{i}Left', 'times': v[0], 'day': v[1], 'board': v[2]})
     return out
 
 
-def _draw_tier(p, exclude_on_board=True):
-    """The multiplier for a new Part-Time Job task: a tier is drawn by weight among tiers that still have tasks left
-    today (left minus the tier's tasks already on the board); 1x when none is left."""
-    left = p.s.get('daily_bonus') or {}
+def _on_board(p):
     board = {}
     for q in p.s['quests'].values():
         if q.get('questId') and qtype(p.d, q['questId']) == DAILY and q.get('status') != FINISH:
             board[q.get('bonusTimes', 1)] = board.get(q.get('bonusTimes', 1), 0) + 1
-    cand = [t for t in daily_tiers(p.d) if left.get(t['key'], 0) - board.get(t['times'], 0) > 0]
-    if not cand:
-        return 1
-    return random.choices(cand, weights=[t['weight'] for t in cand])[0]['times']
+    return board
+
+
+def _draw_tier(p):
+    """The multiplier of a task that refills the board. Official captures (4 refills, after blue and green claims):
+    always green while green tasks are left; the player saw 1 orange a day (only the start-of-day one). Order from
+    packs quests.json parttime_refill_order (tier numbers), then grey 1x without limit (DayFiveQuestMaxAdd 99999)."""
+    left, board = p.s.get('daily_bonus') or {}, _on_board(p)
+    tiers = {t['n']: t for t in daily_tiers(p.d)}
+    for n in _packs.system('quests', 'parttime_refill_order', [3, 2]):
+        t = tiers.get(n)
+        if t and left.get(t['key'], 0) - board.get(t['times'], 0) > 0:
+            return t['times']
+    return 1
+
+
+def _start_board(p, n):
+    """Start-of-day board (all 4 captured days): 1 orange, 2 blue, then green up to the board size; grey if short."""
+    left, out = p.s.get('daily_bonus') or {}, []
+    for t in daily_tiers(p.d):
+        out += [t['times']] * max(0, min(t['board'], left.get(t['key'], 0), n - len(out)))
+    return out + [1] * (n - len(out))
 
 
 def refresh_daily(p):
@@ -345,11 +360,11 @@ def refresh_daily(p):
         # today's board was drawn by an older build (every task 1x): give its open tasks their tiers once
         p.s['daily_tiers_day'] = k
         p.s['daily_bonus'] = {t['key']: t['day'] for t in daily_tiers(p.d)} or p.s.get('daily_bonus', {})
-        for q in list(p.s['quests'].values()):
-            if q.get('questId') and qtype(p.d, q['questId']) == DAILY and q.get('status') != FINISH \
-                    and q.get('bonusTimes', 1) == 1:
-                q['bonusTimes'] = _draw_tier(p)
-                _changed(p, q)
+        open_ = [q for q in p.s['quests'].values() if q.get('questId') and qtype(p.d, q['questId']) == DAILY
+                 and q.get('status') != FINISH and q.get('bonusTimes', 1) == 1]
+        for q, t in zip(open_, _start_board(p, len(open_))):
+            q['bonusTimes'] = t
+            _changed(p, q)
         p.__dict__['_daily_bonus_changed'] = True
         p.dirty = True
     if p.s.get('daily_day') == k or DAILY_UNLOCK_ITEM not in p.s.get('unlock_functions', []):
@@ -362,8 +377,9 @@ def refresh_daily(p):
             del p.s['quests'][qid]
     p.s['daily_bonus'] = {t['key']: t['day'] for t in daily_tiers(p.d)} or {'bonus1Left': 3, 'bonus2Left': 5, 'bonus3Left': 10}
     n = int((p.d.config('DayFiveQuestMaxNum', ['5']) or ['5'])[0])
-    for qid in random.sample(pool, min(n, len(pool))):
-        accept(p, qid)['bonusTimes'] = _draw_tier(p)
+    tiers = _start_board(p, n)
+    for i, qid in enumerate(random.sample(pool, min(n, len(pool)))):
+        accept(p, qid)['bonusTimes'] = tiers[i]
     p.s['daily_day'] = k
     p.dirty = True
 
@@ -378,7 +394,7 @@ def daily_claimed(p, q):
     on_board = {q2.get('questId') for q2 in p.s['quests'].values() if q2.get('questId')}
     pool = [x for x in idx(p.d)['daily_pool'] if x not in on_board and conditions_of(p.d, x)]
     times = _draw_tier(p)
-    if pool and times > 1:   # no tier left today: the board stops refilling
+    if pool:   # grey 1x tasks keep coming once the bonus tiers are used up (DayFiveQuestMaxAdd 99999)
         nq = accept(p, random.choice(pool))
         nq['bonusTimes'] = times
         _changed(p, nq)
