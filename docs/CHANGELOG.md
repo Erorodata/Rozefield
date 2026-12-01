@@ -4,6 +4,7 @@ Newest first. One entry per build bundle (`rozefield_buildN.bundle`); keep this 
 
 | Build | Date | Changes |
 |---|---|---|
+| 141 | 2026-12-01 | Workflow written in `docs/RULES.md`: Playability first (check every function in game), fill in data from existing captures while fixing each mechanic, then capture what is missing; every new capture fills every value it supports. |
 | 140 | 2026-12-01 | Progress split in two (owner): **Playability** (every function works; data may not be accurate yet) and **Data Sync** (share of required values that come from the game files, or an official capture where the game files hold nothing; one count per value, capture-only shown apart). README shows both headline bars; per-type table in PROGRESS.md; rows in `docs/data_sync.json`, counts by `devtools/data_sync.py`. Baseline 65.13% (3,456 game files + 37 capture of 5,363). |
 | 139 | 2026-12-01 | Rules corrected (owner): the game itself means the actual game files, which decide every value; official captures are supporting material (confirm, never override; fill a value only when the game files hold nothing, marked capture-supported). `docs/RULES.md`, `CLAUDE.md`, FIX_DIRECTIONS and the README link updated. |
 | 138 | 2026-12-01 | Rules written down: `docs/RULES.md` (the game itself, meaning the game files and official captures, is the only source; no guessed values; guides are pointers only; every value names its source and match count; unknown values stay unknown and are listed) and `CLAUDE.md` for AI sessions; FIX_DIRECTIONS principle updated, README links the rules. |

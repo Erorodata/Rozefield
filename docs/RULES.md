@@ -32,6 +32,15 @@ Rozefield must behave exactly like the official OverField.
 | 4 | Check the game-file rule against every case; write the count. Explain any mismatch before building (rule 4). |
 | 5 | Record the source in the pack / code comment and in `docs/CHANGELOG.md`. |
 
+## Workflow (owner, 2026-12-01)
+
+| Step | Do |
+|---|---|
+| 1 | **Playability first.** Check that every function works in game (the open rows of `docs/checklist.json`). Fix what is broken. |
+| 2 | **While fixing**, if any capture already holds data for that mechanic, fill the data in at the same time (game files first, captures to confirm or where the game files hold nothing) and update `docs/data_sync.json`. |
+| 3 | **Then capture.** When Playability is done, capture the official data still missing (`docs/OFFICIAL_CAPTURE_CHECKLIST.md`, Data Sync rows marked missing). |
+| 4 | **Every new capture** is decoded and searched for all mechanics at once; every value it supports is filled in, so the data stays up to date. |
+
 ## Progress
 
 | Number | Meaning |
