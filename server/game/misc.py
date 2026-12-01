@@ -783,7 +783,14 @@ def register(H, pack):
     H['DoLikesReq'] = likes
     H['GardenLikeRecordReq'] = lambda ctx, req: ctx.reply({'status': OK, 'record': []})
     H['PrivateChatMsgRecordReq'] = lambda ctx, req: ctx.reply({'status': OK, 'msgRecord': _st(ctx.p, 'private_chat', {}).get(str(req.get('targetPlayerId')), [])})
-    ack('ChangeChatChannelReq', ('channel_id',))
+    def chat_room(ctx, req):
+        """World chat room (official: the reply always names a room 1..9999, never 0 - 13 captures: 1, 39, 1211, 5442,
+        5678, 9696). Asked for no room / 0 -> room 1; a room the player types is kept. One world chat for everyone here."""
+        room = int(req.get('channel_id') or 0) or int(ctx.p.s.get('chat_room') or 0) or 1
+        ctx.p.s['chat_room'] = room
+        ctx.p.dirty = True
+        ctx.reply({'status': OK, 'channel_id': room})
+    H['ChangeChatChannelReq'] = chat_room
     ack('SetFriendExtInfoReq', ('playerId', 'data'))
 
     def hide_type(ctx, req):
