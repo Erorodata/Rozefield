@@ -94,14 +94,14 @@ Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` bl
 
 ## Data Sync
 
-**68.66%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
+**68.60%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
 
 | Data | Required | Game files | Capture only | Missing | Synced |
 |---|---:|---:|---:|---:|---:|
 | **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
-| **Rewards** | 594 | 319 | 17 | 258 | **56.6% (+19.2%)** |
+| **Rewards** | 594 | 316 | 17 | 261 | **56.1% (+18.7%)** |
 | **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
-| **Overall** | **5,121** | **3,481** | **35** | **1,605** | **68.66% (+3.53%)** |
+| **Overall** | **5,121** | **3,478** | **35** | **1,608** | **68.60% (+3.47%)** |
 
 | Data | Required | Game files | Capture only | Missing | Synced | Source / what is needed |
 |---|---:|---:|---:|---:|---:|---|
@@ -112,7 +112,7 @@ Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` bl
 | 🟩 Sequence final chests | 65 | 65 | 0 | 0 | 100.0% | prefix + 21 first clear / 71 later |
 | 🟨 Resource dungeon stages | 152 | 0 | 18 | 134 | 11.8% | game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact |
 | 🟩 Area level-up | 288 | 288 | 0 | 0 | 100.0% | pool 3 + map + area + step; capture matches |
-| 🟨 Astral Atlas boxes | 198 | 25 | 10 | 163 | 17.7% | game/atlas.py: "Gain [X] xN" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only) |
+| 🟨 Astral Atlas boxes | 198 | 22 | 10 | 166 | 16.2% | game/atlas.py: "Gain [X] xN" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only) |
 | ⬛ Astral Atlas page rewards | 8 | 0 | 0 | 8 | 0.0% | not in the game files found so far; capture row 2 |
 | ⬛ Sequence star rewards | 80 | 0 | 0 | 80 | 0.0% | not in the game files found so far; capture row 10 |
 | ⬛ Treasure handbook rewards | 1 | 0 | 0 | 1 | 0.0% | estimate (20 Starstones); capture row 9 |

@@ -1790,24 +1790,16 @@ def outfit_dye(ctx, req):
     # guarantee counter (official): one account-wide count over every dye, any colorant: 1,2,3,4,5, then the
     # guaranteed dye answers no count (0) and the next starts at 1 again
     n = (int(p.s.get('dye_total', 0) or 0) % 5) + 1 if p.s.get('dye_total', 0) != 5 else 0
-    guaranteed = n == 0
-    if colorant == 402:
-        col = {'red': 255, 'green': 255, 'blue': 255}
-    elif colorant == 403:
-        col = {}                            # official: Black answers an empty posColor (0, 0, 0)
+    fixed = p.d.row('dyestuff', 'DyeData', colorant) or {}
+    if fixed.get('NewDyeType') == 1:        # game files: fixed-colour dyes (402 White, 403 Black = 0,0,0, 404...)
+        col = {'red': fixed.get('ColorR', 0), 'green': fixed.get('ColorG', 0), 'blue': fixed.get('ColorB', 0)}
     elif req.get('specifyColor'):
         col = {k: v for k, v in req['specifyColor'].items() if k != 'pos'}
     else:
-        # The swatch colours are worked out by the client from the dye picture + pattern + uvy (not in the game
-        # files we have), so the server can't pick a swatch yet: the colour is random, and the guaranteed dye
-        # repeats the colour this outfit last got with the same boosted swatch, if any.
-        mem = p.s.setdefault('dye_rate_color', {}).setdefault(str(oid), {})
-        k = str(req.get('addRateColorIndex', 0))
-        if guaranteed and k in mem:
-            col = dict(mem[k])
-        else:
-            col = {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
-            mem[k] = col
+        # NOT OFFICIAL (no source yet): the random-dye colour comes from the client's dye shader (pattern pictureId +
+        # 64 params + uvy + boosted swatch). Neither the game tables nor the captures give it, so it is random until
+        # that shader is decoded from the client bundles. docs/NOT_BUILT.md lists it.
+        col = {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
     col = dict({c: v for c, v in col.items() if v}, pos=req.get('pos', 0))
     p.s.setdefault('dye_pending', {})[str(oid)] = {'schemeIndex': si, 'color': col}
     p.s['dye_total'] = n

@@ -784,7 +784,8 @@ def _area_done(p):
                 done['RiddleID'].add(r.get('riddleId'))
         for c in w.get('collections', []):
             coll |= {int(k) for k in (c.get('itemMap') or {}) if str(k).isdigit()}
-    coll |= {int(k) for k, v in (p.s.get('items') or {}).items() if v and str(k).isdigit() and 10100000 <= int(k) < 10700000}
+    ci = p.d.table('collectionitem', 'CollectionItem')            # game files: every collectible's id
+    coll |= {int(k) for k, v in (p.s.get('items') or {}).items() if v and str(k).isdigit() and int(k) in ci}
     for k in _AREA_KIND.values():
         if k.startswith('Collect'):
             done[k] = coll

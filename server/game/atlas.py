@@ -28,8 +28,7 @@ def page_of_unlock(d, unlock_id):
 
 
 def _norm(s):
-    s = re.sub(r'\W+', ' ', s or '').strip().lower()
-    return s[:-1] if s.endswith('s') else s          # "Starstone" in a box text is the item "Starstones"
+    return re.sub(r'\W+', ' ', s or '').strip().lower()   # exact name only (case and punctuation aside)
 
 
 def _by_name(d):

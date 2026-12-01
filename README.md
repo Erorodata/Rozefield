@@ -3,7 +3,7 @@
 | | Progress | |
 |---|---|---:|
 | **Playability** (every function works; data may not be accurate yet) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱` | **91.67%** |
-| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` | **68.66%** |
+| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` | **68.60%** |
 
 At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md).
 
@@ -22,9 +22,9 @@ At 100% Playability the project is usable; drop rates, stats and rewards reach t
 | Data | Required | Game files | Capture only | Missing | Synced |
 |---|---:|---:|---:|---:|---:|
 | **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
-| **Rewards** | 594 | 319 | 17 | 258 | **56.6% (+19.2%)** |
+| **Rewards** | 594 | 316 | 17 | 261 | **56.1% (+18.7%)** |
 | **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
-| **Overall** | **5,121** | **3,481** | **35** | **1,605** | **68.66% (+3.53%)** |
+| **Overall** | **5,121** | **3,478** | **35** | **1,608** | **68.60% (+3.47%)** |
 
 Per data type: [docs/PROGRESS.md](docs/PROGRESS.md#data-sync).
 
