@@ -878,7 +878,10 @@ def register(H, pack):
         cfg = d.row('abyss', 'SeasonAchieve', season.get('SeasonAchieve')) or {}
         row = next((x for x in cfg.get('SeasonAchieveGroupInfo', []) if x.get('AchieveID') == cid), None)
         done = _st(p, 'abyss_quests', {}).setdefault(str(sid), [])
-        if not row or cid in done:
+        reached = any(not qv.get('questId') and qv.get('status') == 'QuestStatus_Completed'
+                      and any(c.get('conditionId') == cid for c in qv.get('conditions', []))
+                      for qv in p.s.get('quests', {}).values())
+        if not row or cid in done or not reached:   # only a reached rating can be claimed
             return ctx.reply({'status': FAIL})
         done.append(cid)
         # Update the id-less Abyss quest entry to QuestStatus_Finish and notify the client

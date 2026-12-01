@@ -1506,9 +1506,9 @@ def claim_quest(ctx, req):
         return ctx.reply({'status': FAIL})
     got = []
     Q.finish(p, q, got)
-    if E._pt_lo <= int(qid or 0) < E._pt_hi:   # part-time job (packs events.json)
-        from game.events import refill_parttime
-        refill_parttime(p, qid)
+    from game import events as _ev_mod
+    if _ev_mod._pt_lo <= int(qid or 0) < _ev_mod._pt_hi:   # part-time job (packs events.json): refill the slot
+        _ev_mod.refill_parttime(p, qid)
     ctx.reply({'status': OK, 'quest': q, 'items': got})
 
 

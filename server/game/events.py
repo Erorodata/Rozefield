@@ -487,11 +487,15 @@ def register(H, pack, scene_player):
             team = scene_player(p)['team']
         finally:
             p.s['team'] = saved
-        # Never leak overworld last_pos into an active Abyss run when switching to Team 2
-        for sc in (team or {}).values():
+        # Official AbyssTeamSwitchRsp (capture 2026-11-25, 99031901): team 2 gets the same start points as the
+        # run's entry (char1 784,897 / char2 984,897,-175 / ...), not the overworld position and not none
+        from game.dungeon import DUNGEON_STARTS
+        start = DUNGEON_STARTS.get(str(did)) or DUNGEON_STARTS.get('99031901') or {}
+        for slot, sc in (team or {}).items():
             if isinstance(sc, dict):
                 sc.pop('Pos', None)
                 sc.pop('Rot', None)
+                sc.update(start.get(slot) or start.get('char1') or {})
         ctx.reply({'status': OK, 'team': team})
     H['AbyssTeamSwitchReq'] = abyss_switch
 
@@ -501,9 +505,11 @@ def register(H, pack, scene_player):
         did = req.get('dungeon_id') or ctx.__dict__.get('dungeon_id')
         start = ctx.__dict__.get('dungeon_start')
         orig_finish(ctx, req)
-        if did and 99030000 <= did < 99100000 and req.get('is_success') and start:
+        # DungeonFinishReq has no fields (proto: empty); it is only sent when the area is cleared. The clear time is
+        # the sum of both teams' runs (each DungeonOperateReq END), as the area's "Exploration Duration" shows.
+        if did and 99030000 <= did < 99100000 and start:
             p, d = ctx.p, ctx.d
-            ms = int((time.time() - start) * 1000)
+            ms = int(ctx.__dict__.get('dungeon_total') or ctx.__dict__.get('dungeon_time') or (time.time() - start) * 1000)
             sid = abyss_season_of(d, did)
             dg = abyss_state(p).setdefault(str(sid), {}).setdefault(str(did), {'dungeonId': did, 'abyssTeams': []})
             if not dg.get('finishTime') or ms < dg['finishTime']:

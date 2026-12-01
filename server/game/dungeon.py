@@ -184,7 +184,7 @@ def register(H, pack, enter_scene, scene_player):
             {k: v for k, v in p.s['team'].items() if k in ('char1', 'char2', 'char3') and v}
         if not repeat:
             ctx.__dict__['dungeon_return'] = (p.s['scene_id'], p.s.get('channel_label'), req.get('Pos'), req.get('Rot'))
-        ctx.__dict__.update(dungeon_id=did, dungeon_start=time.time(), dungeon_kills=0, dungeon_time=0, dungeon_box_open=False)
+        ctx.__dict__.update(dungeon_id=did, dungeon_start=time.time(), dungeon_kills=0, dungeon_time=0, dungeon_total=0, dungeon_box_open=False)
         saved_team = dict(p.s['team'])
         p.s['team'] = dict(chars)
         try:
@@ -221,6 +221,7 @@ def register(H, pack, enter_scene, scene_player):
         if req.get('operateType') == 'END':
             took = int((time.time() - ctx.__dict__.get('dungeon_start', time.time())) * 1000)
             ctx.__dict__['dungeon_time'] = took
+            ctx.__dict__['dungeon_total'] = ctx.__dict__.get('dungeon_total', 0) + took   # Abyss: team 1 + team 2
             cfg = ctx.d.row('dungeon', 'Dungeon', ctx.__dict__.get('dungeon_id', 0)) or {}
             star = 1 + sum(1 for k in ('StarTimer2', 'StarTimer3') if cfg.get(k) and took / 1000 <= cfg[k])
             ctx.__dict__['dungeon_star'] = star
@@ -245,7 +246,7 @@ def register(H, pack, enter_scene, scene_player):
         Q.reported(p, did)
         p.dirty = True
         ctx.reply({'status': OK, 'scene_id': ret[0], 'dungeon_data': dict({k: v for k, v in ds.items() if k not in ('openedBoxes', 'tasks')}, monsters=[0])})
-        if req.get('is_success', True):
+        if True:   # DungeonFinishReq has no fields: it is only sent on a clear
             try:
                 from game.events import moon_reward
                 moon_reward(ctx, 1119, 5)
