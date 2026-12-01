@@ -972,6 +972,8 @@ async def main():
     from game import admin
     admin.RING.setFormatter(logging.Formatter('%(asctime)s %(message)s', '%H:%M:%S'))
     logging.getLogger().addHandler(admin.RING)
+    from game import dlc as _dlc
+    _dlc.report()   # "DLC loaded ..." lines kept from startup
     from game import hostdata
     hostdata.apply_incoming(log.info)   # a server export imported from the panel switches in here
     try:   # the panel finds a server left running from an earlier start by this file

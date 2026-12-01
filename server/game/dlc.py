@@ -16,6 +16,18 @@ log = logging.getLogger('rozefield')
 LOADED = {}          # pack_id -> {'manifest': dict, 'module': module}
 _CHAT_HOOKS = []     # list of fn(ctx, text, pack) -> bool
 _EXP_HOOKS = []      # list of fn(player) -> bool
+_STARTUP = []        # log records from loading (DLCs load when handlers is imported, before logging is set up)
+
+
+class _Keep(logging.Handler):
+    def emit(self, record):
+        _STARTUP.append(record)
+
+
+def report():
+    """Write the DLC loading lines to the console and log once logging is set up (rozefield_server main)."""
+    while _STARTUP:
+        log.handle(_STARTUP.pop(0))
 
 
 def load_all(server_dir, H, pack, scene_player):
@@ -23,6 +35,21 @@ def load_all(server_dir, H, pack, scene_player):
     dlc_root = paths.DLC
     if not os.path.isdir(dlc_root):
         return
+    keep, level = _Keep(), log.level
+    if not logging.getLogger().handlers:   # logging not set up yet: keep the lines for report()
+        log.addHandler(keep)
+        log.setLevel(logging.INFO)
+        log.propagate = False
+    try:
+        _load(dlc_root, H, pack, scene_player)
+    finally:
+        if keep in log.handlers:
+            log.removeHandler(keep)
+            log.setLevel(level)
+            log.propagate = True
+
+
+def _load(dlc_root, H, pack, scene_player):
     api = {
         'H': H,
         'pack': pack,
