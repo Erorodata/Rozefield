@@ -93,11 +93,23 @@ def instance_route(host):
     return t if isinstance(t, str) and not name.startswith('_') else None
 
 
-async def proxy_http(target, head, body, writer):
-    """Forward one HTTP request as it came and stream the reply back (Connection: close on both sides)."""
+def local_addr(writer):
+    """The address on this PC the client connected to (127.0.0.2 for a game or login window set to 127.0.0.2)."""
+    try:
+        return (writer.get_extra_info('sockname') or ('',))[0].replace('::ffff:', '')
+    except Exception:
+        return ''
+
+
+async def proxy_http(target, head, body, writer, addr=''):
+    """Forward one HTTP request as it came and stream the reply back (Connection: close on both sides). The instance
+    is told which address the player used (X-Rozefield-Addr), so the addresses it hands out lead back here."""
     try:
         h, _, port = target.rpartition(':')
         r2, w2 = await asyncio.wait_for(asyncio.open_connection(h or '127.0.0.1', int(port)), 5)
+        if addr:
+            first, _, rest = head.partition(b'\r\n')
+            head = first + b'\r\nX-Rozefield-Addr: ' + addr.encode() + b'\r\n' + rest
         w2.write(head + body)
         await w2.drain()
         while True:
@@ -137,6 +149,8 @@ class HTTP:
         (so players on this PC, the LAN and the internet all get a working address at the same time)."""
         if getattr(writer, 'rz_link', False):
             return '127.0.0.1'   # through the Rozefield link: it serves 127.0.0.1 on the player's PC
+        if getattr(writer, 'rz_addr', ''):
+            return writer.rz_addr   # an instance reached through the main server (the address the player used)
         if self.cfg.host_ip not in ('', 'auto'):
             return self.cfg.host_ip
         try:
@@ -451,10 +465,16 @@ a.b{{background:#13B5C5;color:#fff}}a.s{{border:1px solid #D6DAE2;color:#2A2C36}
         if 'content-length' in hdr:
             body = await reader.readexactly(int(hdr['content-length']))
         u = urllib.parse.urlparse(path)
-        target = instance_route(hdr.get('host', ''))
-        if target and not u.path.startswith('/admin/'):   # a second instance's players (paths.py): pass it on
-            await proxy_http(target, head, body, writer)
+        # a second instance's players (paths.py): by the address in the request, or the one they connected to (the
+        # login window names no address in its requests)
+        host, here = hdr.get('host', ''), local_addr(writer)
+        target = instance_route(host) or instance_route(here)
+        if target and not u.path.startswith('/admin/'):
+            name = host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+            await proxy_http(target, head, body, writer, name if instance_route(host) else here)
             return
+        if paths.INSTANCE and hdr.get('x-rozefield-addr') and (writer.get_extra_info('peername') or ('',))[0] in ('127.0.0.1', '::1'):
+            writer.rz_addr = hdr['x-rozefield-addr']   # came through the main server: hand out the player's address
         if u.path.startswith('/admin/'):   # owner control panel: this PC + token only, never logged
             from game import admin
             from game import hostcfg
