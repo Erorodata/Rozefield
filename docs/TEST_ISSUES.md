@@ -148,6 +148,8 @@ Problems in the official game itself (client or official data), not caused by Ro
 
 ## Retest queue (2026-12-01)
 
+Next test (owner, 2026-12-01): fresh accounts only. All old accounts are deleted, Erine included; Erine comes back by importing new data. Saves from older builds no longer matter, so the one-time account repairs won't run on the test accounts.
+
 Fixed but not yet checked in game, grouped so one session covers a group. A group passes when every item in it works.
 
 | Group | Issues |

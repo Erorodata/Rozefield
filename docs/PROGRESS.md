@@ -1,14 +1,14 @@
-# Rozefield progress: Playability 91.67%
+# Rozefield progress: Playability 88.45%
 
 ![progress](progress.png)
 
 | Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
 |---|---:|---:|---:|---:|
 | **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
-| **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
+| **Server & connection** | 91.7% | 91.7% | **81.8% (-9.9%)** | 7 / 11 |
 | **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
-| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
+| **Gameplay** | 60.2% | 87.5% | **84.5% (+24.3%)** | 89 / 129 |
+| **Overall** | **83.29%** | **91.67%** | **88.45% (+5.16%)** | **45 items left** |
 
 _OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-01; regenerate with `py devtools/progress.py`._
 
@@ -23,14 +23,19 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Player backup tool Overfield Backup.exe: approved & fixed during Rozefield build (480 read-only queries)
 - [x] Import backup from the login window
 
-## Server & connection (91.7%)
+## Server & connection (81.8%)
 
-- [x] Dispatch, HTTPDNS and region info
+- [x] Dispatch
+- [x] HTTPDNS
+- [x] Region info
 - [x] Login window with account picker
 - [x] Patch delivery through the game's own updater
 - [x] Client requests with a server handler (100.00% 303/303)
 - [x] Requests seen in real play that are handled (100.00% 178/178)
-- [~] Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script: needs a test with a second PC
+- [~] Online play: friends on the same network (LAN): needs a test with a second PC
+- [~] Online play: friends over the internet: needs a test with a second PC
+- [~] Per-player server address: needs a test with a second PC
+- [~] Friend setup script: needs a test with a second PC
 
 ## Content (Global + CN) (87.5%)
 
@@ -39,55 +44,140 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] CN-only text translated to English
 - [~] English UI after the CN patch: fix shipped, needs an in-game check
 
-## Gameplay (87.5%)
+## Gameplay (84.5%)
 
-- [x] New account start, characters, team
-- [x] Outfits, gear equip, weapon / armor enhance
-- [~] Character level up, level break, star up, skill up [`test`]: costs from the game tables; needs in-game check
-- [x] Profile, outfit / gear presets, pets, visit a friend's garden: confirmed in Build 76 play-test
-- [x] Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset: needs in-game check
-- [x] Food buffs and item use
-- [x] Channels, scenes, fields, friends' gardens
-- [x] Chat and GM console: world and channel history kept across logins and restarts: confirmed in Build 76 play-test
-- [x] Umbrella / badge / tool appearance: needs in-game check
-- [x] Garden plaza: lift, presets, 500,000 limit: confirmed in play-test
+- [x] New account start
+- [x] Starting characters
+- [x] Team setup
+- [x] Outfits
+- [x] Gear equip
+- [x] Weapon enhance
+- [x] Armor enhance
+- [~] Character level up [`test`]: costs from the game tables; needs in-game check
+- [~] Character level break [`test`]: costs from the game tables; needs in-game check
+- [~] Character star up [`test`]: costs from the game tables; needs in-game check
+- [~] Character skill up [`test`]: costs from the game tables; needs in-game check
+- [x] Profile: confirmed in Build 76 play-test
+- [x] Outfit presets: confirmed in Build 76 play-test
+- [x] Gear presets: confirmed in Build 76 play-test
+- [x] Pets: confirmed in Build 76 play-test
+- [x] Visit a friend's garden: confirmed in Build 76 play-test
+- [x] Shops: every item shows (official pool item index): needs in-game check
+- [x] Shops: multi-item slots rotate: needs in-game check
+- [x] Shops: daily / weekly / monthly limits reset: needs in-game check
+- [x] Food buffs
+- [x] Item use
+- [x] Channels
+- [x] Scenes
+- [x] Fields
+- [x] Friends' gardens
+- [~] Chat: world and channel history kept (100 lines, Build 144) [`retest`]: Build 144: 100 lines as GlobalConfig ChatMsgRecordLimit (was 50); needs in-game check
+- [~] Chat open from the start (no Level 2 lock, Build 144) [`test`]: Build 144: game files InitialReward 600 unlocks chat for new accounts; needs a fresh-account check
+- [x] GM console: confirmed in Build 76 play-test
+- [x] Umbrella appearance: needs in-game check
+- [x] Badge appearance: needs in-game check
+- [x] Tool appearance: needs in-game check
+- [x] Garden plaza: lift furniture: confirmed in play-test
+- [x] Garden plaza: presets: confirmed in play-test
+- [x] Garden plaza: 500,000 limit: confirmed in play-test
 - [x] Recruit banners and pulls: Build 130: each banner by its own table row and Details text; approved in game 2026-12-01
 - [x] Recruit result screen (animation, can't leave): confirmed in Build 51 play-test; results carry official bonus items + quality
-- [x] Quest engine: main story, story rewards, daily, delegate: claims fixed in Build 131; approved in game 2026-12-01
+- [x] Quests: main story: claims fixed in Build 131; approved in game 2026-12-01
+- [x] Quests: story rewards: claims fixed in Build 131; approved in game 2026-12-01
+- [x] Quests: daily: claims fixed in Build 131; approved in game 2026-12-01
+- [x] Quests: delegate: claims fixed in Build 131; approved in game 2026-12-01
 - [x] Quest steps with an event rule (100.00% 1,265/1,265)
 - [x] Main story quests cleared by an automated new account (100.00% 648/648)
 - [x] Achievements: view archived progress
-- [~] Achievements: earn and claim [`retest`]: Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check
+- [~] Achievements: earn [`retest`]: Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check
+- [~] Achievements: claim [`retest`]: Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check
+- [~] Character achievements: progress -> badge -> rewards [`retest`]: Build 142: won battles count; badges only from claims; rewards need badges (TEST_ISSUES 105); needs in-game check
 - [~] Dye [`retest`]: Build 142: pattern kept per outfit through save / discard (refresh only on a second 401 select), discard keeps the preview, guarantee counter 1-5 then guaranteed. Swatch colour not yet computed (client algorithm). Needs in-game check
 - [x] Scrap (disassemble)
-- [x] Life skills: cooking, sewing, making, handicraft, fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
-- [x] Gathering tools (net, axe, hammer, gloves, bottle): confirmed in play-test
-- [x] Dungeons (story, resource), vitality, sweep, monster drops: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
-- [x] Field treasure chests, encounters, riddles, challenges, moons: confirmed in Build 76 play-test
-- [~] Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server) [`retest`]: all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check
-- [x] Perform (instruments, emotes)
-- [x] Events: Pass, Gashapon, 7-day sign-in (official flow): confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
-- [x] Wishing tree and Wish Stone exchange: from the capture; Wish Stone income is estimated
-- [x] Abyss: info, teams, team switch, best time: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
-- [x] Group emotes, dice, friend gifts (friendship points): confirmed in Build 76 play-test
-- [x] Energy / vitality purchases (official prices): needs in-game check
-- [~] Exploration (send a team out), team exploration [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
-- [~] Handbook, imprint, treasure, badge, character achievement rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
-- [x] Field extras: coins, supply box, campfire, sitting, clap, music notes: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Cooking: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Sewing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Making: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Handicraft: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
+- [x] Bug net: confirmed in play-test
+- [~] Lumber axe [`retest`]: Build 142: Laplace Tree Woodcutting box gives the axe (TEST_ISSUES 107); needs in-game check
+- [x] Mining hammer: confirmed in play-test
+- [x] Harvest gloves: confirmed in play-test
+- [~] Water bottle [`test`]: player report 2026-12-01: Impure Water received but not recorded; not fixed yet
+- [x] Dungeons: story: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
+- [x] Dungeons: resource: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
+- [x] Vitality: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
+- [x] Sweep: official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed
+- [~] Monster drops: dungeon monsters rarely drop loot (TEST_ISSUES 85); needs a drop table from captures
+- [x] Field treasure chests: Builds 135-136: reset every 4 h, hidden chests pay their own pools (TEST_ISSUES 102)
+- [x] Encounters: confirmed in Build 76 play-test
+- [x] Riddles: confirmed in Build 76 play-test
+- [x] World Challenges: Build 144: star by clear time from Challenge StarTimer3/2/1
+- [x] Moons: confirmed in Build 76 play-test
+- [~] Co-op: Pop Balloons [`retest`]: all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check
+- [~] Co-op: Aerial Adventure [`retest`]: all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check
+- [x] Perform: instruments
+- [x] Perform: emotes
+- [x] Events: Battle Pass: confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
+- [x] Events: Gashapon: confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
+- [x] Events: 7-day sign-in: confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
+- [x] Wishing tree: from the capture; Wish Stone income is estimated
+- [x] Wish Stone exchange: from the capture; Wish Stone income is estimated
+- [x] Abyss: info: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
+- [x] Abyss: teams: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
+- [x] Abyss: team switch: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
+- [x] Abyss: best time: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
+- [x] Group emotes: confirmed in Build 76 play-test
+- [x] Dice: confirmed in Build 76 play-test
+- [x] Friend gifts (friendship points): confirmed in Build 76 play-test
+- [x] Energy purchase: needs in-game check
+- [x] Vitality purchase: needs in-game check
+- [~] Exploration (send a team out) [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
+- [~] Team exploration [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
+- [~] Handbook rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
+- [~] Imprint rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
+- [~] Treasure rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
+- [~] Badge rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
+- [~] Character achievement rewards [`retest`]: official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check
+- [x] Coins: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Supply box: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Campfire: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Sitting: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Clap: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
+- [x] Music notes: official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check
 - [-] Digging (TreasureDigReq) [`isolated`]: Global lacks digging; CN has 3 shovels (shovel.json), 0 quest/achievement usage
 - [x] Redemption codes (server owner sets them in save/codes.json)
-- [~] Boss Rush (solo), Abyss quest rewards [`test`]: needs in-game check
+- [~] Boss Rush (solo) [`test`]: needs in-game check
+- [x] Abyss Rating Rewards: Build 131: clears saved, claim only when reached; approved 2026-12-01
 - [x] Pet release: tested & verified
-- [x] Gift-bag bulk open, lock gear: needs in-game check
+- [x] Gift-bag bulk open: needs in-game check
+- [x] Lock gear: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
-- [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
-- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`retest`]: Build 142: board kept at DayFiveQuestMaxNum (5) open tasks; a failed claim in Build <=130 left boards one short for good. Needs in-game check
+- [~] Multiplayer: other players in the same scene [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: movement [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: emotes [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: group emotes [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: nearby chat [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: world chat [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: private chat [`test`]: tested with 2 local clients; needs in-game check
+- [~] Multiplayer: sitting [`test`]: tested with 2 local clients; needs in-game check
+- [~] Part-Time Job (orange / blue / green tasks) [`retest`]: Builds 132-133, 142, 144: tiers from GlobalConfig DayFiveQuestBonus, board kept at 5, orange refills (3 a day) (TEST_ISSUES 101, 103); needs in-game check
+- [~] Random events (daily tasks, 52xxxx) [`retest`]: Build 144: 4 tasks a day as 15 captured boards, no refill (TEST_ISSUES 57); needs in-game check
+- [x] Moon Points to Wish Stones (official step prices): approved 2026-11-29 (Build 101)
+- [x] Co-op ticket refill (6 a day): approved 2026-11-29 (Build 101)
 - [-] Online Gomoku (2 players) [`isolated`]: Cannot access Event
-- [~] Photo wall (upload, browse, like, favourite, delete) [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
-- [~] Rankings: Abyss, Boss Rush (everyone on this server) [`test`]
+- [~] Photo wall: upload [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
+- [~] Photo wall: browse [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
+- [~] Photo wall: like [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
+- [~] Photo wall: favourite [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
+- [~] Photo wall: delete [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
+- [~] Rankings: Abyss [`test`]
+- [~] Rankings: Boss Rush [`test`]
 - [-] Restaurant mini-game (buy, merge, sell, serve, quests) [`isolated`]: Cannot access Event
 - [x] Field gear drops follow world level (official WL 0-5 gold & Epic+ scaling): official WL 0-5 gold (+0% to +125%) & Epic+ (+0% to +80%) scaling in packs/official/systems/world.json
-- [x] Overfield Backup: background start, follows a Steam restart, log file: approved & fixed during Rozefield build
+- [x] Overfield Backup: background start: approved & fixed during Rozefield build
+- [x] Overfield Backup: follows a Steam restart: approved & fixed during Rozefield build
+- [x] Overfield Backup: log file: approved & fixed during Rozefield build
 - [x] World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]: ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check
 
 Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet, `[-]` isolated (excluded from score).

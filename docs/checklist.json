@@ -83,7 +83,19 @@
    "name": "Server & connection",
    "rows": [
     [
-     "Dispatch, HTTPDNS and region info",
+     "Dispatch",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "HTTPDNS",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Region info",
      "done",
      "",
      ""
@@ -113,7 +125,25 @@
      ""
     ],
     [
-     "Online play: friends on other PCs (LAN / internet), per-player server address, friend setup script",
+     "Online play: friends on the same network (LAN)",
+     "partial",
+     "needs a test with a second PC",
+     ""
+    ],
+    [
+     "Online play: friends over the internet",
+     "partial",
+     "needs a test with a second PC",
+     ""
+    ],
+    [
+     "Per-player server address",
+     "partial",
+     "needs a test with a second PC",
+     ""
+    ],
+    [
+     "Friend setup script",
      "partial",
      "needs a test with a second PC",
      ""
@@ -153,61 +183,205 @@
    "name": "Gameplay",
    "rows": [
     [
-     "New account start, characters, team",
+     "New account start",
      "done",
      "",
      ""
     ],
     [
-     "Outfits, gear equip, weapon / armor enhance",
+     "Starting characters",
      "done",
      "",
      ""
     ],
     [
-     "Character level up, level break, star up, skill up",
+     "Team setup",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Outfits",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Gear equip",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Weapon enhance",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Armor enhance",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Character level up",
      "partial",
      "costs from the game tables; needs in-game check",
      "test"
     ],
     [
-     "Profile, outfit / gear presets, pets, visit a friend's garden",
+     "Character level break",
+     "partial",
+     "costs from the game tables; needs in-game check",
+     "test"
+    ],
+    [
+     "Character star up",
+     "partial",
+     "costs from the game tables; needs in-game check",
+     "test"
+    ],
+    [
+     "Character skill up",
+     "partial",
+     "costs from the game tables; needs in-game check",
+     "test"
+    ],
+    [
+     "Profile",
      "done",
      "confirmed in Build 76 play-test",
      "done"
     ],
     [
-     "Shops: every shop item shows (pool item index as official), multi-item slots rotate, daily / weekly / monthly limits reset",
+     "Outfit presets",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Gear presets",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Pets",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Visit a friend's garden",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Shops: every item shows (official pool item index)",
      "done",
      "needs in-game check",
      "retest"
     ],
     [
-     "Food buffs and item use",
+     "Shops: multi-item slots rotate",
+     "done",
+     "needs in-game check",
+     "retest"
+    ],
+    [
+     "Shops: daily / weekly / monthly limits reset",
+     "done",
+     "needs in-game check",
+     "retest"
+    ],
+    [
+     "Food buffs",
      "done",
      "",
      ""
     ],
     [
-     "Channels, scenes, fields, friends' gardens",
+     "Item use",
      "done",
      "",
      ""
     ],
     [
-     "Chat and GM console: world and channel history kept across logins and restarts",
+     "Channels",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Scenes",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Fields",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Friends' gardens",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Chat: world and channel history kept (100 lines, Build 144)",
+     "partial",
+     "Build 144: 100 lines as GlobalConfig ChatMsgRecordLimit (was 50); needs in-game check",
+     "retest"
+    ],
+    [
+     "Chat open from the start (no Level 2 lock, Build 144)",
+     "partial",
+     "Build 144: game files InitialReward 600 unlocks chat for new accounts; needs a fresh-account check",
+     "test"
+    ],
+    [
+     "GM console",
      "done",
      "confirmed in Build 76 play-test",
      "done"
     ],
     [
-     "Umbrella / badge / tool appearance",
+     "Umbrella appearance",
      "done",
      "needs in-game check",
      "test"
     ],
     [
-     "Garden plaza: lift, presets, 500,000 limit",
+     "Badge appearance",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Tool appearance",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Garden plaza: lift furniture",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Garden plaza: presets",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Garden plaza: 500,000 limit",
      "done",
      "confirmed in play-test",
      ""
@@ -225,7 +399,25 @@
      ""
     ],
     [
-     "Quest engine: main story, story rewards, daily, delegate",
+     "Quests: main story",
+     "done",
+     "claims fixed in Build 131; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Quests: story rewards",
+     "done",
+     "claims fixed in Build 131; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Quests: daily",
+     "done",
+     "claims fixed in Build 131; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Quests: delegate",
      "done",
      "claims fixed in Build 131; approved in game 2026-12-01",
      ""
@@ -249,9 +441,21 @@
      "test"
     ],
     [
-     "Achievements: earn and claim",
+     "Achievements: earn",
      "partial",
      "Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check",
+     "retest"
+    ],
+    [
+     "Achievements: claim",
+     "partial",
+     "Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check",
+     "retest"
+    ],
+    [
+     "Character achievements: progress -> badge -> rewards",
+     "partial",
+     "Build 142: won battles count; badges only from claims; rewards need badges (TEST_ISSUES 105); needs in-game check",
      "retest"
     ],
     [
@@ -267,85 +471,307 @@
      "test"
     ],
     [
-     "Life skills: cooking, sewing, making, handicraft, fishing",
+     "Cooking",
      "done",
      "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
      "test"
     ],
     [
-     "Gathering tools (net, axe, hammer, gloves, bottle)",
+     "Sewing",
+     "done",
+     "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
+     "test"
+    ],
+    [
+     "Making",
+     "done",
+     "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
+     "test"
+    ],
+    [
+     "Handicraft",
+     "done",
+     "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
+     "test"
+    ],
+    [
+     "Fishing",
+     "done",
+     "recipes, success chance, levels, skills, handbook rewards; needs in-game check",
+     "test"
+    ],
+    [
+     "Bug net",
      "done",
      "confirmed in play-test",
      ""
     ],
     [
-     "Dungeons (story, resource), vitality, sweep, monster drops",
+     "Lumber axe",
+     "partial",
+     "Build 142: Laplace Tree Woodcutting box gives the axe (TEST_ISSUES 107); needs in-game check",
+     "retest"
+    ],
+    [
+     "Mining hammer",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Harvest gloves",
+     "done",
+     "confirmed in play-test",
+     ""
+    ],
+    [
+     "Water bottle",
+     "partial",
+     "player report 2026-12-01: Impure Water received but not recorded; not fixed yet",
+     "test"
+    ],
+    [
+     "Dungeons: story",
      "done",
      "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed",
      ""
     ],
     [
-     "Field treasure chests, encounters, riddles, challenges, moons",
+     "Dungeons: resource",
+     "done",
+     "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed",
+     ""
+    ],
+    [
+     "Vitality",
+     "done",
+     "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed",
+     ""
+    ],
+    [
+     "Sweep",
+     "done",
+     "official flow from capture: final chest -> temp storage -> pickup; 38 dungeons' chest contents observed",
+     ""
+    ],
+    [
+     "Monster drops",
+     "partial",
+     "dungeon monsters rarely drop loot (TEST_ISSUES 85); needs a drop table from captures",
+     ""
+    ],
+    [
+     "Field treasure chests",
+     "done",
+     "Builds 135-136: reset every 4 h, hidden chests pay their own pools (TEST_ISSUES 102)",
+     "retest"
+    ],
+    [
+     "Encounters",
      "done",
      "confirmed in Build 76 play-test",
      "done"
     ],
     [
-     "Co-op games: Pop Balloons, Aerial Adventure (solo or with players on this server)",
+     "Riddles",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "World Challenges",
+     "done",
+     "Build 144: star by clear time from Challenge StarTimer3/2/1",
+     "retest"
+    ],
+    [
+     "Moons",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Co-op: Pop Balloons",
      "partial",
      "all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check",
      "retest"
     ],
     [
-     "Perform (instruments, emotes)",
+     "Co-op: Aerial Adventure",
+     "partial",
+     "all 10 platform + 10 balloon layouts extracted from client bundles; official flow verified; needs in-game check",
+     "retest"
+    ],
+    [
+     "Perform: instruments",
      "done",
      "",
      ""
     ],
     [
-     "Events: Pass, Gashapon, 7-day sign-in (official flow)",
+     "Perform: emotes",
+     "done",
+     "",
+     ""
+    ],
+    [
+     "Events: Battle Pass",
      "done",
      "confirmed in Build 51 play-test (Event menu clean, table-driven rewards)",
      ""
     ],
     [
-     "Wishing tree and Wish Stone exchange",
+     "Events: Gashapon",
+     "done",
+     "confirmed in Build 51 play-test (Event menu clean, table-driven rewards)",
+     ""
+    ],
+    [
+     "Events: 7-day sign-in",
+     "done",
+     "confirmed in Build 51 play-test (Event menu clean, table-driven rewards)",
+     ""
+    ],
+    [
+     "Wishing tree",
      "done",
      "from the capture; Wish Stone income is estimated",
      "captured"
     ],
     [
-     "Abyss: info, teams, team switch, best time",
+     "Wish Stone exchange",
+     "done",
+     "from the capture; Wish Stone income is estimated",
+     "captured"
+    ],
+    [
+     "Abyss: info",
      "done",
      "Builds 131: clears saved, team 2 start points; approved in game 2026-12-01",
      ""
     ],
     [
-     "Group emotes, dice, friend gifts (friendship points)",
+     "Abyss: teams",
+     "done",
+     "Builds 131: clears saved, team 2 start points; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Abyss: team switch",
+     "done",
+     "Builds 131: clears saved, team 2 start points; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Abyss: best time",
+     "done",
+     "Builds 131: clears saved, team 2 start points; approved in game 2026-12-01",
+     ""
+    ],
+    [
+     "Group emotes",
      "done",
      "confirmed in Build 76 play-test",
      "done"
     ],
     [
-     "Energy / vitality purchases (official prices)",
+     "Dice",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Friend gifts (friendship points)",
+     "done",
+     "confirmed in Build 76 play-test",
+     "done"
+    ],
+    [
+     "Energy purchase",
      "done",
      "needs in-game check",
      "test"
     ],
     [
-     "Exploration (send a team out), team exploration",
+     "Vitality purchase",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Exploration (send a team out)",
      "partial",
      "official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check",
      "test"
     ],
     [
-     "Handbook, imprint, treasure, badge, character achievement rewards",
+     "Team exploration",
+     "partial",
+     "official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check",
+     "test"
+    ],
+    [
+     "Handbook rewards",
      "partial",
      "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
      "retest"
     ],
     [
-     "Field extras: coins, supply box, campfire, sitting, clap, music notes",
+     "Imprint rewards",
+     "partial",
+     "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
+     "retest"
+    ],
+    [
+     "Treasure rewards",
+     "partial",
+     "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
+     "retest"
+    ],
+    [
+     "Badge rewards",
+     "partial",
+     "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
+     "retest"
+    ],
+    [
+     "Character achievement rewards",
+     "partial",
+     "official 2026-11-29 capture verified (badge/imprint/life/char rewards match); needs in-game check",
+     "retest"
+    ],
+    [
+     "Coins",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Supply box",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Campfire",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Sitting",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Clap",
+     "done",
+     "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
+     "test"
+    ],
+    [
+     "Music notes",
      "done",
      "official 2026-11-29 capture verified (SupplyBoxReward, Place/RemoveCampFire, SitChair, MusicalItem); needs in-game check",
      "test"
@@ -363,10 +789,16 @@
      ""
     ],
     [
-     "Boss Rush (solo), Abyss quest rewards",
+     "Boss Rush (solo)",
      "partial",
      "needs in-game check",
      "test"
+    ],
+    [
+     "Abyss Rating Rewards",
+     "done",
+     "Build 131: clears saved, claim only when reached; approved 2026-12-01",
+     ""
     ],
     [
      "Pet release",
@@ -375,7 +807,13 @@
      "done"
     ],
     [
-     "Gift-bag bulk open, lock gear",
+     "Gift-bag bulk open",
+     "done",
+     "needs in-game check",
+     "test"
+    ],
+    [
+     "Lock gear",
      "done",
      "needs in-game check",
      "test"
@@ -387,16 +825,76 @@
      "isolated"
     ],
     [
-     "Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting",
+     "Multiplayer: other players in the same scene",
      "partial",
      "tested with 2 local clients; needs in-game check",
      "test"
     ],
     [
-     "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
+     "Multiplayer: movement",
      "partial",
-     "Build 142: board kept at DayFiveQuestMaxNum (5) open tasks; a failed claim in Build <=130 left boards one short for good. Needs in-game check",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: emotes",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: group emotes",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: nearby chat",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: world chat",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: private chat",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Multiplayer: sitting",
+     "partial",
+     "tested with 2 local clients; needs in-game check",
+     "test"
+    ],
+    [
+     "Part-Time Job (orange / blue / green tasks)",
+     "partial",
+     "Builds 132-133, 142, 144: tiers from GlobalConfig DayFiveQuestBonus, board kept at 5, orange refills (3 a day) (TEST_ISSUES 101, 103); needs in-game check",
      "retest"
+    ],
+    [
+     "Random events (daily tasks, 52xxxx)",
+     "partial",
+     "Build 144: 4 tasks a day as 15 captured boards, no refill (TEST_ISSUES 57); needs in-game check",
+     "retest"
+    ],
+    [
+     "Moon Points to Wish Stones (official step prices)",
+     "done",
+     "approved 2026-11-29 (Build 101)",
+     ""
+    ],
+    [
+     "Co-op ticket refill (6 a day)",
+     "done",
+     "approved 2026-11-29 (Build 101)",
+     ""
     ],
     [
      "Online Gomoku (2 players)",
@@ -405,13 +903,43 @@
      "isolated"
     ],
     [
-     "Photo wall (upload, browse, like, favourite, delete)",
+     "Photo wall: upload",
      "partial",
      "pictures served back to the game (full and thumbnail); needs in-game check",
      "retest"
     ],
     [
-     "Rankings: Abyss, Boss Rush (everyone on this server)",
+     "Photo wall: browse",
+     "partial",
+     "pictures served back to the game (full and thumbnail); needs in-game check",
+     "retest"
+    ],
+    [
+     "Photo wall: like",
+     "partial",
+     "pictures served back to the game (full and thumbnail); needs in-game check",
+     "retest"
+    ],
+    [
+     "Photo wall: favourite",
+     "partial",
+     "pictures served back to the game (full and thumbnail); needs in-game check",
+     "retest"
+    ],
+    [
+     "Photo wall: delete",
+     "partial",
+     "pictures served back to the game (full and thumbnail); needs in-game check",
+     "retest"
+    ],
+    [
+     "Rankings: Abyss",
+     "partial",
+     "",
+     "test"
+    ],
+    [
+     "Rankings: Boss Rush",
      "partial",
      "",
      "test"
@@ -429,7 +957,19 @@
      ""
     ],
     [
-     "Overfield Backup: background start, follows a Steam restart, log file",
+     "Overfield Backup: background start",
+     "done",
+     "approved & fixed during Rozefield build",
+     "done"
+    ],
+    [
+     "Overfield Backup: follows a Steam restart",
+     "done",
+     "approved & fixed during Rozefield build",
+     "done"
+    ],
+    [
+     "Overfield Backup: log file",
      "done",
      "approved & fixed during Rozefield build",
      "done"
