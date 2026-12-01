@@ -294,7 +294,7 @@ def readme(cfg, m, areas, overall):
             f'_Updated {time.strftime("%Y-%m-%d")} by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._', '',
             '## About', '',
             'Rozefield preserves OverField: the archived client and a private server that runs it after the official shutdown.', '',
-            '- [Rules: the game itself is the only source](docs/RULES.md)',
+            '- [Rules: the game files decide, captures support](docs/RULES.md)',
             '- [Archive notes: client build, endpoints, protocol, captures](docs/ARCHIVE.md)',
             '- [Server: setup, login window, backup / import, GM commands](server/README.md)',
             '- [Host your own server](docs/HOSTING.md)',
