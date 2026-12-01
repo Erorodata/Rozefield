@@ -1,0 +1,29 @@
+Overfield Patcher - play your own OverField on a Rozefield server (by RozenCrimsonvale)
+
+It makes a COPY of your OverField and sets the copy up for Rozefield. Your own game is only read, never changed.
+
+1. Start "Overfield Patcher.exe" (nothing to install).
+2. Your OverField game: press Find Steam game (or Browse to the folder with launcher.exe).
+   Rozefield needs the Global (Steam) OverField, version 2026-10-24-12-00-58.
+3. Where the copy goes: any folder with enough free space (the window shows how much is needed and free).
+4. Server (optional): the invite code (RZ-XXXX-XXX), name or address the server owner gave you. Press Check to
+   see if it answers. Leave it empty to choose a server in the copy's login window.
+5. Press Make Rozefield copy. When it is done, press Play (or start launcher.exe in the copy).
+6. In the Rozefield login window: log in, Create account, or Bring my account (your Overfield Backup .rzsave).
+   You can switch servers there at any time.
+
+What changes in the copy (each original is kept next to it as <file>.orig):
+  - the login window (PCSDKUI.exe) becomes the Rozefield login
+  - winhttp.dll is added: the Rozefield link, which carries the game to the server you pick
+  - Config.txt, the address lookup (global-metadata.dat) and the dispatch address (data.unity3d) point at this
+    PC (127.0.0.1), where the link listens
+  - app.info: the copy is called Rozefield, so it keeps its own settings and can run beside the official game
+  - rozefield_servers.json and rozefield_sdk.ini: the server you typed
+No game code is changed and nothing else is added.
+
+Undo on the copy puts every original back (the copy then logs in to the official servers again).
+Make Rozefield copy on a folder that already has a copy: Yes sets it up again (for example for another server),
+No copies the game again over it.
+
+For scripts: "Overfield Patcher.exe" --copy <game folder> <copy folder> [server] [--log file]
+             "Overfield Patcher.exe" --undo <copy folder> [--log file]

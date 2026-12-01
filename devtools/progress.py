@@ -293,8 +293,11 @@ def readme(cfg, m, areas, overall):
     out += ['### Data Sync', ''] + slines + ['', f'Per data type: [docs/PROGRESS.md](docs/PROGRESS.md#data-sync).', '']
     out += [cfg['subtitle'], '', '## The three parts', '',
            '| Part | What it is | Get it |', '|---|---|---|',
-           '| **Overfield** | The game. Not shared here (it belongs to its makers): use your own copy (Steam or the OverField launcher) '
-           'and point it at a server with Overfield Backup, or the game package your server owner gives you | your own install |',
+           '| **Overfield** | The game. Not shared here (it belongs to its makers): use your own copy (the Global Steam game) '
+           'and make a Rozefield copy of it with Overfield Patcher, or use the game package your server owner gives you | your own install |',
+           '| **Overfield Patcher** (by RozenCrimsonvale) | For players: copies your own OverField and sets the copy up for a Rozefield server '
+           '(login window, server lookup, the Rozefield link); your own game is never changed; Undo puts the copy back | '
+           '[Releases](https://github.com/Erorodata/Rozefield/releases/latest): `Overfield-Patcher.zip` · [patcher/](patcher/) |',
            '| **Overfield Backup** (by RozenCrimsonvale) | Save your official account before 8 Feb 2027; **Play on Rozefield** points your '
            'own game at a server (a copy, or the game itself) | [Releases](https://github.com/Erorodata/Rozefield/releases/latest): `Overfield-Backup.zip` |',
            '| **Overfield Server** (by RozenCrimsonvale) | Host a server: control panel with a setup wizard, sharing, traffic, '
