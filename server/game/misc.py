@@ -791,14 +791,17 @@ def register(H, pack):
         st['optional_up'] = req.get('item_id')
         ctx.p.dirty = True
         ctx.reply({'status': OK, 'info': {'gachaId': req.get('gacha_id'), 'gachaTimes': st['times'], 'optionalUpItem': req.get('item_id'),
-                                          'guarantee': 70 - st['since_ssr']}})
+                                          'guarantee': 70 - st['since_ssr']}})   # selector banners: own pity (text 9000/9001)
     H['OptionalUpPoolItemReq'] = optional_up
 
     def full_pick(ctx, req):
         """Spark: after enough pulls on a banner, pick the featured item once."""
         p = ctx.p
         st = gstate(p, req.get('gachaId'))
-        if st.get('full_picked') or st['times'] < 140:
+        info = ctx.d.row('gacha', 'Info', req.get('gachaId')) or {}
+        need = info.get('OptionalNum')   # official: Standard 2000 lets you pick 1 SSR (OptionalPoolID 500) at 300 pulls
+        pool = {x.get('ItemID') for x in (ctx.d.row('gacha', 'RewardPool', info.get('OptionalPoolID')) or {}).get('Items', [])}
+        if not need or st.get('full_picked') or st['times'] < need or req.get('itemId') not in pool:
             return ctx.reply({'status': FAIL})
         st['full_picked'] = True
         got, changed = give(ctx, [(req.get('itemId'), 1)])

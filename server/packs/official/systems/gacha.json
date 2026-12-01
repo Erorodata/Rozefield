@@ -5,12 +5,20 @@
   11450
  ],
  "_sources": {
-  "limited_banner_excludes": "capture 2026-11-26: 180 pulls on limited banner 103006 never gave imprints 11210-11450; the standard banner 3017 did (2026-11-24)"
+  "limited_banner_excludes": "capture 2026-11-26: 180 pulls on limited banner 103006 never gave imprints 11210-11450; the standard banner 3017 did (2026-11-24)",
+  "banner_rules": "Each banner's Details text (StringGacha): Beginners' Backup 1000 'guaranteed 1 SSR Salvager within maximum 50 pulls'; Standard / Limited / Footage: 70. Limited (type 3): featured guaranteed within 70, only the featured resets, count shared by all limited banners. Footage 2002: SSR Footage 1% (pool 210) guaranteed within 70, SSR Salvager 0.8%.",
+  "standard_up_weight": "StringGacha 2001: 'SSR Salvager \"Momo\" has 6x her usual rate'"
  },
  "first_recruit": {
   "salvager": 102001,
   "while_fewer_than": 2,
   "banners": [],
   "_about": "Story salvager on the first recruit while the player has fewer than N salvagers; banners empty = any banner"
- }
+ },
+ "banner_rules": {
+  "1": {
+   "pity": 50
+  }
+ },
+ "standard_up_weight": 6
 }

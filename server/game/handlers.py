@@ -994,9 +994,55 @@ def gacha_state(p, gid):
     return p.s['gacha'].setdefault(str(gid), {'times': 0, 'since_ssr': 0, 'lost5050': False, 'records': []})
 
 
+def limited_pool(d, gid):
+    """The featured pool of a limited event banner (NewUIGachaType 3); None for Standard (incl. the "UP" standard
+    banner 2001, whose own pool is the standard SSR list), footage, fashion and selector banners."""
+    r = d.row('gacha', 'Info', gid) or {}
+    lim = r.get('BigGuaranteePoolID')
+    return lim if r.get('NewUIGachaType') == 3 and lim and lim not in (400, 500) else None
+
+
+def limited_pity(p, d):
+    """Official rule (each limited banner's own text, e.g. StringGacha 3013): the featured Salvager is guaranteed
+    within 70 pulls, the count resets only when the featured Salvager is obtained, and the count is shared by all
+    limited banners (separate from Standard). Saves from before this rule start from their pulls since the last
+    featured Salvager on each limited banner."""
+    lp = p.s.get('gacha_limited')
+    if lp is None:
+        since = 0
+        for gid, st in (p.s.get('gacha') or {}).items():
+            lim = limited_pool(d, int(gid)) if str(gid).isdigit() else None
+            if not lim:
+                continue
+            feat = {x.get('ItemID') for x in (d.row('gacha', 'RewardPool', lim) or {}).get('Items', [])}
+            n = 0
+            for r in st.get('records', []):
+                n = 0 if r.get('itemId') in feat else n + 1
+            since += n
+        lp = p.s['gacha_limited'] = {'since': min(since, SSR_PITY - 1)}
+    return lp
+
+
+def banner_rules(d, info):
+    """Each banner's own rules, from its table row and its Details text (StringGacha): pity 70 (Beginners' Backup:
+    50, packs gacha.json banner_rules by NewUIGachaType); a banner whose own pool holds SSR Footage (2002) is a
+    footage banner (its pity is on SSR Footage)."""
+    t = info.get('NewUIGachaType')
+    r = {'pity': SSR_PITY, 'kind': 'limited' if limited_pool(d, info.get('ID')) else 'standard'}
+    r.update((_packs.system('gacha', 'banner_rules', {}) or {}).get(str(t), {}))
+    big = info.get('BigGuaranteePoolID')
+    if r['kind'] == 'standard' and big and big not in (400, 500):
+        items = (d.row('gacha', 'RewardPool', big) or {}).get('Items', [])
+        if items and all(d.item_tag(x.get('ItemID') or 0) == 'EBagItemTag_Poster' for x in items):
+            r['kind'] = 'footage'
+    return r
+
+
 def gacha_info(ctx, gid):
     st = gacha_state(ctx.p, gid)
-    return {'gachaId': gid, 'gachaTimes': st['times'], 'guarantee': SSR_PITY - st['since_ssr']}
+    info = ctx.d.row('gacha', 'Info', gid) or {'ID': gid}
+    since = limited_pity(ctx.p, ctx.d)['since'] if limited_pool(ctx.d, gid) else st['since_ssr']
+    return {'gachaId': gid, 'gachaTimes': st['times'], 'guarantee': banner_rules(ctx.d, info)['pity'] - since}
 
 
 def banner_salvager(d, r):
@@ -1064,6 +1110,19 @@ def _pool_items(ctx, pool_id):
     return [x['ItemID'] for x in (ctx.d.row('gacha', 'RewardPool', pool_id) or {}).get('Items', [])]
 
 
+def _standard_ssr(d, info, tiers, big):
+    """An SSR from a banner's standard pool(s). A Standard "UP" banner (e.g. 2001 "Momo has 6x her usual rate")
+    lists its SSRs in its own pool and features CharacterID1 at 6x; footage banners add their SSR footage pool."""
+    pool = list(tiers.get(400) or tiers.get(500) or [])
+    if big and big not in (400, 500) and not limited_pool(d, info.get('ID')):
+        pool += [x for x in tiers.get(big, []) if x not in pool]
+    if not pool:
+        return 101
+    up = banner_salvager(d, info) if info.get('NewUIGachaType') == 2 else None
+    w = [_packs.system('gacha', 'standard_up_weight', 6) if x == up else 1 for x in pool]
+    return random.choices(pool, weights=w)[0]
+
+
 @handler('GachaReq')
 def gacha(ctx, req):
     p, d = ctx.p, ctx.d
@@ -1075,33 +1134,54 @@ def gacha(ctx, req):
     n = info.get('Method1Count', 1) if single else info.get('Method2Count', 10)
     cur = info.get('ConsumeItem1ID') if single else info.get('ConsumeItem2ID')
     cost = info.get('ConsumeItem1Num') if single else info.get('ConsumeItem2Num')
+    if info.get('MaxTimes') and gacha_state(p, gid)['times'] + n > info['MaxTimes']:
+        return ctx.reply({'status': FAIL})   # official: Beginners' Backup closes after 50 pulls (MaxTimes)
     paid = p.pay([(cur, cost)]) if cur else []
     if paid is None:
         return ctx.reply({'status': FAIL})
     pools = [x['FreeGachaPoolID'] for x in (d.row('gacha', 'Pool', info.get('Method1ID', gid)) or {}).get('Items', [])]
     tiers = {pid: _pool_items(ctx, pid) for pid in pools}
     limited = info.get('BigGuaranteePoolID')
-    if limited and limited not in (400, 500):   # official: limited banners never give the newer imprints (180 pulls, 2026-11-26)
+    rules = banner_rules(d, info)
+    if limited_pool(d, gid):   # official: limited banners never give the newer imprints (180 pulls, 2026-11-26)
         lo, hi = (_packs.system('gacha', 'limited_banner_excludes', [11210, 11450]) + [0, 0])[:2]
         for t in (100, 200):
             if tiers.get(t):
                 tiers[t] = [i for i in tiers[t] if not lo <= i <= hi] or tiers[t]
     st = gacha_state(p, gid)
+    lim = tiers.get(limited) if limited_pool(d, gid) else None
+    lp = limited_pity(p, d) if lim else None
+    PITY = rules['pity']
     results = []
     got_sr = False
     for k in range(n):
         st['since_ssr'] += 1; st['times'] += 1
+        if lp is not None:
+            lp['since'] += 1
         r = random.random()
-        pity = SSR_RATE if st['since_ssr'] < SSR_PITY else 1.0
+        count = lp['since'] if lp is not None else st['since_ssr']
+        pity = SSR_RATE if count < PITY else 1.0
         if 100 not in tiers:  # non-standard banner (e.g. Rota Featured): uniform over its pools
             pick = random.choice([x for v in tiers.values() for x in v] or [101])
+        elif rules['kind'] == 'footage':
+            # Standard Footage (2002): SSR Footage 1% from its own pool, certain at 70, only SSR Footage resets the
+            # count; SSR Salvager 0.8% (no pity); SR Salvager 6%; SR Footage the rest (its 10-pull guarantee)
+            if r < pity:
+                pick = random.choice(tiers[limited]); st['since_ssr'] = 0
+            elif r < pity + SR_CHAR_RATE:
+                pick = random.choice(tiers.get(300) or tiers[100])
+            elif r < pity + SR_CHAR_RATE + SSR_POSTER_RATE:
+                pick = random.choice(tiers.get(400) or tiers[100])
+            else:
+                pick = random.choice(tiers[100])
         elif r < pity:
             st['since_ssr'] = 0
-            lim = tiers.get(limited) if limited and limited != 400 else None
-            if lim and (st['lost5050'] or random.random() < 0.5):
-                pick = random.choice(lim); st['lost5050'] = False
+            # limited: each SSR is 50% the featured Salvager, and it is certain at the 70th pull since the last one;
+            # only the featured Salvager resets the (shared) count. Standard / Beginner: any SSR at its pity, then reset.
+            if lim and (count >= PITY or random.random() < 0.5):
+                pick = random.choice(lim); lp['since'] = 0
             else:
-                pick = random.choice(tiers.get(400) or tiers.get(500) or [101]); st['lost5050'] = bool(lim)
+                pick = _standard_ssr(d, info, tiers, limited)
         elif r < pity + SR_CHAR_RATE or (k == n - 1 and n >= 10 and not got_sr):
             pick = random.choice(tiers.get(300) or [101]); got_sr = True
         elif r < pity + SR_CHAR_RATE + SSR_POSTER_RATE:
