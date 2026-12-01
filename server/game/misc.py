@@ -478,24 +478,32 @@ def register(H, pack):
         pack(ctx, changed)
     H['DungeonTaskFinishRewardReq'] = dungeon_task_reward
 
-    def area_entry(p, aid):
-        return _st(p, 'area_levels', {}).setdefault(str(aid), {'areaId': aid, 'areaState': 'AreaState_Unlock', 'level': 1})
-
     def area_up(ctx, req):
-        e = area_entry(ctx.p, req.get('areaId'))
-        e['level'] = e.get('level', 1) + 1
-        # Game files: reward pool 3 + map code + area number + step (area 2008 -> Lv 2 = pool 302081 = 1000 Gold +
-        # 300 Captain EXP + 10 Starstones, exactly the 2026-11-29 capture). Map code 01-05, 1001-1003 -> 51-53.
+        """Official (capture 2026-11-29, area 2008 Lv 1 -> 2): pays pool step = old level (game files: 302081 =
+        1000 Gold + 300 EXP + 10 Starstones), area.items previews the next level-up, achieves = the new level's
+        tasks. Only when every task of the current level is done (AreaMissionData) and a next level exists."""
+        from game.world import area_find, area_pool, area_preview, area_ready, area_missions
+        p = ctx.p
         aid = int(req.get('areaId') or 0)
-        code = (aid // 1000 - 1000 + 50) if aid >= 1000000 else aid // 1000
-        pool = int('3%02d%02d%d' % (code, aid % 1000, max(1, e['level'] - 1)))
-        loot = ctx.p.d.reward_items(pool, ctx.p.s['level'])
+        e = area_find(p, aid)
+        lvl = (e or {}).get('level', 1)
+        pid = area_pool(aid, lvl)
+        if not e or not p.d.row('reward', 'RewardPool', pid) or not area_ready(p, aid):
+            return ctx.reply({'status': FAIL})
+        loot = p.d.reward_items(pid, p.s['level'])
+        e['level'] = lvl + 1
+        p.dirty = True
         got, changed = give(ctx, loot)
-        e['items'] = [{'itemId': i, 'num': str(n)} for i, n in loot]
-        ctx.reply({'status': OK, 'area': e, 'items': got, 'achieves': []})
+        ctx.reply({'status': OK, 'area': dict(e, items=area_preview(p, aid, e['level'])), 'items': got,
+                   'achieves': area_missions(p, aid)})
         pack(ctx, changed)
     H['AreaLevelUpReq'] = area_up
-    H['AreaCloseReq'] = lambda ctx, req: ctx.reply({'status': OK, 'area': area_entry(ctx.p, req.get('areaId'))})
+    def area_close(ctx, req):
+        from game.world import area_find
+        aid = req.get('areaId')
+        e = area_find(ctx.p, aid) or {'areaId': aid, 'level': 1}
+        ctx.reply({'status': OK, 'area': {'areaId': aid, 'level': e.get('level', 1)}})   # official shape (capture 204253)
+    H['AreaCloseReq'] = area_close
     def area_achieves(ctx, req):
         """Area Terminal tasks of one area at its current level (official capture 204253: answers the level's
         AreaMissionData achievements, count left out at 0). Counted from the game files: area.AreaRelationData lists

@@ -682,7 +682,6 @@ def _sign_info(d, p, act):
 
 MOON_POINT = 124
 from game import packs as _packs
-PARTTIME_SLOTS = tuple(_packs.system('events', 'parttime_slots', [521, 522, 523, None]))   # official: one task from each of these groups + one more
 TICKET, TICKET_DAILY = 117, 6             # co-op game tickets, official list showed 6/6
 
 
@@ -714,48 +713,32 @@ def _parttime_pool(d):
     return pool
 
 
-def _pick_parttime_rare_first(pool, used):
-    """Always draw Part-Time Job tasks from Rare -> Common (524 Orange -> 523 Blue -> 522 Green -> 521/520 Common)."""
-    for grp in _packs.system('events', 'parttime_group_order', [524, 523, 522, 521, 520]):
-        cand = [q for q in pool.get(grp, []) if q not in used]
-        if cand:
-            return random.choice(cand)
-    return None
+def _slot_groups():
+    """Official day board (captures 2026-11-23..30, 15 boards): 4 slots, slot 1 from group 521, slot 4 from 522,
+    slots 2 and 3 from 522 / 523 / 524 (each seen). No game-file rule; packs events.json parttime_slot_groups."""
+    return _packs.system('events', 'parttime_slot_groups', [[521], [522, 523, 524], [522, 523, 524], [522]])
 
 
 def _new_parttime(p, st):
     from game import quests as Q2
     pool = _parttime_pool(p.d)
-    for qid in list(p.s.get('quests', {})):   # yesterday's part-time tasks go away
+    for qid in list(p.s.get('quests', {})):   # yesterday's tasks go away
         if qid.isdigit() and _pt_lo <= int(qid) < _pt_hi:
             del p.s['quests'][qid]
     used = set()
-    for slot in range(1, max(3, len(PARTTIME_SLOTS)) + 1):
-        qid = _pick_parttime_rare_first(pool, used)
-        if not qid:
-            break
+    for slot, groups in enumerate(_slot_groups(), 1):
+        cand = [q for g in groups for q in pool.get(g, []) if q not in used]
+        if not cand:
+            continue
+        qid = random.choice(cand)
         used.add(qid)
         st['tasks'][str(slot)] = qid
         Q2.accept(p, qid)
 
 
 def refill_parttime(p, claimed_qid):
-    """Immediately refill a completed Part-Time Job slot from Rare -> Common (524 -> 523 -> 522 -> 521)."""
-    if not (_pt_lo <= int(claimed_qid or 0) < _pt_hi):
-        return None
-    from game import quests as Q2
-    st = _ev(p).setdefault('daily_task', {'day': _day(), 'left': 0, 'converted': 0, 'tasks': {}})
-    tasks = st.setdefault('tasks', {})
-    used = {int(v) for v in tasks.values() if v} | {int(claimed_qid)}
-    pool = _parttime_pool(p.d)
-    nxt = _pick_parttime_rare_first(pool, used)
-    if not nxt:
-        return None
-    slot = next((k for k, v in tasks.items() if int(v or 0) == int(claimed_qid)), None)
-    if slot:
-        tasks[slot] = nxt
-    p.dirty = True
-    return Q2.accept(p, nxt)
+    """Official: the day's 4 tasks stay on the board after a claim (captures: same tasks all day); no refill."""
+    return None
 
 
 def _convert(p, st):

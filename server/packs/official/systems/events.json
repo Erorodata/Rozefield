@@ -1,26 +1,34 @@
 {
  "_about": "Part-time job board: one task from each group (null = any).",
- "parttime_slots": [
-  521,
-  522,
-  523,
-  null
- ],
  "one_season_types": [
   3,
   6
  ],
  "_about_one_season_types": "NewActivityType values that only ever run one season at a time (3 Battle Pass, 6 Turntable)",
- "parttime_group_order": [
-  524,
-  523,
-  522,
-  521,
-  520
- ],
  "_about_parttime_group_order": "Part-time jobs are drawn and refilled from these quest groups in this order (quest id // 1000; 524 Orange rare first, as seen in play)",
  "parttime_quest_range": [
   520000,
   530000
- ]
+ ],
+ "parttime_slot_groups": [
+  [
+   521
+  ],
+  [
+   522,
+   523,
+   524
+  ],
+  [
+   522,
+   523,
+   524
+  ],
+  [
+   522
+  ]
+ ],
+ "_sources": {
+  "parttime_slot_groups": "Random-event day board (52xxxx, DailyTaskUpdateNotice): 15 captured boards 2026-11-23..30 all 4 slots, slot 1 group 521, slot 4 group 522, slots 2-3 from 522/523/524; tasks unchanged after claims the same day. Not in the game files."
+ }
 }

@@ -7,7 +7,7 @@ import json, os, threading
 from game import paths
 
 PATH = os.path.join(paths.SAVE, 'chat.json')
-KEEP = 50
+KEEP = 100   # game files: GlobalConfig ChatMsgRecordLimit 100 (captures: 100 lines per channel)
 _lock = threading.Lock()
 _data = None
 

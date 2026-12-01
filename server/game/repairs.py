@@ -163,11 +163,28 @@ def char_badges(p):
     return ', '.join(fixed)
 
 
+def area_levels(p):
+    """Builds 88-143 kept area level-ups in misc 'area_levels', apart from the world area entry the game reads, so
+    the map and the terminal tasks never saw the new level. Move the levels onto the world entries once."""
+    from game.world import area_find
+    old = ((p.s.get('misc') or {}).pop('area_levels', None)) or {}
+    moved = []
+    for k, e in old.items():
+        a = area_find(p, int(k))
+        if a and int(e.get('level', 1)) > int(a.get('level', 1)):
+            a['level'] = int(e['level'])
+            moved.append(f"{k} Lv{a['level']}")
+    if old:
+        p.dirty = True
+    return ', '.join(moved)
+
+
 LEGACY_FLAGS = {}          # key -> older save flag that already means "done"
 ONE_TIME = [               # (key, build, title, fn): run once per account, in this order
     ('b123_atlas_weapon_dupes', 123, 'Atlas weapon copies', atlas_weapon_dupes),
     ('b135_chest_states', 135, 'Field chests stuck opened', chest_states),
     ('b142_char_badges', 142, 'Commemorative Badges from GM', char_badges),
+    ('b144_area_levels', 144, 'Area levels kept apart from the map', area_levels),
 ]
 
 

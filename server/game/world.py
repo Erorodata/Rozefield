@@ -622,9 +622,15 @@ def register(H, pack, scene_player):
                 c = {'challengeId': cid}
                 w['challenges'].append(c)
             c['state'] = 'Finish'                                  # official: client waits for state='Finish' to end the challenge
-            c['star'] = max(int(c.get('star', 0) or 0), 3)
-            if req.get('use_time') and (not c.get('useTime') or req['use_time'] < c['useTime']):
-                c['useTime'] = req['use_time']
+            # game files: Challenge StarTimer3 / 2 / 1 (seconds) -> 3 / 2 / 1 stars by the clear time (ms); 4/4 captured
+            # clears match (200001 20.8 s -> 1, 200002 30.1 s -> 2, 200003 34.7 s -> 3, 46.6 s -> 1). Best kept.
+            cfg = p.d.row('challenge', 'Challenge', cid) or {}
+            ut = int(req.get('use_time') or 0)
+            star = next((n for n, k in ((3, 'StarTimer3'), (2, 'StarTimer2'), (1, 'StarTimer1'))
+                         if cfg.get(k) and ut and ut <= cfg[k] * 1000), 1 if ut else 0)
+            c['star'] = max(int(c.get('star', 0) or 0), star)
+            if ut and (not c.get('useTime') or ut < c['useTime']):
+                c['useTime'] = ut
             # first clear: red present (box 2001), repeats: green (2002), as riddles (Riddle RewardPoolID / RepeatRewardPoolID).
             # Build 51 used 2002 for every finish (not from a capture); players remember red for a first clear
             rsp['dynamicTreasureBoxBaseInfo'] = dyn_box(ctx, box_id=2001 if first else 2002)
@@ -677,6 +683,8 @@ def register(H, pack, scene_player):
     H['FlagBattleStateUpdateReq'] = flag
 
     def area_unlock(ctx, req):
+        """Official (10 captured AreaUnlockRsp): nothing is paid; area.items previews the level-1 -> 2 reward
+        (game pool 3 + map + area + 1)."""
         p = ctx.p
         aid = req.get('areaId', 0)
         w = W(p, p.s['scene_id'])
@@ -684,14 +692,11 @@ def register(H, pack, scene_player):
         if a is None:
             a = {'areaId': aid, 'areaState': 'Unlock', 'level': 1}
             w['areas'].append(a)
-            term_exp = int(_packs.system('world', 'area_terminal_exp', 100) or 100)
-            if term_exp > 0:
-                p.add_exp(term_exp)
             p.dirty = True
         # every visit counts, so a terminal opened before the quest asked for it still completes "Access Area Terminal"
         sid = p.s['scene_id']
         Q.event(p, Q.C['AreaUlockNum'], sid, absolute=Q.areas_unlocked(p, sid))
-        ctx.reply({'status': OK, 'area': a})
+        ctx.reply({'status': OK, 'area': dict(a, items=area_preview(p, aid, a.get('level', 1)))})
     H['AreaUnlockReq'] = area_unlock
 
     # ---- moons
@@ -818,3 +823,34 @@ def area_missions(p, aid):
         n = min(len(ids & done.get(field, set())), int(a.get('CountParam', 1) or 1))
         out.append({'achieveId': m, 'count': str(n)} if n else {'achieveId': m})
     return out
+
+
+def area_pool(aid, step):
+    """Game files: area reward pool = 3 + map code (01-05; maps 1001-1003 -> 51-53) + area number + step."""
+    code = (aid // 1000 - 1000 + 50) if aid >= 1000000 else aid // 1000
+    return int('3%02d%02d%d' % (code, aid % 1000, step))
+
+
+def area_preview(p, aid, level):
+    """area.items: the reward for the next level-up (pool step = current level), [] at the top level."""
+    pid = area_pool(aid, level)
+    if not p.d.row('reward', 'RewardPool', pid):
+        return []
+    return [{'itemId': i, 'num': str(n)} for i, n in p.d.reward_items(pid, p.s.get('level', 1))]
+
+
+def area_find(p, aid):
+    """The world entry of an unlocked area (any map), or None."""
+    for w in (p.s.get('world') or {}).values():
+        if isinstance(w, dict):
+            a = next((x for x in w.get('areas', []) if x.get('areaId') == aid), None)
+            if a:
+                return a
+    return None
+
+
+def area_ready(p, aid):
+    """Every task of the area's current level is done (game files: AreaMissionData counts)."""
+    ach = p.d.table('achieve', 'Achieve')
+    ms = area_missions(p, aid)
+    return bool(ms) and all(int(m.get('count', 0)) >= int((ach.get(m['achieveId']) or {}).get('CountParam', 1) or 1) for m in ms)

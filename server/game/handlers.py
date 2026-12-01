@@ -121,7 +121,7 @@ def main_data(ctx, req):
 
 LOGIN_HOOKS = []          # f(ctx) run during PlayerMainDataReq, before the scene (game/events.py adds its notices)
 import collections as _collections
-WORLD_CHAT = _collections.deque(maxlen=50)   # recent world chat, sent to players as they log in
+WORLD_CHAT = _collections.deque(maxlen=100)   # GlobalConfig ChatMsgRecordLimit; recent world chat, sent to players as they log in
 
 
 @handler('PlayerPingReq')
@@ -377,15 +377,6 @@ def change_scene(ctx, req):
     p = ctx.p
     cur_sid = p.s.get('scene_id', PUBLIC_SCENE)
     sid = req.get('scene_id') or PUBLIC_SCENE
-    # Lock premature warping to Rota Plaza during tutorial (scene 100) until the player interacts with the exit pinwheel (tutorial 9/10)
-    if cur_sid == TUTORIAL_SCENE and sid == PUBLIC_SCENE:
-        tuts = p.s.get('tutorials') or []
-        if 9 not in tuts and 10 not in tuts:
-            return ctx.reply({'status': FAIL})
-    # Exiting the tutorial stage guarantees at least Captain Level 2 (375 EXP for Lv1->2), unlocking Plaza & Chat
-    if cur_sid == TUTORIAL_SCENE and sid != TUTORIAL_SCENE and p.s.get('level', 1) < 2:
-        p.add_exp(375)
-        p.dirty = True
     key = pos_key(ctx.p.s, sid, ctx.p.s['player_id'] if sid == PUBLIC_SCENE else None)
     if sid == PUBLIC_SCENE:
         # plaza: switching channel / plaza keeps your position; coming from anywhere else is a fresh spawn
@@ -457,9 +448,6 @@ def bug_report(ctx, report, kind='bug'):
 @handler('SendChatMsgReq')
 def chat(ctx, req):
     text = req.get('text', '')
-    # Lock chat until Captain Level 2 (unlocked upon leaving the tutorial stage)
-    if ctx.p.s.get('level', 1) < 2:
-        return ctx.reply({'status': FAIL})
     ctx.reply({'status': OK, 'text': text})
     # Bug report: "/bug <what happened>" in any chat goes to the server owner (panel Bugs filter, save/bug_reports.log),
     # not to other players. Rozefield addition (official had an in-game feedback form, which needs the official service)
@@ -1143,11 +1131,7 @@ def gacha(ctx, req):
     tiers = {pid: _pool_items(ctx, pid) for pid in pools}
     limited = info.get('BigGuaranteePoolID')
     rules = banner_rules(d, info)
-    if limited_pool(d, gid):   # official: limited banners never give the newer imprints (180 pulls, 2026-11-26)
-        lo, hi = (_packs.system('gacha', 'limited_banner_excludes', [11210, 11450]) + [0, 0])[:2]
-        for t in (100, 200):
-            if tiers.get(t):
-                tiers[t] = [i for i in tiers[t] if not lo <= i <= hi] or tiers[t]
+    # every banner draws its own pools as the game files list them (a capture can't take items out of a pool)
     st = gacha_state(p, gid)
     lim = tiers.get(limited) if limited_pool(d, gid) else None
     lp = limited_pity(p, d) if lim else None
