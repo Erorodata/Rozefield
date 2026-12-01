@@ -1176,8 +1176,10 @@ def gacha(ctx, req):
             got_sr = True
         results.append(pick)
         st['records'].append({'gachaId': gid, 'itemId': pick, 'gachaTime': str(int(time.time()))})
-    # official story: a new player's first recruit brings the story salvager (Shiika), see packs gacha.json
-    fr = _packs.system('gacha', 'first_recruit', {}) or {}
+    # QOL (switchable, not official): a new player's recruit brings Shiika, see packs qol.json first_recruit_salvager
+    fr = _packs.system('qol', 'first_recruit_salvager', {}) or {}
+    if not fr.get('enabled'):
+        fr = {}
     owned = {int(c) for c in p.s['characters']}
     sal = int(fr.get('salvager') or 0)
     if sal and len(owned) < fr.get('while_fewer_than', 2) and sal not in owned \

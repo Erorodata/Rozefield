@@ -94,5 +94,12 @@
    10006
   ],
   "_about": "Nightly fireworks over the plaza and gardens. The show starts at the first in-game game_hour:00 at or after real_hour:00 (real time) and runs `seconds`; ids cycle one per day (10000-10005 first stage, 10006 Year of the Horse, 10007 anniversary). Banners before it follow the official Fireworks_Notice_Info times. Official sample 24 Nov 2026: real hour 21, in-game 20:00 -> 21:25, 900 s, show 10006 (game table default real hour 20). The official day-to-day schedule is unknown. Off = no fireworks."
+ },
+ "first_recruit_salvager": {
+  "enabled": true,
+  "salvager": 102001,
+  "while_fewer_than": 2,
+  "banners": [],
+  "_about": "Not official (no game-file or capture source): while the player owns fewer than N salvagers, the last result of a recruit becomes this salvager (Shiika), so the tutorial \"add a salvager\" step always has one. Off = recruits draw only their own pools."
  }
 }

@@ -83,7 +83,7 @@ Every bug fixed in Rozefield, oldest first. Sources: git history (Builds 1–34 
 |---|---|---|---|---|---|
 | 36 | playit.gg tunnel creation failed on one request format; UDP tunnel not flagged | Both formats tried; UDP tunnel warned | | Tool | n/a: Rozefield app / setup / patch, no official file applies |
 | 37 | Prologue "Access Area Terminal" never completed | Any terminal visit counts | 29 | Game files | ✓ matches: AreaUlockNum |
-| 37 | Tutorial "add a salvager" with no new salvager | First recruit brings a new salvager | 30 | None (made up) | ✗ forced Shiika has no source (quest 500120 only says Recruit 1 time) → open, your decision |
+| 37 | Tutorial "add a salvager" with no new salvager | First recruit brings a new salvager | 30 | Owner QOL | ✗ forced Shiika has no source (quest 500120 only says Recruit 1 time) → switchable QOL, Build 145 (`qol.json` `first_recruit_salvager`, on) |
 | 38 | Server failed to start when the game started first | Link port serves HTTP and game connections itself | | Tool | n/a: Rozefield app / setup / patch, no official file applies |
 | 39 | A server left running from an earlier start; second Start possible while starting | Panel stops the old one (pid file); no second Start | | Tool | n/a: Rozefield app / setup / patch, no official file applies |
 | 42 | Prologue "Unlock Double Jump via Astral Atlas" never completed | Box costs its moonstone and pays Double Jump (page 1 box 31); steps re-checked after every action; repair at login | 31 | Game files + capture | ✓ re-checked 12-01: box text + capture |
@@ -236,11 +236,12 @@ Every bug fixed in Rozefield, oldest first. Sources: git history (Builds 1–34 
 | Random-event board: 3 slots, rare-first refill on claim | 4 slots per day (521 / 522-524 / 522-524 / 522), no refill | Capture (15 boards) |
 | Part-Time Job never refilled orange | Refill order green, blue, orange, then grey (orange 3 a day) | Game files + capture |
 
+| First recruit forced Shiika (no source) | Build 145: switchable QOL `qol.json` `first_recruit_salvager` (owner: on) | Owner QOL |
+
 ## Open after the cross-check
 
 | Row | What | Why open |
 |---|---|---|
-| Build 37, #30 | First recruit forces Shiika | No source; removing it may block the tutorial's "add a salvager" step: your decision |
 | Build 51, #40 | Red / big field chest contents | Estimate; game pools 1011010-1011036 (3 sizes x world level) exist but nothing links a chest to its size |
 | 431dc84, Build 51 (#6, #42) | `GardenPlaceCharacterNotice` | In the client protocol, never captured |
 | 120b324 (#28) | `MPTeamInviteNotice` | In the client protocol, never captured |
