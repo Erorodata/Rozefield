@@ -1,6 +1,13 @@
-# Rozefield progress — 90.81%
+# Rozefield progress
 
-`▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱` **90.81%**
+| | Progress | |
+|---|---|---:|
+| **Playability** (every function works; data may not be accurate yet) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` | **90.81%** |
+| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱` | **65.13%** |
+
+At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md).
+
+### Playability
 
 | Area | Before (2026-11-26) | Latest (2026-11-30) | On-going (2026-12-01) | Done / Total |
 |---|---:|---:|---:|---:|
@@ -9,6 +16,17 @@
 | **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
 | **Gameplay** | 60.2% | 87.5% | **84.1% (+23.9%)** | 30 / 44 |
 | **Overall** | **83.29%** | **91.67%** | **90.81% (+7.52%)** | **16 items left** |
+
+### Data Sync
+
+| Data | Required | Game files | Capture only | Missing | Synced |
+|---|---:|---:|---:|---:|---:|
+| **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
+| **Rewards** | 836 | 294 | 19 | 523 | **37.4%** |
+| **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
+| **Overall** | **5,363** | **3,456** | **37** | **1,870** | **65.13%** |
+
+Per data type: [docs/PROGRESS.md](docs/PROGRESS.md#data-sync).
 
 OverField preservation: run the game on your own server after the official one closes.
 

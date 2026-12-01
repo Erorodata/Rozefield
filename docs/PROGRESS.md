@@ -1,4 +1,4 @@
-# Rozefield progress: 90.81%
+# Rozefield progress: Playability 90.81%
 
 ![progress](progress.png)
 
@@ -91,3 +91,41 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] World unlock: Behaim Reverse (Scene 4)  [Scene 6 dev-incomplete, isolated]: ShowPara1 + quest 9001 unlocked in base server & plugin; needs in-game check
 
 Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet, `[-]` isolated (excluded from score).
+
+## Data Sync
+
+**65.13%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
+
+| Data | Required | Game files | Capture only | Missing | Synced |
+|---|---:|---:|---:|---:|---:|
+| **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
+| **Rewards** | 836 | 294 | 19 | 523 | **37.4%** |
+| **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
+| **Overall** | **5,363** | **3,456** | **37** | **1,870** | **65.13%** |
+
+| Data | Required | Game files | Capture only | Missing | Synced | Source / what is needed |
+|---|---:|---:|---:|---:|---:|---|
+| 🟩 Field hidden chests | 87 | 87 | 0 | 0 | 100.0% | reward.json pool 16SSxxx per chest; 11/11 captured chests match |
+| ⬛ Field chests (normal) | 1,213 | 0 | 0 | 1,213 | 0.0% | game-file pools found (reward.json 1012010...), not linked yet; amounts now from 13 capture samples |
+| 🟩 Sequence hidden chests | 93 | 93 | 0 | 0 | 100.0% | pool 3000000 + world block + chest number; 7/7 match |
+| 🟩 Sequence chests along the way | 191 | 191 | 0 | 0 | 100.0% | Dungeon.RewardID prefix + 5n/6n; 31/31 match |
+| 🟩 Sequence final chests | 65 | 65 | 0 | 0 | 100.0% | prefix + 21 first clear / 71 later |
+| 🟨 Resource dungeon stages | 152 | 0 | 18 | 134 | 11.8% | game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact |
+| 🟩 Area level-up | 288 | 288 | 0 | 0 | 100.0% | pool 3 + map + area + step; capture matches |
+| 🟨 Astral Atlas boxes | 440 | 0 | 12 | 428 | 2.7% | each box's official text names its reward (StringMoonStoneText), not linked yet |
+| ⬛ Astral Atlas page rewards | 8 | 0 | 0 | 8 | 0.0% | not in the game files found so far; capture row 2 |
+| ⬛ Sequence star rewards | 80 | 0 | 0 | 80 | 0.0% | not in the game files found so far; capture row 10 |
+| ⬛ Treasure handbook rewards | 1 | 0 | 0 | 1 | 0.0% | estimate (20 Starstones); capture row 9 |
+| 🟩 Digging | 2 | 2 | 0 | 0 | 100.0% | Treasure.CollectionID pools |
+| ⬛ Gomoku (AI, online) | 2 | 0 | 0 | 2 | 0.0% | estimate (Gold); event cannot be opened |
+| 🟩 Mini-game rewards | 1 | 1 | 0 | 0 | 100.0% | GamePlayRewardReq rewardId pool |
+| ⬛ Recruit: R bonus items, repeat SSR at 5 stars | 2 | 0 | 0 | 2 | 0.0% | estimate; capture row 17 |
+| ⬛ Event rewards: recall, sandbag | 2 | 0 | 0 | 2 | 0.0% | estimate (20 Starstones); capture row 18 |
+| 🟩 Event rewards: regular, invite, gift | 3 | 3 | 0 | 0 | 100.0% | activity tables |
+| 🟩 Exploration, Rift break, Wish Stone, Moon Points | 7 | 0 | 7 | 0 | 100.0% | official captures; game-file source not found yet |
+| 🟩 Recruit banners (rates, guarantees) | 63 | 63 | 0 | 0 | 100.0% | Gacha Info + StringGacha rule texts |
+| 🟩 Salvager stats and growth | 36 | 36 | 0 | 0 | 100.0% | Character / GrowthModel / LevelRule / CharacterStar |
+| 🟩 Weapons | 676 | 676 | 0 | 0 | 100.0% | Weapon / WeaponProperty / WeaponStrengthen |
+| 🟩 Armor | 600 | 600 | 0 | 0 | 100.0% | Armor / ArmorProperty / ArmorStrengthen |
+| 🟩 Monsters (stats, drops) | 89 | 89 | 0 | 0 | 100.0% | MonsterCharacterData / growth models / RewardPoolID |
+| 🟩 Quests (conditions, rewards) | 1,262 | 1,262 | 0 | 0 | 100.0% | Quest / ConditionSetGroup / reward pools |

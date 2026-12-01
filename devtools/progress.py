@@ -220,7 +220,7 @@ def _prev_table(cfg, areas, overall):
 
 
 def markdown(cfg, m, areas, overall):
-    out = [f'# {cfg["title"]}: {overall * 100:.2f}%', '', '![progress](progress.png)', '']
+    out = [f'# {cfg["title"]}: Playability {overall * 100:.2f}%', '', '![progress](progress.png)', '']
     pt = _prev_table(cfg, areas, overall)
     if pt:
         out += pt + ['']
@@ -238,6 +238,9 @@ def markdown(cfg, m, areas, overall):
     out += ['Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` blocked, `[ ]` not yet, `[-]` isolated (excluded from score).', '']
     if m['seen_missing']:
         out += ['Requests seen in play that still get an empty answer: ' + ', '.join(f'`{r}`' for r in m['seen_missing']), '']
+    sync, slines, sdetail = sync_tables()
+    out += ['## Data Sync', '', f'**{sync * 100:.2f}%** of the required data comes from the game files (or an official capture where the game files hold nothing). '
+            'One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).', ''] + slines + [''] + sdetail + ['']
     return '\n'.join(out)
 
 
@@ -249,13 +252,45 @@ def bar(v, n=30):
     return '▰' * k + '▱' * (n - k)
 
 
+def sync_tables():
+    """Data Sync (docs/data_sync.json + devtools/data_sync.py): -> (overall 0..1, markdown lines)."""
+    from devtools import data_sync as DS
+    dcfg, dareas, (tr, tg, tc) = DS.compute()
+    ov = (tg + tc) / tr if tr else 0
+    prev = dcfg.get('previous') or {}
+    lines = ['| Data | Required | Game files | Capture only | Missing | Synced |', '|---|---:|---:|---:|---:|---:|']
+    for name, rows in dareas:
+        r_, g_, c_ = (sum(x[i] for x in rows) for i in (1, 2, 3))
+        v = (g_ + c_) / r_ * 100 if r_ else 100
+        pv = (prev.get('areas') or {}).get(name)
+        d_ = f' ({v - pv:+.1f}%)' if pv is not None and abs(v - pv) >= 0.05 else ''
+        lines.append(f'| **{name}** | {r_:,} | {g_:,} | {c_:,} | {r_ - g_ - c_:,} | **{v:.1f}%{d_}** |')
+    pv = prev.get('overall')
+    d_ = f' ({ov * 100 - pv:+.2f}%)' if pv is not None and abs(ov * 100 - pv) >= 0.005 else ''
+    lines.append(f'| **Overall** | **{tr:,}** | **{tg:,}** | **{tc:,}** | **{tr - tg - tc:,}** | **{ov * 100:.2f}%{d_}** |')
+    detail = ['| Data | Required | Game files | Capture only | Missing | Synced | Source / what is needed |', '|---|---:|---:|---:|---:|---:|---|']
+    for name, rows in dareas:
+        for n, r_, g_, c_, note in rows:
+            v = (g_ + c_) / r_ * 100 if r_ else 100
+            detail.append(f'| {"🟩" if v >= 99.95 else "🟨" if g_ + c_ else "⬛"} {n} | {r_:,} | {g_:,} | {c_:,} | {r_ - g_ - c_:,} | {v:.1f}% | {note} |')
+    return ov, lines, detail
+
+
 def readme(cfg, m, areas, overall):
     """Front page of the repo: the progress chart drawn in text (shows even where images are blocked)."""
     area_vals = [_area_score(rows) for _, rows in areas]
     pt = _prev_table(cfg, areas, overall)
-    out = [f'# {cfg["title"]} — {overall * 100:.2f}%', '', f'`{bar(overall, 40)}` **{overall * 100:.2f}%**', '']
+    sync, slines, sdetail = sync_tables()
+    out = [f'# {cfg["title"]}', '',
+           '| | Progress | |', '|---|---|---:|',
+           f'| **Playability** (every function works; data may not be accurate yet) | `{bar(overall, 30)}` | **{overall * 100:.2f}%** |',
+           f'| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `{bar(sync, 30)}` | **{sync * 100:.2f}%** |', '',
+           'At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows '
+           '(game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md).', '',
+           '### Playability', '']
     if pt:
         out += pt + ['']
+    out += ['### Data Sync', ''] + slines + ['', f'Per data type: [docs/PROGRESS.md](docs/PROGRESS.md#data-sync).', '']
     out += [cfg['subtitle'], '', '## The three parts', '',
            '| Part | What it is | Get it |', '|---|---|---|',
            '| **Overfield** | The game. Not shared here (it belongs to its makers): use your own copy (Steam or the OverField launcher) '

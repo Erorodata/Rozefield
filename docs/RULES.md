@@ -32,6 +32,13 @@ Rozefield must behave exactly like the official OverField.
 | 4 | Check the game-file rule against every case; write the count. Explain any mismatch before building (rule 4). |
 | 5 | Record the source in the pack / code comment and in `docs/CHANGELOG.md`. |
 
+## Progress
+
+| Number | Meaning |
+|---|---|
+| Playability | Every function works in game (tested), even if some data is not accurate yet. 100% = the project is usable. From `docs/checklist.json`. |
+| Data Sync | Required values that come from the game files (or an official capture where the game files hold nothing), one count per value. From `docs/data_sync.json` + `devtools/data_sync.py`. Update it with every data change. |
+
 ## Where things are
 
 | What | Where |

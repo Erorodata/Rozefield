@@ -1,0 +1,166 @@
+{
+ "_about": "Data Sync: how much of the data the game needs comes from the game itself. One count per value. 'game' = taken from the game files (rule: docs/RULES.md); 'capture' = taken from an official capture because the game files hold nothing (counts as synced, shown apart); the rest is missing (estimate, guess or no data). Rows with 'measure' are counted from the code and game tables by devtools/data_sync.py; the others are counted by hand: update them with every change.",
+ "latest": null,
+ "previous": {
+  "date": "2026-12-01",
+  "overall": 65.13,
+  "areas": {
+   "Chests": 25.2,
+   "Rewards": 37.4,
+   "Stats & rates": 100.0
+  }
+ },
+ "areas": [
+  {
+   "name": "Chests",
+   "rows": [
+    {
+     "name": "Field hidden chests",
+     "measure": "field_hidden",
+     "note": "reward.json pool 16SSxxx per chest; 11/11 captured chests match"
+    },
+    {
+     "name": "Field chests (normal)",
+     "measure": "field_normal",
+     "note": "game-file pools found (reward.json 1012010...), not linked yet; amounts now from 13 capture samples"
+    },
+    {
+     "name": "Sequence hidden chests",
+     "measure": "seq_secret",
+     "note": "pool 3000000 + world block + chest number; 7/7 match"
+    },
+    {
+     "name": "Sequence chests along the way",
+     "measure": "seq_along",
+     "note": "Dungeon.RewardID prefix + 5n/6n; 31/31 match"
+    },
+    {
+     "name": "Sequence final chests",
+     "measure": "seq_final",
+     "note": "prefix + 21 first clear / 71 later"
+    },
+    {
+     "name": "Resource dungeon stages",
+     "measure": "resource",
+     "note": "game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact"
+    }
+   ]
+  },
+  {
+   "name": "Rewards",
+   "rows": [
+    {
+     "name": "Area level-up",
+     "measure": "area_levels",
+     "note": "pool 3 + map + area + step; capture matches"
+    },
+    {
+     "name": "Astral Atlas boxes",
+     "measure": "atlas_boxes",
+     "note": "each box's official text names its reward (StringMoonStoneText), not linked yet"
+    },
+    {
+     "name": "Astral Atlas page rewards",
+     "measure": "atlas_pages",
+     "note": "not in the game files found so far; capture row 2"
+    },
+    {
+     "name": "Sequence star rewards",
+     "measure": "seq_stars",
+     "note": "not in the game files found so far; capture row 10"
+    },
+    {
+     "name": "Treasure handbook rewards",
+     "required": 1,
+     "game": 0,
+     "capture": 0,
+     "note": "estimate (20 Starstones); capture row 9"
+    },
+    {
+     "name": "Digging",
+     "required": 2,
+     "game": 2,
+     "capture": 0,
+     "note": "Treasure.CollectionID pools"
+    },
+    {
+     "name": "Gomoku (AI, online)",
+     "required": 2,
+     "game": 0,
+     "capture": 0,
+     "note": "estimate (Gold); event cannot be opened"
+    },
+    {
+     "name": "Mini-game rewards",
+     "required": 1,
+     "game": 1,
+     "capture": 0,
+     "note": "GamePlayRewardReq rewardId pool"
+    },
+    {
+     "name": "Recruit: R bonus items, repeat SSR at 5 stars",
+     "required": 2,
+     "game": 0,
+     "capture": 0,
+     "note": "estimate; capture row 17"
+    },
+    {
+     "name": "Event rewards: recall, sandbag",
+     "required": 2,
+     "game": 0,
+     "capture": 0,
+     "note": "estimate (20 Starstones); capture row 18"
+    },
+    {
+     "name": "Event rewards: regular, invite, gift",
+     "required": 3,
+     "game": 3,
+     "capture": 0,
+     "note": "activity tables"
+    },
+    {
+     "name": "Exploration, Rift break, Wish Stone, Moon Points",
+     "required": 7,
+     "game": 0,
+     "capture": 7,
+     "note": "official captures; game-file source not found yet"
+    }
+   ]
+  },
+  {
+   "name": "Stats & rates",
+   "rows": [
+    {
+     "name": "Recruit banners (rates, guarantees)",
+     "measure": "gacha",
+     "note": "Gacha Info + StringGacha rule texts"
+    },
+    {
+     "name": "Salvager stats and growth",
+     "measure": "characters",
+     "note": "Character / GrowthModel / LevelRule / CharacterStar"
+    },
+    {
+     "name": "Weapons",
+     "measure": "weapons",
+     "note": "Weapon / WeaponProperty / WeaponStrengthen"
+    },
+    {
+     "name": "Armor",
+     "measure": "armors",
+     "note": "Armor / ArmorProperty / ArmorStrengthen"
+    },
+    {
+     "name": "Monsters (stats, drops)",
+     "measure": "monsters",
+     "note": "MonsterCharacterData / growth models / RewardPoolID"
+    },
+    {
+     "name": "Quests (conditions, rewards)",
+     "measure": "quests",
+     "note": "Quest / ConditionSetGroup / reward pools"
+    }
+   ]
+  }
+ ]
+}
