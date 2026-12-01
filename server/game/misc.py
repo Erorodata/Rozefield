@@ -482,9 +482,14 @@ def register(H, pack):
     def area_up(ctx, req):
         e = area_entry(ctx.p, req.get('areaId'))
         e['level'] = e.get('level', 1) + 1
-        # Exact official 2026-11-29 capture (areaId=2008, Lv 2): 1000 Gold + 300 Captain EXP + 10 StarStone
-        got, changed = give(ctx, [(GOLD, 1000), (1, 300), (STARSTONE, 10)])
-        e['items'] = [{'itemId': GOLD, 'num': '1000'}, {'itemId': 1, 'num': '300'}, {'itemId': STARSTONE, 'num': '10'}]
+        # Game files: reward pool 3 + map code + area number + step (area 2008 -> Lv 2 = pool 302081 = 1000 Gold +
+        # 300 Captain EXP + 10 Starstones, exactly the 2026-11-29 capture). Map code 01-05, 1001-1003 -> 51-53.
+        aid = int(req.get('areaId') or 0)
+        code = (aid // 1000 - 1000 + 50) if aid >= 1000000 else aid // 1000
+        pool = int('3%02d%02d%d' % (code, aid % 1000, max(1, e['level'] - 1)))
+        loot = ctx.p.d.reward_items(pool, ctx.p.s['level'])
+        got, changed = give(ctx, loot)
+        e['items'] = [{'itemId': i, 'num': str(n)} for i, n in loot]
         ctx.reply({'status': OK, 'area': e, 'items': got, 'achieves': []})
         pack(ctx, changed)
     H['AreaLevelUpReq'] = area_up
@@ -576,7 +581,10 @@ def register(H, pack):
         p, d = ctx.p, ctx.d
         shovel = next(iter(d.table('shovel', 'Shovel').values()), {})
         ok = random.randint(1, 1000) <= shovel.get('SuccessRate', 500)
-        got, changed = give(ctx, [(GOLD, random.randint(500, 1500)), (STARSTONE, random.randint(5, 15))]) if ok else ([], [])   # estimate
+        # game files: Treasure (the dug treasure map) -> CollectionID reward pool (5070001 -> 7000020 = 30 Starstones)
+        tre = d.row('treasure', 'Treasure', req.get('treasure_id') or 0) or {}
+        loot = d.reward_items(tre['CollectionID'], p.s['level']) if ok and tre.get('CollectionID') else []
+        got, changed = give(ctx, loot) if loot else ([], [])
         ctx.reply({'status': OK, 'treasure_id': req.get('treasure_id'), 'rewards': got, 'success': ok})
         pack(ctx, changed)
     H['TreasureDigReq'] = dig

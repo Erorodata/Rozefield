@@ -20,12 +20,12 @@ Kept up to date with every build; the capture rows that would fix each line are 
 |---|---|---|
 | Astral Atlas boxes (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40 and page 2 boxes 1, 4 are official) | 2000 Gold | 1 |
 | Astral Atlas page reward | Starstone | 2 |
-| Area level-up | **Official** (`1000 Gold + 300 EXP + 10 StarStone`, Build 88) | 4 |
+| Area level-up | **Official** (game reward pool 3 + map + area + step per level, Build 137; capture area 2008 Lv 2 matches) | 4 |
 | Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83) | 5 |
 | Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98) | 6, 7 |
 | Treasure handbook rewards | Starstone | 9 |
 | Sequence star / task rewards | Starstone, Gold (task rewards match `RewardID`) | 10 |
-| Digging | Gold, Starstone | 11 |
+| Digging | **Game files** (Treasure.CollectionID pool: Ordinary map 30 Starstones; Advanced map an Ordinary map + 30 Starstones; Build 137; no capture yet) | 11 |
 | Field chest amounts | Small chests **official** (13 samples, `world.json field_chests.small`); hidden chests and all Sequence chests **official** (game reward pools, Build 136); big chests estimated | 12 |
 | Gomoku (AI and online) | Gold | 14, 15 |
 | Mini-game rewards | Starstone | 16 |
