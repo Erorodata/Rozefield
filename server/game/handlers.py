@@ -609,7 +609,7 @@ ALL_GROUPS = {
                   'EBagItemTag_MoonStone', 'EBagItemTag_PetMmaterials', 'EBagItemTag_Fish', 'EBagItemTag_Inscription',
                   'EBagItemTag_AbilityItem', 'EBagItemTag_Collection'},
     'outfits': {'EBagItemTag_Fashion', 'EBagItemTag_Pendant', 'EBagItemTag_Head', 'EBagItemTag_AvatarFrame',
-                'EBagItemTag_PhoneCase', 'EBagItemTag_Umbrella', 'EBagItemTag_Badge', 'EBagItemTag_CharacterBadge',
+                'EBagItemTag_PhoneCase', 'EBagItemTag_Umbrella', 'EBagItemTag_Badge',
                 'EBagItemTag_Expression', 'EBagItemTag_WallPaper', 'EBagItemTag_Vehicle'},
     'consumables': {'EBagItemTag_Food', 'EBagItemTag_Item', 'EBagItemTag_Gift', 'EBagItemTag_Energy', 'EBagItemTag_Vitality',
                     'EBagItemTag_IntimacyGift', 'EBagItemTag_TeleportKey', 'EBagItemTag_MusicNote', 'EBagItemTag_Recipe',
@@ -1754,19 +1754,24 @@ def disassemble(ctx, req):
 # ============================================================ dye
 @handler('OutfitColorantSelectReq')
 def colorant_select(ctx, req):
+    """Official captures (232305, 214953, 195603, 134526, 214912 — 27 selects):
+    - Random dye (401) answers param = {pictureId 1..4, params: 64 floats -0.9..0.99}. The pattern belongs to the
+      outfit and is kept across dyes, saves, discards and picking 402/403 in between; it changes only when 401 is
+      selected again straight after a 401 select of the same outfit (the refresh button).
+    - Fixed dyes (402 White / 403 Black) answer {'status': OK} with no param."""
+    p = ctx.p
     oid = str(req.get('outfitId', 0))
     cid = int(req.get('colorantItemId', 0) or 0)
-    ctx.p.s.setdefault('dye_colorant', {})[oid] = cid
-    # Official (2026-11-29 capture 214912.rzcap):
-    # - Random dye (401): returns param={pictureId: 1|2, params: [64 floats in -0.9..0.99]} (no isDye)
-    # - Fixed dyes (402 White / 403 Black): returns {'status': OK} with no param
-    if cid == 401:
-        param = {
-            'pictureId': random.choice((1, 2)),
-            'params': [round(random.uniform(-0.9, 0.99), 2) for _ in range(64)],
-        }
-        return ctx.reply({'status': OK, 'param': param})
-    ctx.reply({'status': OK})
+    p.s.setdefault('dye_colorant', {})[oid] = cid
+    last, p.s['dye_last_select'] = p.s.get('dye_last_select'), f'{oid}:{cid}'
+    p.dirty = True
+    if cid != 401:
+        return ctx.reply({'status': OK})
+    params = p.s.setdefault('dye_param', {})
+    if oid not in params or last == f'{oid}:401':
+        params[oid] = {'pictureId': random.randint(1, 4),
+                       'params': [round(random.uniform(-0.9, 0.99), 2) for _ in range(64)]}
+    ctx.reply({'status': OK, 'param': params[oid]})
 
 
 @handler('OutfitDyeReq')
@@ -1781,12 +1786,36 @@ def outfit_dye(ctx, req):
     paid = p.remove_item(colorant, 1)
     if paid is None:
         return ctx.reply({'status': FAIL})
-    col = req.get('specifyColor') or {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
-    col = dict(col, pos=req.get('pos', 0))
+    p.s['dye_last_select'] = None          # a dye in between: the next 401 select keeps the pattern
+    # guarantee counter (official): one account-wide count over every dye, any colorant: 1,2,3,4,5, then the
+    # guaranteed dye answers no count (0) and the next starts at 1 again
+    n = (int(p.s.get('dye_total', 0) or 0) % 5) + 1 if p.s.get('dye_total', 0) != 5 else 0
+    guaranteed = n == 0
+    if colorant == 402:
+        col = {'red': 255, 'green': 255, 'blue': 255}
+    elif colorant == 403:
+        col = {}                            # official: Black answers an empty posColor (0, 0, 0)
+    elif req.get('specifyColor'):
+        col = {k: v for k, v in req['specifyColor'].items() if k != 'pos'}
+    else:
+        # The swatch colours are worked out by the client from the dye picture + pattern + uvy (not in the game
+        # files we have), so the server can't pick a swatch yet: the colour is random, and the guaranteed dye
+        # repeats the colour this outfit last got with the same boosted swatch, if any.
+        mem = p.s.setdefault('dye_rate_color', {}).setdefault(str(oid), {})
+        k = str(req.get('addRateColorIndex', 0))
+        if guaranteed and k in mem:
+            col = dict(mem[k])
+        else:
+            col = {'red': random.randint(0, 255), 'green': random.randint(0, 255), 'blue': random.randint(0, 255)}
+            mem[k] = col
+    col = dict({c: v for c, v in col.items() if v}, pos=req.get('pos', 0))
     p.s.setdefault('dye_pending', {})[str(oid)] = {'schemeIndex': si, 'color': col}
-    p.s['dye_total'] = p.s.get('dye_total', 0) + 1
+    p.s['dye_total'] = n
     p.dirty = True
-    ctx.reply({'status': OK, 'outfitId': oid, 'posColor': col, 'totalGuaranteeDyeNum': p.s['dye_total']})
+    rsp = {'status': OK, 'outfitId': oid, 'posColor': {c: v for c, v in col.items() if c != 'pos'}}
+    if n:
+        rsp['totalGuaranteeDyeNum'] = n
+    ctx.reply(rsp)
     pack(ctx, paid)
 
 
@@ -1797,7 +1826,7 @@ def outfit_dye_save(ctx, req):
     pend = p.s.setdefault('dye_pending', {}).pop(oid, None)
     si = req.get('schemeIndex', pend['schemeIndex'] if pend else 0)
     col = pend['color'] if pend else {'pos': req.get('pos', 0)}
-    if pend and si != 0 and req.get('isSaveDyeResult', True):
+    if pend and si != 0 and req.get('isSaveDyeResult'):
         o = p.s['outfits'].setdefault(oid, {'outfitId': int(oid)})
         schemes = o.setdefault('dyeSchemes', [{'schemeIndex': 0, 'isUnLock': True}])
         sc = next((x for x in schemes if x.get('schemeIndex', 0) == si), None)
@@ -1806,7 +1835,12 @@ def outfit_dye_save(ctx, req):
             schemes.append(sc)
         sc['colors'] = [c for c in sc.get('colors', []) if c.get('pos', 0) != col.get('pos', 0)] + [col]
     p.dirty = True
-    ctx.reply({'status': OK, 'schemeIndex': si, 'posColor': col, 'isSaveDyeResult': req.get('isSaveDyeResult', False)})
+    if not req.get('isSaveDyeResult'):     # official discard: a bare OK (the client keeps its palette and preview)
+        return ctx.reply({'status': OK})
+    rsp = {'status': OK, 'posColor': col, 'isSaveDyeResult': True}
+    if req.get('schemeIndex'):
+        rsp['schemeIndex'] = si
+    ctx.reply(rsp)
 
 
 # ============================================================ status replies (restored)

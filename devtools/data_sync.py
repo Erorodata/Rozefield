@@ -63,9 +63,19 @@ def _measures():
     m['resource'] = (len(res), 0, sum(1 for k in res if str(k) in obs or k in obs))
     al = d.table('area', 'AreaLevelData')
     m['area_levels'] = (sum(len(x['AreaLevelDataGroup']) - 1 for x in al.values()),) * 2 + (0,)
-    st = d.table('moonstone', 'StoneUnlockData')
-    boxes = sum(len(p['StoneUnlockDataGroupInfo']) for p in st.values())
-    m['atlas_boxes'] = (boxes, 0, len((packs.system('atlas', 'box_rewards', {}) or {})))
+    from game import atlas
+    cap = packs.system('atlas', 'box_rewards', {}) or {}
+    boxes = ab_g = ab_c = 0
+    for pg, a in d.table('moonstone', 'StoneAreaData').items():          # real pages only (rows 1-6 are unused copies)
+        for b in (d.row('moonstone', 'StoneUnlockData', a.get('UnlockID')) or {}).get('StoneUnlockDataGroupInfo', []):
+            if not b.get('StringID'):
+                continue                                                 # empty cell
+            boxes += 1
+            if atlas.file_rewards(d, pg, b['BoxID']):
+                ab_g += 1
+            elif f"{pg}:{b['BoxID']}" in cap:
+                ab_c += 1
+    m['atlas_boxes'] = (boxes, ab_g, ab_c)
     m['atlas_pages'] = (len(d.table('moonstone', 'StoneAreaData')), 0, 0)
     m['seq_stars'] = (len(seq), 0, 0)
     n = lambda f, t: len(d.table(f, t))

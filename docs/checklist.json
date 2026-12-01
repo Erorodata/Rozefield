@@ -214,9 +214,9 @@
     ],
     [
      "Recruit banners and pulls",
-     "partial",
-     "Build 130: each banner by its own table row and Details text (limited: featured within 70, count shared by limited banners; Beginner 50 and closes at 50; Standard 300-pull pick; Footage pity on SSR Footage); needs in-game check",
-     "retest"
+     "done",
+     "Build 130: each banner by its own table row and Details text; approved in game 2026-12-01",
+     ""
     ],
     [
      "Recruit result screen (animation, can't leave)",
@@ -226,9 +226,9 @@
     ],
     [
      "Quest engine: main story, story rewards, daily, delegate",
-     "partial",
-     "daily / side / Part-Time claims failed from Build 110 to 130 (fixed in 131); needs in-game check",
-     "retest"
+     "done",
+     "claims fixed in Build 131; approved in game 2026-12-01",
+     ""
     ],
     [
      "@quest_steps",
@@ -251,13 +251,13 @@
     [
      "Achievements: earn and claim",
      "partial",
-     "player reports 2026-12-01: character achievements not updating, reward step unlocked before the badge; needs a fix and an in-game check",
+     "Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check",
      "retest"
     ],
     [
      "Dye",
      "partial",
-     "each dye uses 1 colorant as official; needs in-game check",
+     "Build 142: pattern kept per outfit through save / discard (refresh only on a second 401 select), discard keeps the preview, guarantee counter 1-5 then guaranteed. Swatch colour not yet computed (client algorithm). Needs in-game check",
      "retest"
     ],
     [
@@ -316,9 +316,9 @@
     ],
     [
      "Abyss: info, teams, team switch, best time",
-     "partial",
-     "from the capture",
-     "retest"
+     "done",
+     "Builds 131: clears saved, team 2 start points; approved in game 2026-12-01",
+     ""
     ],
     [
      "Group emotes, dice, friend gifts (friendship points)",
@@ -395,7 +395,7 @@
     [
      "Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day)",
      "partial",
-     "Part-Time Job tiers built in Build 133 from GlobalConfig DayFiveQuestBonus (start 1 orange / 2 blue / 2 green, refill green then blue then grey 1x, reward x multiplier); claims failed from Build 110 to 130; Moon Points to Wish Stones as official capture; needs in-game check",
+     "Build 142: board kept at DayFiveQuestMaxNum (5) open tasks; a failed claim in Build <=130 left boards one short for good. Needs in-game check",
      "retest"
     ],
     [

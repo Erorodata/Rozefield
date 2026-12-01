@@ -30,6 +30,7 @@ _AIDX = {}
 
 
 def aidx(d):
+    from game.atlas import page_of_unlock
     if id(d) not in _AIDX:
         groups = {g['ID']: [i['AchieveConditionID'] for i in g.get('AchieveQuestGroupInfo', [])]
                   for g in d.table('achievequest', 'AchieveQuestGroup').values()}
@@ -55,7 +56,7 @@ def aidx(d):
             for it in row.get('StoneUnlockDataGroupInfo', []):
                 for aid in it.get('UnlockAchieveID') or []:
                     key_aids.add(aid)
-                    key_boxes.setdefault(aid, []).append((row.get('ID'), it.get('BoxID')))
+                    key_boxes.setdefault(aid, []).append((page_of_unlock(d, row.get('ID')), it.get('BoxID')))   # save keys pages 1.., not 100..
                     if aid not in badge_aids:
                         reward.setdefault(aid, None)
                         badge_aids.append(aid)
@@ -215,6 +216,19 @@ def level_rows(p, ch):
     return {r['Level']: r for r in lv.get('LevelInfo', [])}
 
 
+def battle_won(p, n=1):
+    """A won battle counts for every team member's character achievements (official captures: AchieveNotice after
+    DungeonFinishRsp, DungeonSweepRsp and encounter battles): EAchieveCondition_CharacterVictory for each member,
+    EAchieveCondition_CaptainVictory for the leader (char1)."""
+    team = p.s.get('team') or {}
+    for slot in ('char1', 'char2', 'char3'):
+        cid = team.get(slot)
+        if cid:
+            ach_event(p, 'CharacterVictory', cid, n)
+            if slot == 'char1':
+                ach_event(p, 'CaptainVictory', cid, n)
+
+
 def team_exp(ctx, n):
     """Character EXP for the team after a battle (official TeamCharExpUpdateNotice: every team member, level + exp;
     a member at its level cap stays there with exp 0)."""
@@ -240,6 +254,7 @@ def team_exp(ctx, n):
         if exp:
             e['exp'] = exp
         out.append(e)
+    battle_won(p)
     if out:
         p.dirty = True
         ctx.push('TeamCharExpUpdateNotice', {'status': OK, 'charLevels': out})

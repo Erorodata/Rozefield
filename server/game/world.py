@@ -751,3 +751,69 @@ def register(H, pack, scene_player):
     H['PickupReq'] = pickup
 
     H['PlayerVitalityReq'] = lambda ctx, req: (__import__('game.dungeon', fromlist=['x']).vitality(ctx.p), ctx.reply({'status': OK}))
+
+
+# ------------------------------------------------------------------ Area Terminal tasks (game files: area.json)
+_AREA_KIND = {11: 'ScenicID', 12: 'CollectFileID', 13: 'CollectItemID', 14: 'CollectBookID', 15: 'CollectTapeID',
+              16: 'CollectPortalID', 17: 'CollectDataID', 18: 'ChallengeID', 19: 'RiddleID'}   # EAchieveCondition -> field
+
+
+def _area_row(d, aid):
+    for r in d.table('area', 'AreaData').values():
+        for g in r.get('AreaDataGroup', []):
+            if g.get('AreaID') == aid:
+                return g
+    return None
+
+
+def _area_done(p):
+    """Everything the player has finished or picked up, over every map: {field: set(ids)}."""
+    done = {k: set() for k in _AREA_KIND.values()}
+    coll = set()
+    for w in (p.s.get('world') or {}).values():
+        if not isinstance(w, dict):
+            continue
+        for f in w.get('flags', []):
+            if f.get('state') == 'Finish':
+                done['ScenicID'].add(f.get('battleId'))
+        for c in w.get('challenges', []):
+            if c.get('state') == 'Finish':
+                done['ChallengeID'].add(c.get('challengeId'))
+        for r in w.get('riddles', []):
+            if r.get('isWin') or r.get('state') == 'Finish':
+                done['RiddleID'].add(r.get('riddleId'))
+        for c in w.get('collections', []):
+            coll |= {int(k) for k in (c.get('itemMap') or {}) if str(k).isdigit()}
+    coll |= {int(k) for k, v in (p.s.get('items') or {}).items() if v and str(k).isdigit() and 10100000 <= int(k) < 10700000}
+    for k in _AREA_KIND.values():
+        if k.startswith('Collect'):
+            done[k] = coll
+    return done
+
+
+def area_missions(p, aid):
+    """[{achieveId, count}] for the area's tasks at its current level (count left out when 0, as official)."""
+    d = p.d
+    g = _area_row(d, aid)
+    if not g:
+        return []
+    lvl = 1
+    for w in (p.s.get('world') or {}).values():
+        a = next((x for x in (w.get('areas', []) if isinstance(w, dict) else []) if x.get('areaId') == aid), None)
+        if a:
+            lvl = a.get('level', 1) or 1
+            break
+    lrow = next((x for x in (d.row('area', 'AreaLevelData', g.get('AreaLevelID')) or {}).get('AreaLevelDataGroup', [])
+                 if x.get('Level') == lvl), {})
+    mids = [x['AchieveConditionID'] for x in (d.row('area', 'AreaMissionData', lrow.get('MissionPoolID')) or {}).get('AreaMissionDataGroup', [])]
+    rel = (d.row('area', 'AreaRelationData', g.get('RelevancePoolID')) or {}).get('AreaRelationDataGroup', [])
+    done = _area_done(p)
+    ach = d.table('achieve', 'Achieve')
+    out = []
+    for m in mids:
+        a = ach.get(m) or {}
+        field = _AREA_KIND.get(a.get('NewAchieveCondition'))
+        ids = {x.get(field) for x in rel if field and x.get(field)}
+        n = min(len(ids & done.get(field, set())), int(a.get('CountParam', 1) or 1))
+        out.append({'achieveId': m, 'count': str(n)} if n else {'achieveId': m})
+    return out

@@ -1,4 +1,4 @@
-# Rozefield progress: Playability 90.81%
+# Rozefield progress: Playability 91.67%
 
 ![progress](progress.png)
 
@@ -7,8 +7,8 @@
 | **Preservation & archive** | 93.8% | 100.0% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | 91.7% | **91.7%** | 5 / 6 |
 | **Content (Global + CN)** | 87.5% | 87.5% | **87.5%** | 3 / 4 |
-| **Gameplay** | 60.2% | 87.5% | **84.1% (+23.9%)** | 30 / 44 |
-| **Overall** | **83.29%** | **91.67%** | **90.81% (+7.52%)** | **16 items left** |
+| **Gameplay** | 60.2% | 87.5% | **87.5% (+27.3%)** | 33 / 44 |
+| **Overall** | **83.29%** | **91.67%** | **91.67% (+8.38%)** | **13 items left** |
 
 _OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-01; regenerate with `py devtools/progress.py`._
 
@@ -39,7 +39,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] CN-only text translated to English
 - [~] English UI after the CN patch: fix shipped, needs an in-game check
 
-## Gameplay (84.1%)
+## Gameplay (87.5%)
 
 - [x] New account start, characters, team
 - [x] Outfits, gear equip, weapon / armor enhance
@@ -51,14 +51,14 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Chat and GM console: world and channel history kept across logins and restarts: confirmed in Build 76 play-test
 - [x] Umbrella / badge / tool appearance: needs in-game check
 - [x] Garden plaza: lift, presets, 500,000 limit: confirmed in play-test
-- [~] Recruit banners and pulls [`retest`]: Build 130: each banner by its own table row and Details text (limited: featured within 70, count shared by limited banners; Beginner 50 and closes at 50; Standard 300-pull pick; Footage pity on SSR Footage); needs in-game check
+- [x] Recruit banners and pulls: Build 130: each banner by its own table row and Details text; approved in game 2026-12-01
 - [x] Recruit result screen (animation, can't leave): confirmed in Build 51 play-test; results carry official bonus items + quality
-- [~] Quest engine: main story, story rewards, daily, delegate [`retest`]: daily / side / Part-Time claims failed from Build 110 to 130 (fixed in 131); needs in-game check
+- [x] Quest engine: main story, story rewards, daily, delegate: claims fixed in Build 131; approved in game 2026-12-01
 - [x] Quest steps with an event rule (100.00% 1,265/1,265)
 - [x] Main story quests cleared by an automated new account (100.00% 648/648)
 - [x] Achievements: view archived progress
-- [~] Achievements: earn and claim [`retest`]: player reports 2026-12-01: character achievements not updating, reward step unlocked before the badge; needs a fix and an in-game check
-- [~] Dye [`retest`]: each dye uses 1 colorant as official; needs in-game check
+- [~] Achievements: earn and claim [`retest`]: Build 142: character achievements count won battles (dungeon, sweep, field); Commemorative Badges no longer handed out by GM /all outfits, counts set to badges claimed; rewards open only after badges. Needs in-game check
+- [~] Dye [`retest`]: Build 142: pattern kept per outfit through save / discard (refresh only on a second 401 select), discard keeps the preview, guarantee counter 1-5 then guaranteed. Swatch colour not yet computed (client algorithm). Needs in-game check
 - [x] Scrap (disassemble)
 - [x] Life skills: cooking, sewing, making, handicraft, fishing: recipes, success chance, levels, skills, handbook rewards; needs in-game check
 - [x] Gathering tools (net, axe, hammer, gloves, bottle): confirmed in play-test
@@ -68,7 +68,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Perform (instruments, emotes)
 - [x] Events: Pass, Gashapon, 7-day sign-in (official flow): confirmed in Build 51 play-test (Event menu clean, table-driven rewards)
 - [x] Wishing tree and Wish Stone exchange: from the capture; Wish Stone income is estimated
-- [~] Abyss: info, teams, team switch, best time [`retest`]: from the capture
+- [x] Abyss: info, teams, team switch, best time: Builds 131: clears saved, team 2 start points; approved in game 2026-12-01
 - [x] Group emotes, dice, friend gifts (friendship points): confirmed in Build 76 play-test
 - [x] Energy / vitality purchases (official prices): needs in-game check
 - [~] Exploration (send a team out), team exploration [`test`]: official 2026-11-29 capture applied (10101 -> 100x currency 109); needs in-game check
@@ -81,7 +81,7 @@ _OverField preservation: run the game on your own server after the official one 
 - [x] Gift-bag bulk open, lock gear: needs in-game check
 - [-] Gomoku vs AI reward [`isolated`]: Cannot access Event
 - [~] Multiplayer: other players in the same scene, movement, emotes, group emotes, chat (nearby, world, private), sitting [`test`]: tested with 2 local clients; needs in-game check
-- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`retest`]: Part-Time Job tiers built in Build 133 from GlobalConfig DayFiveQuestBonus (start 1 orange / 2 blue / 2 green, refill green then blue then grey 1x, reward x multiplier); claims failed from Build 110 to 130; Moon Points to Wish Stones as official capture; needs in-game check
+- [~] Part-time tasks, Moon Points to Wish Stones (official step prices), co-op ticket refill (6 a day) [`retest`]: Build 142: board kept at DayFiveQuestMaxNum (5) open tasks; a failed claim in Build <=130 left boards one short for good. Needs in-game check
 - [-] Online Gomoku (2 players) [`isolated`]: Cannot access Event
 - [~] Photo wall (upload, browse, like, favourite, delete) [`retest`]: pictures served back to the game (full and thumbnail); needs in-game check
 - [~] Rankings: Abyss, Boss Rush (everyone on this server) [`test`]
@@ -94,14 +94,14 @@ Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` bl
 
 ## Data Sync
 
-**65.13%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
+**68.66%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
 
 | Data | Required | Game files | Capture only | Missing | Synced |
 |---|---:|---:|---:|---:|---:|
 | **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
-| **Rewards** | 836 | 294 | 19 | 523 | **37.4%** |
+| **Rewards** | 594 | 319 | 17 | 258 | **56.6% (+19.2%)** |
 | **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
-| **Overall** | **5,363** | **3,456** | **37** | **1,870** | **65.13%** |
+| **Overall** | **5,121** | **3,481** | **35** | **1,605** | **68.66% (+3.53%)** |
 
 | Data | Required | Game files | Capture only | Missing | Synced | Source / what is needed |
 |---|---:|---:|---:|---:|---:|---|
@@ -112,7 +112,7 @@ Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` bl
 | 🟩 Sequence final chests | 65 | 65 | 0 | 0 | 100.0% | prefix + 21 first clear / 71 later |
 | 🟨 Resource dungeon stages | 152 | 0 | 18 | 134 | 11.8% | game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact |
 | 🟩 Area level-up | 288 | 288 | 0 | 0 | 100.0% | pool 3 + map + area + step; capture matches |
-| 🟨 Astral Atlas boxes | 440 | 0 | 12 | 428 | 2.7% | each box's official text names its reward (StringMoonStoneText), not linked yet |
+| 🟨 Astral Atlas boxes | 198 | 25 | 10 | 163 | 17.7% | game/atlas.py: "Gain [X] xN" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only) |
 | ⬛ Astral Atlas page rewards | 8 | 0 | 0 | 8 | 0.0% | not in the game files found so far; capture row 2 |
 | ⬛ Sequence star rewards | 80 | 0 | 0 | 80 | 0.0% | not in the game files found so far; capture row 10 |
 | ⬛ Treasure handbook rewards | 1 | 0 | 0 | 1 | 0.0% | estimate (20 Starstones); capture row 9 |

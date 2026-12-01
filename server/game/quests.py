@@ -16,6 +16,8 @@ reported", so stories never block).
 """
 import random
 import time
+import logging
+log = logging.getLogger("rozefield")
 
 C = {  # EAchieveCondition numbers used by quests
     'KillMonest': 1, 'GetItem': 2, 'OpenBox': 3, 'FinishMission': 4, 'FinishEncounter': 5, 'DungeonPass': 6,
@@ -367,7 +369,10 @@ def refresh_daily(p):
             _changed(p, q)
         p.__dict__['_daily_bonus_changed'] = True
         p.dirty = True
-    if p.s.get('daily_day') == k or DAILY_UNLOCK_ITEM not in p.s.get('unlock_functions', []):
+    if p.s.get('daily_day') == k:
+        top_up_daily(p)
+        return
+    if DAILY_UNLOCK_ITEM not in p.s.get('unlock_functions', []):
         return
     p.s['daily_tiers_day'] = k
     x = idx(p.d)
@@ -384,20 +389,45 @@ def refresh_daily(p):
     p.dirty = True
 
 
+def _board_size(p):
+    return int((p.d.config('DayFiveQuestMaxNum', ['5']) or ['5'])[0])
+
+
+def _draw_one(p):
+    """Draw one new Part-Time task (not on the board / done today) at the refill tier. None if the pool is empty."""
+    on_board = {q2.get('questId') for q2 in p.s['quests'].values() if q2.get('questId')}
+    pool = [x for x in idx(p.d)['daily_pool'] if x not in on_board and conditions_of(p.d, x)]
+    if not pool:   # grey 1x tasks keep coming once the bonus tiers are used up (DayFiveQuestMaxAdd 99999)
+        return None
+    nq = accept(p, random.choice(pool))
+    nq['bonusTimes'] = _draw_tier(p)
+    _changed(p, nq)
+    log.info('[parttime] %s: drew %s (%dx)', p.s.get('name'), nq.get('questId'), nq['bonusTimes'])
+    return nq
+
+
+def top_up_daily(p):
+    """Keep DayFiveQuestMaxNum open Part-Time tasks on the board (a claim that failed half way, as in Build <=134's
+    NameError, left the board one short for good)."""
+    if p.s.get('daily_day') != day_key() or DAILY_UNLOCK_ITEM not in p.s.get('unlock_functions', []):
+        return 0
+    n = 0
+    while sum(_on_board(p).values()) < _board_size(p) and _draw_one(p):
+        n += 1
+    if n:
+        p.__dict__['_daily_bonus_changed'] = True
+        p.dirty = True
+    return n
+
+
 def daily_claimed(p, q):
     """A Part-Time Job task was claimed (official capture 2026-11-27: claiming a 10x task takes 1 from bonus2Left and a
-    new task fills the board at once). Its tier's count goes down and a new task (not on the board) is drawn."""
+    new task fills the board at once). Its tier's count goes down and the board is filled back to DayFiveQuestMaxNum."""
     t = next((t for t in daily_tiers(p.d) if t['times'] == q.get('bonusTimes', 1)), None)
     left = p.s.setdefault('daily_bonus', {})
     if t and left.get(t['key'], 0) > 0:
         left[t['key']] -= 1
-    on_board = {q2.get('questId') for q2 in p.s['quests'].values() if q2.get('questId')}
-    pool = [x for x in idx(p.d)['daily_pool'] if x not in on_board and conditions_of(p.d, x)]
-    times = _draw_tier(p)
-    if pool:   # grey 1x tasks keep coming once the bonus tiers are used up (DayFiveQuestMaxAdd 99999)
-        nq = accept(p, random.choice(pool))
-        nq['bonusTimes'] = times
-        _changed(p, nq)
+    top_up_daily(p)
     p.__dict__['_daily_bonus_changed'] = True
     p.dirty = True
 

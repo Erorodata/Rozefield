@@ -12,6 +12,8 @@ import time
 
 from game import quests as Q
 from game import paths
+import logging
+log = logging.getLogger("rozefield")
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 STARSTONE, GOLD = 102, 101
@@ -335,16 +337,15 @@ def register(H, pack):
     H['AbilityBadgeListReq'] = badge_list
 
     def badge_box(ctx, req):
-        """Astral Atlas: activate one box of a page (moonstone.StoneUnlockData, page = its ID).
-        Costs the box's ItemID x ItemCount; pays packs/*/systems/atlas.json box_rewards (official ones known
-        from play), else the old Gold estimate."""
+        """Astral Atlas: activate one box of a page (game/atlas.py: page -> StoneAreaData.UnlockID row).
+        Costs the box's ItemID x ItemCount; pays what game/atlas.rewards finds (box text, else capture, else nothing)."""
+        from game import atlas as A
         p = ctx.p
         page, b = req.get('page'), req.get('boxId')
         e = badge_page(p, page)
         if b in e.setdefault('activeBoxIds', []):
             return ctx.reply({'status': FAIL})   # official: AbilityBadgeBoxAlreadyActive
-        row = p.d.row('moonstone', 'StoneUnlockData', page) or {}
-        box = next((x for x in row.get('StoneUnlockDataGroupInfo', []) if x.get('BoxID') == b), None)
+        box = A.box_row(p.d, page, b)
         cost = (box or {}).get('ItemID'), (box or {}).get('ItemCount', 0)
         if cost[0] and cost[1]:
             spent = p.remove_item(cost[0], cost[1])
@@ -352,10 +353,11 @@ def register(H, pack):
                 return ctx.reply({'status': FAIL})
             pack(ctx, spent)
         e['activeBoxIds'].append(b)
-        from game import packs
-        rw = (packs.system('atlas', 'box_rewards', {}) or {}).get(f'{page}:{b}')
-        pay = [tuple(x) for x in rw] if rw else [(GOLD, 2000)]   # estimate for boxes not known yet
-        got, changed = give(ctx, pay)
+        pay, src = A.rewards(p.d, page, b)
+        if not src:
+            log.warning('[atlas] %s: page %s box %s (%s) pays nothing: no game-file or captured reward', p.s.get('name'),
+                        page, b, ' | '.join(x for x in A.text(p.d, box)[:1] if x))
+        got, changed = give(ctx, pay) if pay else ([], [])
         # Ensure any unlocked ability/function item is persisted and synced
         for iid, _ in pay:
             if p.d.item_tag(iid) == 'EBagItemTag_UnlockItem' and iid not in p.s['unlock_functions']:
@@ -495,12 +497,11 @@ def register(H, pack):
     H['AreaLevelUpReq'] = area_up
     H['AreaCloseReq'] = lambda ctx, req: ctx.reply({'status': OK, 'area': area_entry(ctx.p, req.get('areaId'))})
     def area_achieves(ctx, req):
-        """Exploration of one area (Global Search "Exploration n/4"): the official answer from the backup"""
-        k = json.dumps({'areaId': req.get('areaId')}, sort_keys=True, ensure_ascii=False)
-        off = (ctx.p.s.get('official_answers', {}).get('AreaAchieveListReq') or {}).get(k)
-        if off and off.get('status') == OK:
-            return ctx.reply(off)
-        ctx.reply({'status': OK, 'areaId': req.get('areaId'), 'achieves': []})
+        """Area Terminal tasks of one area at its current level (official capture 204253: answers the level's
+        AreaMissionData achievements, count left out at 0). Counted from the game files: area.AreaRelationData lists
+        each area's scenic spots, collectibles, portals, challenges and riddles."""
+        from game.world import area_missions
+        ctx.reply({'status': OK, 'areaId': req.get('areaId'), 'achieves': area_missions(ctx.p, req.get('areaId') or 0)})
     H['AreaAchieveListReq'] = area_achieves
 
     _ctype = {}

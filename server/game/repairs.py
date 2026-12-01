@@ -23,18 +23,22 @@ log = logging.getLogger('rozefield')
 def atlas_unlocks(p):
     """Astral Atlas boxes already active pay their unlock items (e.g. page 1 box 31 = Double Jump) - Build 42/112.
     Build 123: weapons counted as weapons (Build 42-122 counted them in the bag, saw none, and gave one every login)."""
-    rewards = _pk.system('atlas', 'box_rewards', {}) or {}
+    from game import atlas as A
     rec = ((p.s.get('records') or {}).get('AbilityBadgeListReq') or {}).get('{}') or {}
     gave = []
     for pg in rec.get('abilityBadgePages', []):
         for b in pg.get('activeBoxIds', []):
-            for iid, n in rewards.get(f"{pg.get('page')}:{b}", []):
+            for iid, n in A.rewards(p.d, pg.get('page'), b)[0]:
+                # one-of-a-kind items only (tools, unlocks, abilities): Gold or tickets spent must not come back
+                if p.d.item_tag(iid) not in KEEP_ONE_TAGS:
+                    continue
                 if p.owned(iid) < 1:
                     p.add_items([(iid, n)])
                     gave.append(str(iid))
     return ('gave ' + ', '.join(gave)) if gave else ''
 
 
+KEEP_ONE_TAGS = {'EBagItemTag_Weapon', 'EBagItemTag_UnlockItem', 'EBagItemTag_AbilityItem'}
 GATHER_TOOL_TYPES = (5, 6, 7, 8, 18)   # axe, hammer, bug net, water bottle, fishing rod (not vehicles, not umbrellas)
 
 
@@ -129,10 +133,41 @@ def chest_states(p):
     return '; '.join(out)
 
 
+def char_badges(p):
+    """GM /all outfits (before Build 142) gave every Commemorative Badge item (EBagItemTag_CharacterBadge) x1, so the
+    character achievement screen showed a medallion and reward 1 as ready before any badge was earned. Official: the
+    badge item count is the number of badges claimed (GetCharacterAchievementBadgeAwardReq). Set each count to that."""
+    from game.progression import char_ach_info
+    fixed = []
+    seen = {}
+    for cid in list((p.s.get('characters') or {}).keys()):
+        cid = int(cid)
+        crow = p.d.row('character', 'Character', cid) or {}
+        row = p.d.row('character', 'CharacterAchieve', crow.get('CharacterAchieveID', cid)) or {}
+        iids = {x.get('ItemID') for x in row.get('AchieveInfo', []) if x.get('ItemID')}
+        if len(iids) != 1:
+            continue
+        iid = iids.pop()
+        _c, badges, _i = char_ach_info(p, cid)
+        seen[iid] = seen.get(iid, 0) + len(badges)
+    for iid in {int(k) for k in (p.s.get('items') or {}) if p.d.item_tag(int(k)) == 'EBagItemTag_CharacterBadge'} - set(seen):
+        seen[iid] = 0                       # badge of a character not owned
+    for iid, want in sorted(seen.items()):
+        have = p.count(iid)
+        if have != want:
+            p.s['items'][str(iid)] = want
+            p.__dict__.setdefault('_qpack', []).append({'mainItem': p.item_info(iid)})
+            fixed.append(f'{iid}: {have} -> {want}')
+    if fixed:
+        p.dirty = True
+    return ', '.join(fixed)
+
+
 LEGACY_FLAGS = {}          # key -> older save flag that already means "done"
 ONE_TIME = [               # (key, build, title, fn): run once per account, in this order
     ('b123_atlas_weapon_dupes', 123, 'Atlas weapon copies', atlas_weapon_dupes),
     ('b135_chest_states', 135, 'Field chests stuck opened', chest_states),
+    ('b142_char_badges', 142, 'Commemorative Badges from GM', char_badges),
 ]
 
 

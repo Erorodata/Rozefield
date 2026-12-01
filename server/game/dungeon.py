@@ -244,6 +244,8 @@ def register(H, pack, enter_scene, scene_player):
         ret = ctx.__dict__.get('dungeon_return') or (p.s['scene_id'], None, None, None)
         Q.event(p, Q.C['DungeonPass'], did)
         Q.reported(p, did)
+        from game.progression import battle_won
+        battle_won(p)
         p.dirty = True
         ctx.reply({'status': OK, 'scene_id': ret[0], 'dungeon_data': dict({k: v for k, v in ds.items() if k not in ('openedBoxes', 'tasks')}, monsters=[0])})
         if True:   # DungeonFinishReq has no fields: it is only sent on a clear
@@ -299,6 +301,8 @@ def register(H, pack, enter_scene, scene_player):
         got, changed = p.add_items(dungeon_chest(p, cfg, dict(ds, finishTimes=max(2, ds['finishTimes'] + 1))))
         ds['finishTimes'] += 1
         Q.event(p, Q.C['DungeonPass'], did)
+        from game.progression import battle_won
+        battle_won(p)
         ctx.reply({'status': OK, 'rewards': got})
         pack(ctx, paid + changed)
     H['DungeonSweepReq'] = sweep

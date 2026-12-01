@@ -57,7 +57,7 @@
     {
      "name": "Astral Atlas boxes",
      "measure": "atlas_boxes",
-     "note": "each box's official text names its reward (StringMoonStoneText), not linked yet"
+     "note": "game/atlas.py: \"Gain [X] xN\" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only)"
     },
     {
      "name": "Astral Atlas page rewards",

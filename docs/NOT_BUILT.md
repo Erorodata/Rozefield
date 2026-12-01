@@ -18,8 +18,9 @@ Kept up to date with every build; the capture rows that would fix each line are 
 
 | Feature | Estimate now | Capture row |
 |---|---|---|
-| Astral Atlas boxes (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40 and page 2 boxes 1, 4 are official) | 2000 Gold | 1 |
+| Astral Atlas boxes: 22 "Gain [X]" boxes from the game files (Build 142), 10 more from captures (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40); about 150 ability / map / blessing boxes and 11 "Gain" boxes whose name matches no item (e.g. 1:4 Mining Pick) | Nothing (logged `[atlas]`; no estimate) | 1 |
 | Astral Atlas page reward | Starstone | 2 |
+| Dye: which swatch a random dye lands on, and the guaranteed (5/5) colour | Random colour; guaranteed dye repeats the outfit's last colour with the same boosted swatch (client swatch algorithm not in the game files) | 1 |
 | Area level-up | **Official** (game reward pool 3 + map + area + step per level, Build 137; capture area 2008 Lv 2 matches) | 4 |
 | Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83) | 5 |
 | Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98) | 6, 7 |
