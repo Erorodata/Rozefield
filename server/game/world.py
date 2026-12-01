@@ -13,6 +13,7 @@ moons, field drops, and the dungeon reward chest. Modelled on the official 2026-
 Scene layouts (chest index -> boxId) come from data/scene_layout.json, built from the captures.
 """
 import json
+import logging
 import os
 import random
 import time
@@ -22,6 +23,7 @@ from game import quests as Q
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 VITALITY, GOLD, MOON, STARSTONE = 10, 101, 124, 102
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+log = logging.getLogger('rozefield')
 _LAYOUT = None
 _OBSERVED = None
 _GEAR = {}
@@ -40,10 +42,82 @@ def chest_refresh_secs(d, box_id):
     return 0 if hidden_chest(d, box_id) else 14400
 
 
-def hidden_chest_item(box_id):
-    """(item, n) of a one-time field hidden chest from packs world.json hidden_chest_items.chests (captured or guide), else None."""
-    e = ((_packs.system('world', 'hidden_chest_items', {}) or {}).get('chests') or {}).get(str(box_id))
-    return (int(e['item']), int(e.get('n', 1))) if e and e.get('item') else None
+def _pools_cfg():
+    return _packs.system('world', 'reward_pools', {}) or {}
+
+
+def roll_pool(p, pool_id):
+    """Official reward pool (reward.json RewardPool -> RewardItemPool groups): each group gives one entry, chosen among
+    the entries the player qualifies for (MinLevelLimit..MaxLevelLimit on the player level; NeedItems = the player owns
+    one of those items). One-entry groups always pay. Groups listed in packs world.json reward_pools.event_only_groups
+    are event drops and pay nothing outside their event. [] when the pool doesn't exist."""
+    d = p.d
+    rp = d.row('reward', 'RewardPool', pool_id)
+    if not rp:
+        return []
+    skip = set(_pools_cfg().get('event_only_groups') or [])
+    lvl = p.s.get('level', 1)
+    out = []
+    for g in rp.get('RewardPoolGroup', []):
+        gid = g.get('RewardPoolGroupID')
+        if gid in skip:
+            continue
+        ents = [e for e in ((d.row('reward', 'RewardItemPool', gid) or {}).get('RewardItemPoolGroup') or [])
+                if e.get('MinLevelLimit', 1) <= lvl <= e.get('MaxLevelLimit', 999)
+                and (not e.get('NeedItems') or any(p.owned(i) > 0 for i in e['NeedItems']))]
+        if not ents:
+            continue
+        e = random.choice(ents)
+        lo = e.get('ItemMinCount', 1)
+        n = random.randint(lo, max(lo, e.get('ItemMaxCount', lo)))
+        if n > 0:
+            out.append((e['ItemID'], n))
+    return out
+
+
+def field_hidden_pool(d, box_id):
+    """Reward pool of a one-time field hidden chest: 1SSxxx -> 16SSxxx (game files; matches all 11 captured chests).
+    Chests whose pool is not numbered that way are mapped in packs world.json reward_pools.field_hidden."""
+    m = (_pools_cfg().get('field_hidden') or {}).get(str(box_id))
+    if m:
+        return int(m)
+    pid = int('16' + str(box_id)[1:])
+    return pid if d.row('reward', 'RewardPool', pid) else 0
+
+
+_WORLD_SECRET_BLOCK = {1: 0, 2: 100, 3: 200, 4: 300, 5: 400, 1001: 5000, 1002: 5100, 1003: 5200}
+
+
+def dungeon_secret_pool(d, did, box_id):
+    """Reward pool of a Sequence's hidden chest: 3000000 + world block + the chest's own number (box 2w11NN02 ->
+    NN, cake world box <did>401 -> its dungeon number); game files, all 7 captured hidden chests match. The number
+    is the chest's, not the dungeon's (Lakeheart Isle 11106 holds hidden chest 21110202 -> Documents Map)."""
+    cfg = d.row('dungeon', 'Dungeon', did) or {}
+    blk = _WORLD_SECRET_BLOCK.get(cfg.get('WorldID'))
+    s = str(box_id)
+    if blk is None or len(s) < 6:
+        return 0
+    pid = 3000000 + blk + int(s[3:5] if s.endswith('401') else s[4:6])
+    return pid if d.row('reward', 'RewardPool', pid) else 0
+
+
+def dungeon_reward_prefix(d, did):
+    """Sequence reward pool prefix: Dungeon.RewardID without its last two digits (RewardID = prefix + '41', the task
+    reward). prefix+'21' final chest first clear, '71' later clears, '5n' / '6n' the chests along the way."""
+    rid = (d.row('dungeon', 'Dungeon', did) or {}).get('RewardID')
+    return str(rid)[:-2] if rid and str(rid).endswith('41') else ''
+
+
+def dungeon_along_pool(d, did, box_id):
+    """Chest along the way, box '2' + D + t + nn -> prefix of dungeon D + ('5' if t == 1 else '6') + n (31/31 captured
+    match). D comes from the chest id: a Sequence can hold chests numbered for another (11110 holds 211109201)."""
+    s = str(box_id)
+    pre = dungeon_reward_prefix(d, int(s[1:-3])) if len(s) > 4 and s[1:-3].isdigit() else ''
+    pre = pre or dungeon_reward_prefix(d, did)
+    if not pre or len(s) < 3 or s[-3] not in '12':
+        return 0
+    pid = int(pre + ('5' if s[-3] == '1' else '6') + str(int(s[-2:])))
+    return pid if d.row('reward', 'RewardPool', pid) else 0
 
 
 def hidden_chest(d, box_id):
@@ -293,7 +367,12 @@ def dungeon_chest(p, cfg, ds):
     """Contents of a dungeon's final chest."""
     did_int = int(cfg['ID'])
     did = str(did_int)
-    # (RewardID is the dungeon's task reward, paid by DungeonTaskFinishRewardReq, not chest contents)
+    # Sequences: official pool from the game files (RewardID prefix + '21' first clear, '71' later; captures match)
+    pre = dungeon_reward_prefix(p.d, did_int)
+    if pre:
+        pid = int(pre + ('21' if (ds or {}).get('finishTimes', 1) <= 1 else '71'))
+        if p.d.row('reward', 'RewardPool', pid):
+            return roll_pool(p, pid)
     obs = observed().get(did)
     if obs:
         return [(i, max(1, n + (random.randint(-1, 1) if i in (190, 191, 192) and n > 3 else 0))) for i, n in obs]
@@ -364,20 +443,11 @@ def register(H, pack, scene_player):
                 is_secret = (p.d.row('treasurebox', 'TreasureBox', box['boxId']) or {}).get('NewTreasureBoxRewardType') == 4
                 if is_secret:
                     ds['isOpenSecretBox'] = True   # hidden chest: the map's dungeon list shows it as found (official)
-                if seen:
-                    loot = [tuple(x) for x in seen]
-                elif is_secret:
-                    # Estimate for hidden chests not captured yet (captured ones come from dungeon_box_items.json):
-                    # 2{world}11{01..14}02 -> 100002{world}{01..14} map unlock. Matches 1 of 7 captured hidden chests
-                    # (21110202 -> 100002102); the other 6 give a weapon, an umbrella or a different map.
-                    bs = str(box['boxId'])
-                    map_item = (100002000 + int(bs[1]) * 100 + int(bs[4:6])) if (len(bs) == 8 and bs[0] == '2' and bs.endswith('02')) else 0
-                    if map_item and p.d.row('item', 'Item', map_item):
-                        loot = [(map_item, 1)]
-                    else:
-                        loot = [(102, 20)] + roll_gear(p.d, 2, p.s.get('world_level', 1))
-                else:
-                    loot = [(1102, 3)] if random.random() < 0.5 else roll_gear(p.d, 1, p.s.get('world_level', 1))
+                # official pool from the game files (reward.json); a captured sample only where no pool is known
+                pid = dungeon_secret_pool(p.d, did, box['boxId']) if is_secret else dungeon_along_pool(p.d, did, box['boxId'])
+                loot = roll_pool(p, pid) if pid else ([tuple(x) for x in seen] if seen else [])
+                if not loot:
+                    log.warning('dungeon %s chest %s: no reward pool in the game files and no capture', did, box['boxId'])
                 items, changed = give(ctx, loot)
                 ctx.reply({'status': OK, 'items': items})
                 pack(ctx, changed)
@@ -439,14 +509,10 @@ def register(H, pack, scene_player):
         big = cfg.get('NewTreasureBoxRewardShowType', 1) >= 3
         is_hidden_field = bool(box) and hidden_chest(p.d, box['boxId'])   # one-time hidden chest (game files)
         fc = _packs.system('world', 'field_chests', {}) or {}
-        if is_hidden_field:   # one-time hidden chest: its one item (ShowType 3 = Single; packs world.json hidden_chest_items)
-            hc_item = hidden_chest_item(box['boxId'])
-            if hc_item and p.d.row('item', 'Item', hc_item[0]):
-                items = [hc_item]
-            else:   # no item known for this chest (estimate)
-                hc = fc.get('hidden', {})
-                items = [(STARSTONE, hc.get('starstone', 20)), (GOLD, int(random.randint(*hc.get('gold', [400, 800])) * gmult))]
-                items += roll_gear(p.d, hc.get('gear', 2), wl)
+        if is_hidden_field:   # one-time hidden chest (ShowType 3 = Single): its own reward pool
+            items = roll_pool(p, field_hidden_pool(p.d, box['boxId']))   # official pool (game files)
+            if not items:
+                log.warning('field hidden chest %s: no reward pool in the game files', box['boxId'])
         elif big:   # estimate (no official sample)
             bc = fc.get('big', {})
             lo, hi = bc.get('gear', [1, 2])

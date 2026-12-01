@@ -102,7 +102,7 @@ def chest_states(p):
                 fixed.append(f'{sid}:{k}')
     # hidden chests opened before Build 135 gave Starstones / Gold / gear instead of their item: give the item now
     # (only items that can't be duplicated: Crescent Stones are skipped, the player may have spent them)
-    from game.world import hidden_chest, hidden_chest_item
+    from game.world import hidden_chest, field_hidden_pool
     given = []
     for sid, w in (p.s.get('world') or {}).items():
         boxes = (w or {}).get('boxes') if isinstance(w, dict) else None
@@ -113,8 +113,9 @@ def chest_states(p):
             bid = st.get('boxId') or (lay.get(int(k)) if str(k).isdigit() else None)
             if not bid or st.get('refresh') or not hidden_chest(p.d, bid):
                 continue
-            hc = hidden_chest_item(bid)
-            if hc and hc[0] not in (1101, 1102, 1103) and p.owned(hc[0]) <= 0 and p.d.row('item', 'Item', hc[0]):
+            for hc in p.d.reward_items(field_hidden_pool(p.d, bid), p.s.get('level', 1)):   # one-entry groups
+                if hc[0] in (1101, 1102, 1103) or p.owned(hc[0]) > 0 or not p.d.row('item', 'Item', hc[0]):
+                    continue
                 _, ch = p.add_items([hc])
                 p.__dict__.setdefault('_qpack', []).extend(ch)
                 given.append(hc[0])
