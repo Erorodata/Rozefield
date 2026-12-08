@@ -1,17 +1,17 @@
 # Rozefield Data Management & Standardization Audit Guide
 
-> **Mandatory Reading for All Agents & Contributors:** Before editing any server handler (`server/game/*.py`), pack configuration (`server/packs/official/systems/*.json`), data merge script (`devtools/merge_cn_config.py`), or data-sync counter (`docs/data_sync.json`), read this document alongside [`docs/RULES.md`](RULES.md) and [`H:\Backup\Table of Infomations\README.md`](../../Table%20of%20Infomations/README.md).
+> **Mandatory Reading for All Agents & Contributors:** Before editing any server handler (`server/game/*.py`), pack configuration (`server/packs/official/systems/*.json`), data merge script (`devtools/merge_cn_config.py`), or data-sync counter (`docs/data_sync.json`), read this document alongside [`docs/RULES.md`](RULES.md) and [`H:\Backup\Tools\Table of Infomations\README.md`](../../Table%20of%20Infomations/README.md).
 >
 > **Audit & Remediation Date:** 2026-12-03
 > **Audit Scope & Remediation Status:**
-> - **Authoritative Reference:** `H:\Backup\Table of Infomations` (literal extraction from Official Global Steam `PBStaticConfigure`, manifest `PackageManifest_DefaultPackage_2026-11-25-17-28-12.bytes`, bundle hash `67119e90eb02d8f49e242dbf13ac9bf4`, `BuildHashCode = 91476362`; `GameAssembly.dll` x86-64 disassembly; Official CN v1.1.12.0 `PackageManifest_DefaultPackage_2026-11-07-22-39-39.bytes`, bundle hash `e49d461782ed9bf3309d2c35662e132a`, `BuildHashCode = 44278789`).
-> - **Targets Standardized:** `H:\Backup\rozefield_git\server\` (from git HEAD `f4052c3`, Build 147 -> Build 148) and synced to live runtime `H:\Backup\Server\` (preserving live `friends.py` and `handlers.py` `label > 99` fixes). Data Sync increased from **65.13%** to **95.00%** (`4,848` game files + `17` capture of `5,121`). See **Section 5** for exact resolution status per item.
+> - **Authoritative Reference:** `H:\Backup\Tools\Table of Infomations` (literal extraction from Official Global Steam `PBStaticConfigure`, manifest `PackageManifest_DefaultPackage_2026-11-25-17-28-12.bytes`, bundle hash `67119e90eb02d8f49e242dbf13ac9bf4`, `BuildHashCode = 91476362`; `GameAssembly.dll` x86-64 disassembly; Official CN v1.1.12.0 `PackageManifest_DefaultPackage_2026-11-07-22-39-39.bytes`, bundle hash `e49d461782ed9bf3309d2c35662e132a`, `BuildHashCode = 44278789`).
+> - **Targets Standardized:** `H:\Backup\Tools\rozefield_git\server\` (from git HEAD `f4052c3`, Build 147 -> Build 148) and synced to live runtime `H:\Backup\Overfield Archive\Server\` (preserving live `friends.py` and `handlers.py` `label > 99` fixes). Data Sync increased from **65.13%** to **95.00%** (`4,848` game files + `17` capture of `5,121`). See **Section 5** for exact resolution status per item.
 
 ---
 
 ## 1. Grounding & Data Standardization Policy for Agents
 
-1. **Single Source of Truth:** Official client tables and disassembled `GameAssembly.dll` formulas cataloged in `H:\Backup\Table of Infomations\` define the canonical IDs, stat formulas, upgrade costs, reward pools, probabilities, and caps.
+1. **Single Source of Truth:** Official client tables and disassembled `GameAssembly.dll` formulas cataloged in `H:\Backup\Tools\Table of Infomations\` define the canonical IDs, stat formulas, upgrade costs, reward pools, probabilities, and caps.
 2. **Never Guess When Official Tables Hold the Value:** Several values currently marked as "estimates" in Rozefield (`events.py`, `world.json`, `NOT_BUILT.md`, `data_sync.json`) actually exist verbatim in `globalconfig.json`, `reward.json`, `ability.json`, `armor.json`, `inscription.json`, or `shovel.json`. Every such discrepancy is cataloged in **Section 2** below.
 3. **Clearly Separate Intentional QOL / CN-Merge Overrides from Official Values:** Where Rozefield intentionally diverges for private-server QOL (e.g., `Fashion_ColoringPlan_Count`, `HomeItemPointMax`, `Player_Friend_Count`, `permanent_banners`), the official baseline value MUST still be accurately documented in comments and `qol.json` (never misstated).
 4. **Server-Authoritative Missing Data (`[UNVERIFIED - DATA NOT FOUND]`):** Values proven absent from both Global and CN client `PBStaticConfigure` and `GameAssembly.dll` (per `Table of Infomations/MISSING_DATA_REPORT.md` — 58 unpopulated client stubs + 7 server-authoritative drop-weight/binding tags) MUST remain explicitly tagged as missing/capture-supported rather than silently fabricated.
@@ -20,7 +20,7 @@
 
 ## 2. Build Code & Pack Misalignments vs. `Table of Infomations`
 
-Every row below is a `[VERIFIED FACT]` proven directly from the cited build files and `H:\Backup\Table of Infomations`.
+Every row below is a `[VERIFIED FACT]` proven directly from the cited build files and `H:\Backup\Tools\Table of Infomations`.
 
 ### 2.1 Critical Logic, Formula, ID, & Reward Mismatches
 
@@ -62,7 +62,7 @@ Every row below is a `[VERIFIED FACT]` proven directly from the cited build file
 
 ## 3. `Server/data-merged` Table Audit vs. `Table of Infomations`
 
-`H:\Backup\Server\data-merged\` was built by `devtools/merge_cn_config.py` (keeping Global rows as-is and appending CN-only IDs, plus Rozefield overrides). The following verified differences exist against Official Global Steam (`2026-11-25`) and CN v1.1.12.0 (`2026-11-07`):
+`H:\Backup\Overfield Archive\Server\data-merged\` was built by `devtools/merge_cn_config.py` (keeping Global rows as-is and appending CN-only IDs, plus Rozefield overrides). The following verified differences exist against Official Global Steam (`2026-11-25`) and CN v1.1.12.0 (`2026-11-07`):
 
 ### 3.1 `globalconfig.json` Diffs (320 rows in `data-merged` vs. 317 Official Global / 319 CN)
 
@@ -89,20 +89,20 @@ Every row below is a `[VERIFIED FACT]` proven directly from the cited build file
 | **Merged CN-Only Rows Appended (`merge_cn_config.py`)** | `make.MakeItem`: **745** (GLB 704 / CN 736)<br>`spin.SpinItem`: **572** (GLB 542 / CN 571)<br>`riddle.Riddle`: **100** (GLB 82 / CN 100)<br>`treasurebox.TreasureBox`: **1,030** (GLB 1,014 / CN 1,030)<br>`blessingtree.BlessingTree`: **65** (GLB 38 / CN 63)<br>`blessingtree.BlessingTreeInfo`: **79** (GLB 40 / CN 77)<br>`character.CharacterStar`: **37** (includes base row `ID=1` + 36 Salvagers) | GLB counts only. | CN counts only. | Intentional union merge (`Global + CN-only IDs`). Global-only filtering uses `server/game/global_ids.json` (only covers `flag.Flag`, `activity.Activity`, `gacha.Info`, `battlepass.BattlePass` — NOT `make`, `spin`, `riddle`, `treasurebox`, `ability`, or `blessingtree`). |
 | **Shared-ID Global-vs-CN Diffs (Global Retained)** | `WeaponProperty.MinFloatValue`: `0.85` (5,137 rows)<br>Catgun `1303109..1303509` spells: `3030000/3030280`<br>Sagel `CharacterStar[202003]` `Para`: `[50000..50004]`<br>Deningha `301003` `SpellIDs`: `[3010500, 3010510]`<br>Sixi `401005` milestone 15: `5043424`<br>Zhu Yin/Millia/Ning Meng `IsShow`: `False/None`<br>`PosterProperty[10290]` tags: omitted<br>`level.json[1003]` Lv1 `NeedExp`: `100` | Matches `data-merged` (Global baseline). | `MinFloatValue = 0.9`; Catgun `3030600`; Sagel `[50330..50334, 50200]`; Deningha adds `3010505`; Sixi `5043426`; 3 Salvagers `IsShow=True`; Poster `10290` tags `[1, 25]`; `level[1003]` omitted. | Documented in `06_CN_Version_Comparison/01_CN_vs_Global_Core_Diffs.md`. Agents must choose intentionally whether to standardize on Global Steam or CN v1.1.12.0 when updating `data-merged`. |
 
-### 3.3 Live Server (`H:\Backup\Server\`) vs. Git Repo (`H:\Backup\rozefield_git\server\`) Code Drift
+### 3.3 Live Server (`H:\Backup\Overfield Archive\Server\`) vs. Git Repo (`H:\Backup\Tools\rozefield_git\server\`) Code Drift
 
-As of 2026-12-03, three server source files in `H:\Backup\Server\game\` differ from `H:\Backup\rozefield_git\server\game\`:
+As of 2026-12-03, three server source files in `H:\Backup\Overfield Archive\Server\game\` differ from `H:\Backup\Tools\rozefield_git\server\game\`:
 - `game/friends.py`: Live `Server` adds `OtherPlayerInfoReq` override returning `friendStatus` (`FRIEND`/`APPLY`/`BLACK`) + remark `alias` and guards against re-applying to existing friends (not yet committed to `rozefield_git`).
 - `game/handlers.py`: Live `Server` adds `elif scene_id == PUBLIC_SCENE and int(label) > 99: owner = ctx.server.player_by_label(label)` for imported accounts visiting gardens by channel label (not yet committed to `rozefield_git`).
 - `game/link.py`: Live `Server` omits `playit.gg` wording in docstring/log lines compared to `rozefield_git`.
 
 ---
 
-## 4. Standardized Reference Map (`H:\Backup\Table of Infomations`)
+## 4. Standardized Reference Map (`H:\Backup\Tools\Table of Infomations`)
 
 When fixing any item above, consult the exact reference file first:
 
-| Domain | Reference File in `H:\Backup\Table of Infomations\` |
+| Domain | Reference File in `H:\Backup\Tools\Table of Infomations\` |
 | :--- | :--- |
 | Disassembled Stat Formulas (`GameAssembly.dll`) & Max Stats | `00_Verified_GameAssembly_Formulas_and_Max_Stats.md` |
 | Salvager Roster, Level EXP, Level Breaks, Stars, Skills, Salvage, Gathering | `01_Salvager_Progression/01..04_*.md` & `XLSX/01_Salvager_Progression.xlsx` |
@@ -118,7 +118,7 @@ When fixing any item above, consult the exact reference file first:
 
 ## 5. Remediation Status Log (Build 148 — 2026-12-03)
 
-All code, pack, and data-sync fixes below were verified by a 16-suite automated test harness (including protobuf serialization round-trips via `ofproto.from_dict`) against both `H:\Backup\rozefield_git\server\` and live `H:\Backup\Server\` using `H:\Backup\Server\data-merged\`.
+All code, pack, and data-sync fixes below were verified by a 16-suite automated test harness (including protobuf serialization round-trips via `ofproto.from_dict`) against both `H:\Backup\Tools\rozefield_git\server\` and live `H:\Backup\Overfield Archive\Server\` using `H:\Backup\Overfield Archive\Server\data-merged\`.
 
 | Audit # | Status | Resolution & Verification |
 | :---: | :---: | :--- |

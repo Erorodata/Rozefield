@@ -53,7 +53,7 @@ Rozefield must behave exactly like the official OverField.
 
 | What | Where |
 |---|---|
-| Data standardization & audit guide (mandatory for agents) | `docs/data_management.md` (cross-checked against `H:\Backup\Table of Infomations`) |
+| Data standardization & audit guide (mandatory for agents) | `docs/data_management.md` (cross-checked against `H:\Backup\Tools\Table of Infomations`) |
 | Game tables | `server/data/*.json` |
 | Reward pools | `server/data/reward.json` (`RewardPool` -> `RewardItemPool` groups; each group pays one entry the player qualifies for) |
 | Capture sessions | PC `H:\Backup\Tools\capture_*` (`capture.pcapng`, `game_only.pcap`), `H:\Backup\Tools\captures\*.rzcap` |

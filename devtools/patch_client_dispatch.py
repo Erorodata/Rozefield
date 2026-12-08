@@ -1,8 +1,8 @@
 """Point ONE copy of the game's dispatch address at this PC (data.unity3d, InitConfigAsset), so it can never fall
 through to the official dispatch server while official is still up. Pairs with tools/patch_client_dns.py.
 
-    py tools/patch_client_dispatch.py "H:\\Backup\\OverField"            # keeps data.unity3d.orig
-    py tools/patch_client_dispatch.py "H:\\Backup\\OverField" --revert
+    py tools/patch_client_dispatch.py "H:\\Backup\\Overfield Archive\\Game"            # keeps data.unity3d.orig
+    py tools/patch_client_dispatch.py "H:\\Backup\\Overfield Archive\\Game" --revert
 """
 import os, shutil, struct, sys
 import UnityPy

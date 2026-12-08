@@ -1,4 +1,4 @@
-<#  Rozefield client switch. Default target is the game folder next to the Server folder (H:\Backup\Overfield) so the Steam install stays
+<#  Rozefield client switch. Default target is the game folder next to the Server folder (H:\Backup\Overfield Archive\Game) so the Steam install stays
     original for the official servers. Run in an *Administrator* PowerShell:
       powershell -ExecutionPolicy Bypass -File setup_client.ps1            # point the game at this PC
       powershell -ExecutionPolicy Bypass -File setup_client.ps1 -Revert    # restore the original files

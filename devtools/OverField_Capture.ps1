@@ -1,6 +1,6 @@
 # OverField archival capture script
 # Run in an ADMINISTRATOR PowerShell while the servers are still online:
-#   powershell -ExecutionPolicy Bypass -File "H:\Backup\OverField\_archive\OverField_Capture.ps1"
+#   powershell -ExecutionPolicy Bypass -File "H:\Backup\Overfield Archive\Game\_archive\OverField_Capture.ps1"
 #
 # What it does (nothing is installed, no certificates, no system settings changed):
 #   1. SHA-256 hash manifest of every client file (proves the archive is intact)
@@ -13,7 +13,7 @@
 # Close browsers/Discord/other online apps first so the capture stays clean.
 
 $ErrorActionPreference = 'Continue'
-$GameDir   = 'H:\Backup\OverField'
+$GameDir   = 'H:\Backup\Overfield Archive\Game'
 $SteamDir  = 'H:\SteamLibrary\steamapps\common\OverField'   # the copy Steam actually runs
 $Out       = Join-Path $GameDir ('_archive\capture_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
 New-Item -ItemType Directory -Force -Path $Out | Out-Null

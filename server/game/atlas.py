@@ -119,6 +119,42 @@ def file_rewards(d, page, box_id):
     return out
 
 
+def page_rewards(d, page):
+    """[(item, n)] for completing an Astral Atlas page from StoneAreaData[page].RewardTextID -> StringMoonStoneText.
+    All 8 official pages (1..5, 1001..1003) state '获得[限定券]x10' / 'Gain [Exclusive Ticket] x10' -> [(110, 10)]."""
+    area = d.row('moonstone', 'StoneAreaData', page) or {}
+    rtid = area.get('RewardTextID')
+    if not rtid:
+        return None
+    ct = (d.table('string_simplified', 'StringMoonStoneText').get(rtid) or {}).get('Text') or []
+    cdesc = ct[3] if len(ct) > 3 else ''
+    cm = _BRACKET_RE.findall(cdesc)
+    if cdesc.strip().startswith('获得') and cm:
+        cn_idx = _by_cn_name(d)
+        out = []
+        for name, n in cm:
+            hits = list(dict.fromkeys(cn_idx.get(name.strip(), [])))
+            if len(hits) != 1:
+                return None
+            out.append((hits[0], int(n.replace(',', ''))))
+        if out:
+            return out
+    et = (d.table('string_english', 'StringMoonStoneText').get(rtid) or {}).get('Text') or []
+    edesc = et[3] if len(et) > 3 else ''
+    em = _BRACKET_RE.findall(edesc)
+    if (edesc.strip().startswith('Gain') or edesc.strip().startswith('Obtained')) and em:
+        en_idx = _by_name(d)
+        out = []
+        for name, n in em:
+            hits = list(dict.fromkeys(en_idx.get(_norm(name), [])))
+            if len(hits) != 1:
+                return None
+            out.append((hits[0], int(n.replace(',', ''))))
+        if out:
+            return out
+    return None
+
+
 def rewards(d, page, box_id):
     """(pairs, source) for one box: source 'capture', 'game files' or None (nothing known)."""
     fr = file_rewards(d, page, box_id)

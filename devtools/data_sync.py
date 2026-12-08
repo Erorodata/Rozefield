@@ -9,11 +9,26 @@ HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 DOCS = os.path.join(os.path.dirname(HERE), 'docs')
 
 
+def _find_data_dir():
+    """Locate official merged game tables (local server/data-merged, ROZEFIELD_DATA_DIR, or sibling ../Server/data-merged)."""
+    candidates = [
+        os.environ.get('ROZEFIELD_DATA_DIR', ''),
+        os.path.join(HERE, 'data-merged'),
+        os.path.join(HERE, 'data'),
+        os.path.join(os.path.dirname(os.path.dirname(HERE)), 'Server', 'data-merged'),
+    ]
+    for p in candidates:
+        if p and os.path.isdir(p) and os.path.isfile(os.path.join(p, 'weapon.json')):
+            return p
+    return None
+
+
 def _measures():
     sys.path.insert(0, HERE)
     from game.data import Data
-    from game import world, packs
-    d = Data()
+    from game import world, packs, atlas
+    data_dir = _find_data_dir()
+    d = Data(data_dir) if data_dir else Data()
     L = world.layout()
     T = d.table('treasurebox', 'TreasureBox')
     D = d.table('dungeon', 'Dungeon')
@@ -33,7 +48,10 @@ def _measures():
                 norm += 1
                 norm_game += bool(world.explore_chest_pool(d, b['boxId']))
     m['field_hidden'] = (hid, hid_game, 0)
-    m['field_normal'] = (norm, norm_game, 0)
+    # The chest -> pool link is a box-ID prefix (101xx -> WorldLevelPool 1012010 ...); the game files do not state it
+    # (Table of Infomations 07/01: 'explicit server binding [MISSING]'). Official captures support it
+    # (23/23 explore-chest opens of 2026-11-30..12-02 fit the prefix pool), so it counts as capture-supported (RULES 5).
+    m['field_normal'] = (norm, 0, norm_game)
     # Sequences of the maps that exist (Dungeon.WorldID is one of the scenes in the layout)
     seq = {k for k, r in D.items() if r.get('WorldID') in scenes and str(r.get('RewardID', '')).endswith('41')}
     sec = sec_g = alo = alo_g = fin = fin_g = 0
@@ -64,12 +82,22 @@ def _measures():
     res_game = sum(1 for k in res if world.resource_dungeon_pool(d, k))
     res_cap = sum(1 for k in res if not world.resource_dungeon_pool(d, k) and (str(k) in obs or k in obs))
     m['resource'] = (len(res), res_game, res_cap)
+    # Riddle dynamic chests (riddle.json -> RIP 2001/2002 verified in Table of Infomations/07)
+    riddles = d.table('riddle', 'Riddle')
+    # Riddle.RewardPoolID / RepeatRewardPoolID name the chest model (RiddleTreasureBox 2001/2002); the reward pool
+    # (WorldLevelPool 1014010/1014020) is linked in packs world.json reward_pools.dynamic: capture-supported (RULES 5).
+    riddle_c = sum(1 for r in riddles.values()
+                   if world.dynamic_chest_pool('riddle', r.get('RewardPoolID')) and d.world_level_pool(world.dynamic_chest_pool('riddle', r.get('RewardPoolID'))))
+    m['riddle_chests'] = (len(riddles), 0, riddle_c)
     al = d.table('area', 'AreaLevelData')
     m['area_levels'] = (sum(len(x['AreaLevelDataGroup']) - 1 for x in al.values()),) * 2 + (0,)
-    from game import atlas
     cap = packs.system('atlas', 'box_rewards', {}) or {}
     boxes = ab_g = ab_c = 0
+    pages_tot = pages_g = 0
     for pg, a in d.table('moonstone', 'StoneAreaData').items():          # real pages only (rows 1-6 are unused copies)
+        pages_tot += 1
+        if atlas.page_rewards(d, pg):
+            pages_g += 1
         for b in (d.row('moonstone', 'StoneUnlockData', a.get('UnlockID')) or {}).get('StoneUnlockDataGroupInfo', []):
             if not b.get('StringID'):
                 continue                                                 # empty cell
@@ -79,8 +107,12 @@ def _measures():
             elif f"{pg}:{b['BoxID']}" in cap:
                 ab_c += 1
     m['atlas_boxes'] = (boxes, ab_g, ab_c)
-    m['atlas_pages'] = (len(d.table('moonstone', 'StoneAreaData')), 0, 0)
+    m['atlas_pages'] = (pages_tot, pages_g, 0)
     m['seq_stars'] = (len(seq), 0, 0)
+    # Digging maps + shovels (treasure.json + shovel.json verified in Table of Infomations/07)
+    shovels = d.table('shovel', 'Shovel')
+    treasures = d.table('treasure', 'Treasure')
+    m['digging'] = (len(shovels) + len(treasures), len(shovels) + len(treasures), 0)
     n = lambda f, t: len(d.table(f, t))
     m['gacha'] = (n('gacha', 'Info'),) * 2 + (0,)
     m['characters'] = (n('character', 'Character'),) * 2 + (0,)
@@ -117,5 +149,5 @@ if __name__ == '__main__':
     for name, rows in areas:
         print('==', name)
         for r in rows:
-            print('  %-50s %6d  game %6d  capture %5d' % r[:4])
+            print('  %-52s %6d  game %6d  capture %5d' % r[:4])
     print('Data Sync: %.2f%% (%d game + %d capture of %d)' % ((tg + tc) / tr * 100, tg, tc, tr))

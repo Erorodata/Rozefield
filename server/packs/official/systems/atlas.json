@@ -72,11 +72,18 @@
     1001001,
     1
    ]
+  ],
+  "3:31": [
+   [
+    100001005,
+    1
+   ]
   ]
  },
  "_sources": {
   "1:31": "Prologue tutorial: 'Unlock [Double jump] via [Astral Atlas]' (quest 100032 needs item 101000000) activates page 1 box 31; official accounts activate 31 first",
   "1:5 1:24 1:34 1:38": "official capture 2026-11-26 20:42 (AbilityBadgePageBoxActiveRsp)",
-  "1:28 1:29 1:35 1:39 1:40 2:1 2:4": "official captures 2026-11-27 18:30 / 19:56 / 23:11 (AbilityBadgePageBoxActiveRsp)"
+  "1:28 1:29 1:35 1:39 1:40 2:1 2:4": "official captures 2026-11-27 18:30 / 19:56 / 23:11 (AbilityBadgePageBoxActiveRsp)",
+  "3:31": "official capture 2026-11-30 11:40 (capture_20261130_114053, AbilityBadgePageBoxActiveRsp page 3 box 31)"
  }
 }

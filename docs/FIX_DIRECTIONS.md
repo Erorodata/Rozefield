@@ -2,7 +2,7 @@
 
 This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 148**, so future maintainers and development sessions have clear context on *why* each change was made and what to inspect next.
 
-> **Mandatory Data & Engine Guides:** Read [`docs/data_management.md`](data_management.md) before modifying any IDs, rewards, stat formulas, drop pools, or config tables, and [`docs/HIKARI_SPLINE_ROADS.md`](HIKARI_SPLINE_ROADS.md) for the Hikari Engine spline road, intersection merge, railing alignment, and plaza floor-depth standards.
+> **Mandatory Data & Engine Guides:** Read [`docs/data_management.md`](data_management.md) before modifying any IDs, rewards, stat formulas, drop pools, or config tables. Hikari Engine (map / content editor) notes live in the separate HikariEngine repository, not here.
 
 ---
 
@@ -60,7 +60,10 @@ This document explains the architectural direction, reasoning, and technical cho
 
 ---
 
-## 4. Client Binary Plugin Direction (Track A — BepInEx 6 IL2CPP)
+## 4. Client Binary Plugin Direction (Track A — BepInEx 6 IL2CPP) — superseded
+
+> **Superseded (Build 149):** BepInEx was removed from the Rozefield game folder (kept only in the separate Hikari Engine editor client). Kept below as history; do not follow it for Rozefield.
+
 - **Why needed:** Some mechanics are enforced strictly inside `GameAssembly.dll` (Unity `2021.3.45f2c1` IL2CPP x64), such as:
   1. Preventing `Friendship's Weight` (`4645001`, `NewFashionType = 6`, `IsCanSit = 1`) from being used together with a Vehicle (`VehicleSystem` / `IsInVehicle` / `ReqSceneSitVehicle`).
   2. Adding a true dedicated `NewWeaponType` slot for the Umbrella Tool without borrowing the Shovel slot.
@@ -131,7 +134,7 @@ Current progress: **`91.67%` overall** (`178/178` seen C2S requests = `100%`). R
 | **English UI after CN patch (`#19`) / Multiplayer (`#20`) / Online 2nd PC (`#21`)** | Partial | Verify English string coverage and 2-PC LAN/online join via `setup_client.ps1` |
 
 ### Hard Constraints for Future Sessions
-- **Pure vanilla public repo:** Keep `Rozefield` (`H:\Backup\Server` + `H:\Backup\Overfield`) strictly pure vanilla preservation. **Overfield Builder** lives in its own separate repository (**https://github.com/Erorodata/HikariEngine**, local workspace `H:\Backup\Tools\Builder`) and must never be mixed into `Rozefield`.
+- **Pure vanilla public repo:** Keep `Rozefield` (`H:\Backup\Overfield Archive\Server` + `H:\Backup\Overfield Archive\Game`) strictly pure vanilla preservation. **Overfield Builder** lives in its own separate repository (**https://github.com/Erorodata/HikariEngine**, local workspace `H:\Backup\Tools\Builder`) and must never be mixed into `Rozefield`.
 - **Always run `devtools/progress.py` before every push** so `docs/progress.png`, `docs/progress.svg`, `docs/PROGRESS.md`, and `README.md` stay in sync.
 - **Never combine unrelated items in `Overfield Backup.exe`** and always preserve the strict `0 = no tick` rule.
 

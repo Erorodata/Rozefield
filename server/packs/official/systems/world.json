@@ -1297,6 +1297,15 @@
       "chance": 0.5,
       "id": 1120,
       "n": 5
+    },
+    "explore_group_chance": {
+      "armor_first": 0.68,
+      "armor_more": 0.1,
+      "weapon": 0.3,
+      "material_first": 0.65,
+      "material_more": 0.25,
+      "material_max": 2,
+      "_source": "capture-supported (not in game files): fitted on 117 official normal field chest opens (Build 148). Gold / Energy groups always pay."
     }
   },
   "field_kill_drops": {
@@ -1513,6 +1522,21 @@
       "153001": 1653101,
       "153002": 1653102
     },
-    "_field_hidden": "School chests 153001/153002 have no 1653001/1653002 pool; the game files hold 1653101 (Happy Cheers) and 1653102 (Summer Secret set), matched by chest number. Not captured, no guide found: confirm with a capture."
+    "_field_hidden": "School chests 153001/153002 have no 1653001/1653002 pool; the game files hold 1653101 (Happy Cheers) and 1653102 (Summer Secret set), matched by chest number. Not captured, no guide found: confirm with a capture.",
+    "dynamic": {
+      "riddle:2001": 1014010,
+      "riddle:2002": 1014020,
+      "challenge:2001": 1015010,
+      "challenge:2002": 1015020,
+      "encounter": 1016010
+    },
+    "_dynamic": "Chests that appear after a riddle, a challenge or a field battle. The box id the server sends is the chest model (RiddleTreasureBox 2001 = first clear, 2002 = repeat; EncounterTreasureBox 300000), not a reward pool (Riddle.RewardPoolID 2001 is that model id; RewardItemPool 2001 = 10 Large Energy Drinks was never paid). Game files reward.json WorldLevelPool: 1014010/1015010 = 175 EXP + 10 Starstones, 1014020/1015020 = Gold by level bracket, 1016010..1016016 = 2 weapon groups + Gold + meat/veg. Official captures: riddle 2001 and challenge 2001 paid 175 EXP + 10 Starstones (1/1 each, 2026-11-30); field battle chests paid 40 Gold + 1-2 weapons (6/6). Riddle vs challenge family (1014 vs 1015) is not stated in the game files; both families hold the same rewards. Repeat chests (2002) never captured.",
+    "dynamic_group_chance": {
+      "encounter": {
+        "1010102": 0.33,
+        "1000081": 0.0,
+        "_source": "capture-supported (not in game files): 6 official field battle chests 2026-11-30..12-02: 2nd weapon group 2/6, meat/veg group 0/6; Gold and 1st weapon 6/6"
+      }
+    }
   }
 }

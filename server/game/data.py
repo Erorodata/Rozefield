@@ -126,12 +126,28 @@ class Data:
             ]
             if not cands:
                 continue
-            it = cands[0] if len(cands) == 1 else rng.choice(cands)
+            it = pick_entry(cands, rng)
             lo = it.get('ItemMinCount', 1)
             n = rng.randint(lo, max(lo, it.get('ItemMaxCount', lo)))
             if n > 0:
                 out.append((it['ItemID'], n))
         return out
+
+
+
+def pick_entry(ents, rng=None):
+    """One entry from the qualifying rows of a RewardItemPool group.
+    Level-bracket groups (every row is the same item, e.g. Gold 1000001 / 1000002: 10 / 20 / 30 / 40 for Lv 1-10 /
+    11-15 / 16-20 / 21-100, plus rows of 50..90 for Lv 1-100) pay the row with the narrowest level range: official
+    captures 2026-11-30..12-02 paid the bracket amount 29/29 times (40 Gold at Lv 21+), never 50..90.
+    Other groups (gear, materials) pick one qualifying row at random."""
+    import random
+    rng = rng or random
+    if len(ents) > 1 and len({e.get('ItemID') for e in ents}) == 1:
+        width = lambda e: e.get('MaxLevelLimit', 999) - e.get('MinLevelLimit', 1)
+        w = min(width(e) for e in ents)
+        ents = [e for e in ents if width(e) == w]
+    return ents[0] if len(ents) == 1 else rng.choice(ents)
 
 
 _GLOBAL = None

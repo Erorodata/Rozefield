@@ -1,7 +1,7 @@
 # OverField — Preservation Archive
 
 
-Archived 2026-11-23 (shutdown period). Source: `H:\Backup\OverField` (a copy of the Steam install at `H:\SteamLibrary\steamapps\common\OverField`).
+Archived 2026-11-23 (shutdown period). Source: `H:\Backup\Overfield Archive\Game` (a copy of the Steam install at `H:\SteamLibrary\steamapps\common\OverField`).
 
 ## 1. Client build
 

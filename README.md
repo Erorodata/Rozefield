@@ -3,13 +3,13 @@
 | | Progress | |
 |---|---|---:|
 | **Playability** (every function works; data may not be accurate yet) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` | **88.45%** |
-| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` | **68.60%** |
+| **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱` | **95.13%** |
 
-At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md) · Data standardization & audit guide (mandatory for agents): [docs/data_management.md](docs/data_management.md).
+At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md) · Data standardization & audit guide: [docs/data_management.md](docs/data_management.md).
 
 ### Playability
 
-| Area | Before (2026-11-26) | Now (2026-12-02) | Done / Total |
+| Area | Before (2026-11-26) | Now (2026-12-08) | Done / Total |
 |---|---:|---:|---:|
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **81.8% (-9.9%)** | 7 / 11 |
@@ -21,10 +21,10 @@ At 100% Playability the project is usable; drop rates, stats and rewards reach t
 
 | Data | Required | Game files | Capture only | Missing | Synced |
 |---|---:|---:|---:|---:|---:|
-| **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
-| **Rewards** | 594 | 316 | 17 | 261 | **56.1% (+18.7%)** |
-| **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
-| **Overall** | **5,121** | **3,478** | **35** | **1,608** | **68.60% (+3.47%)** |
+| **Chests** | 2,337 | 677 | 1,620 | 40 | **98.3% (+73.1%)** |
+| **Rewards** | 617 | 362 | 18 | 237 | **61.6% (+24.2%)** |
+| **Stats & rates** | 2,730 | 2,730 | 0 | 0 | **100.0%** |
+| **Overall** | **5,684** | **3,769** | **1,638** | **277** | **95.13% (+30.00%)** |
 
 Per data type: [docs/PROGRESS.md](docs/PROGRESS.md#data-sync).
 
@@ -229,7 +229,7 @@ OverField preservation: run the game on your own server after the official one c
 
 ![Rozefield progress chart](docs/progress.png)
 
-_Updated 2026-12-02 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
+_Updated 2026-12-08 by `py devtools/progress.py` from [docs/checklist.json](docs/checklist.json)._
 
 ## About
 

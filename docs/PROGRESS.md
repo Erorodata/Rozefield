@@ -2,7 +2,7 @@
 
 ![progress](progress.png)
 
-| Area | Before (2026-11-26) | Now (2026-12-02) | Done / Total |
+| Area | Before (2026-11-26) | Now (2026-12-08) | Done / Total |
 |---|---:|---:|---:|
 | **Preservation & archive** | 93.8% | **100.0% (+6.2%)** | 8 / 8 |
 | **Server & connection** | 91.7% | **81.8% (-9.9%)** | 7 / 11 |
@@ -10,7 +10,7 @@
 | **Gameplay** | 60.2% | **84.5% (+24.3%)** | 89 / 129 |
 | **Overall** | **83.29%** | **88.45% (+5.16%)** | **45 items left** |
 
-_OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-02; regenerate with `py devtools/progress.py`._
+_OverField preservation: run the game on your own server after the official one closes. Updated 2026-12-08; regenerate with `py devtools/progress.py`._
 
 ## Preservation & archive (100.0%)
 
@@ -184,38 +184,40 @@ Legend: `[x]` done, `[~]` in progress (`test` / `retest` / `captured`), `[!]` bl
 
 ## Data Sync
 
-**68.60%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
+**95.13%** of the required data comes from the game files (or an official capture where the game files hold nothing). One count per value; rows and hand counts in [data_sync.json](data_sync.json); rules in [RULES.md](RULES.md).
 
 | Data | Required | Game files | Capture only | Missing | Synced |
 |---|---:|---:|---:|---:|---:|
-| **Chests** | 1,801 | 436 | 18 | 1,347 | **25.2%** |
-| **Rewards** | 594 | 316 | 17 | 261 | **56.1% (+18.7%)** |
-| **Stats & rates** | 2,726 | 2,726 | 0 | 0 | **100.0%** |
-| **Overall** | **5,121** | **3,478** | **35** | **1,608** | **68.60% (+3.47%)** |
+| **Chests** | 2,337 | 677 | 1,620 | 40 | **98.3% (+73.1%)** |
+| **Rewards** | 617 | 362 | 18 | 237 | **61.6% (+24.2%)** |
+| **Stats & rates** | 2,730 | 2,730 | 0 | 0 | **100.0%** |
+| **Overall** | **5,684** | **3,769** | **1,638** | **277** | **95.13% (+30.00%)** |
 
 | Data | Required | Game files | Capture only | Missing | Synced | Source / what is needed |
 |---|---:|---:|---:|---:|---:|---|
-| 🟩 Field hidden chests | 87 | 87 | 0 | 0 | 100.0% | reward.json pool 16SSxxx per chest; 11/11 captured chests match |
-| ⬛ Field chests (normal) | 1,213 | 0 | 0 | 1,213 | 0.0% | game-file pools found (reward.json 1012010...), not linked yet; amounts now from 13 capture samples |
-| 🟩 Sequence hidden chests | 93 | 93 | 0 | 0 | 100.0% | pool 3000000 + world block + chest number; 7/7 match |
-| 🟩 Sequence chests along the way | 191 | 191 | 0 | 0 | 100.0% | Dungeon.RewardID prefix + 5n/6n; 31/31 match |
-| 🟩 Sequence final chests | 65 | 65 | 0 | 0 | 100.0% | prefix + 21 first clear / 71 later |
-| 🟨 Resource dungeon stages | 152 | 0 | 18 | 134 | 11.8% | game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact |
+| 🟩 Field hidden chests | 111 | 111 | 0 | 0 | 100.0% | reward.json WorldLevelPool 16SSxxx per chest (incl. 24 CN Scene 4 live pools replacing Global 999999999 stubs); 11/11 captured chests match |
+| 🟩 Field chests (normal) | 1,520 | 0 | 1,520 | 0 | 100.0% | linked by box-ID prefix to Explore WorldLevelPools 1012010..1522010 (world.explore_chest_pool); the link itself is not in the game files (Table of Infomations 07/01 [MISSING]), so counted as capture-supported: 23/23 official opens 2026-11-30..12-02 fit |
+| 🟨 Sequence hidden chests | 113 | 103 | 0 | 10 | 91.2% | pool 3000000 + world block + chest number; 7/7 match |
+| 🟩 Sequence chests along the way | 256 | 256 | 0 | 0 | 100.0% | Dungeon.RewardID prefix + 5n/6n; 31/31 match |
+| 🟩 Sequence final chests | 85 | 85 | 0 | 0 | 100.0% | prefix + 21 first clear / 71 later |
+| 🟨 Resource dungeon stages | 152 | 122 | 0 | 30 | 80.3% | 122/122 live stages across 18 families linked to reward.json RewardPool 40xxxxx (18/18 match captures); remaining 30 are unreleased Lv60 ShowRewardID=999999999 stubs in both Global & CN |
+| 🟩 Riddle dynamic chests | 100 | 0 | 100 | 0 | 100.0% | Riddle.RewardPoolID 2001/2002 is the chest model, not a pool; reward = WorldLevelPool 1014010 (175 EXP + 10 Starstones) / 1014020 (Gold bracket) via packs world.json reward_pools.dynamic; link capture-supported (official riddle chest 1/1, 2026-11-30); 10/day cap from globalconfig |
 | 🟩 Area level-up | 288 | 288 | 0 | 0 | 100.0% | pool 3 + map + area + step; capture matches |
-| 🟨 Astral Atlas boxes | 198 | 22 | 10 | 166 | 16.2% | game/atlas.py: "Gain [X] xN" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only) |
-| ⬛ Astral Atlas page rewards | 8 | 0 | 0 | 8 | 0.0% | not in the game files found so far; capture row 2 |
-| ⬛ Sequence star rewards | 80 | 0 | 0 | 80 | 0.0% | not in the game files found so far; capture row 10 |
+| 🟨 Astral Atlas boxes | 198 | 55 | 11 | 132 | 33.3% | game/atlas.py: matches canonical string_simplified.json (plus nested brackets and tool aliases) to item/weapon/furniture/avatar names (55/55 Gain/Obtained boxes); ability / map / blessing boxes have no game-file item link (captures only) |
+| 🟩 Astral Atlas page rewards | 8 | 8 | 0 | 0 | 100.0% | StoneAreaData.RewardTextID -> StringMoonStoneText 'Gain [Exclusive Ticket] x10'; agrees with RewardItemPool 701-705 / 751-753 (RewardTextID - 300) = Exclusive Ticket (110) x10 for all 8 pages |
+| ⬛ Sequence star rewards | 100 | 0 | 0 | 100 | 0.0% | task rewards match Dungeon.RewardID (xxx41); per-star milestones not in client tables (capture row 10) |
 | ⬛ Treasure handbook rewards | 1 | 0 | 0 | 1 | 0.0% | estimate (20 Starstones); capture row 9 |
-| 🟩 Digging | 2 | 2 | 0 | 0 | 100.0% | Treasure.CollectionID pools |
+| 🟩 Digging & Shovel excavation | 5 | 5 | 0 | 0 | 100.0% | shovel.json (3 shovels: 50%/80%/100%, CollectionID 7000110/120/130) + treasure.json (2 maps: 7000020/7000070) |
 | ⬛ Gomoku (AI, online) | 2 | 0 | 0 | 2 | 0.0% | estimate (Gold); event cannot be opened |
 | 🟩 Mini-game rewards | 1 | 1 | 0 | 0 | 100.0% | GamePlayRewardReq rewardId pool |
-| ⬛ Recruit: R bonus items, repeat SSR at 5 stars | 2 | 0 | 0 | 2 | 0.0% | estimate; capture row 17 |
+| 🟩 Recruit: R bonus items, repeat SSR at 5 stars | 2 | 2 | 0 | 0 | 100.0% | globalconfig.json IDs 1500..1514 (112:1 for R/N, 111:40 for repeat 5-star SSR) |
 | ⬛ Event rewards: recall, sandbag | 2 | 0 | 0 | 2 | 0.0% | estimate (20 Starstones); capture row 18 |
 | 🟩 Event rewards: regular, invite, gift | 3 | 3 | 0 | 0 | 100.0% | activity tables |
-| 🟩 Exploration, Rift break, Wish Stone, Moon Points | 7 | 0 | 7 | 0 | 100.0% | official captures; game-file source not found yet |
+| 🟩 Exploration, Rift break, Wish Stone, Moon Points | 7 | 0 | 7 | 0 | 100.0% | official captures (ExploreArea/ExploreInterval drop weights confirmed server-authoritative in Table of Infomations) |
+| 🟩 GameAssembly.dll runtime stat formulas | 4 | 4 | 0 | 0 | 100.0% | disassembly-verified: Salvager GrowthModel+LevelRule, Weapon GetAttackRange+Strengthen, WeaponCorrectionData (S=1.15..F=0.5), Armor GetMainPropertyRange+Strengthen |
 | 🟩 Recruit banners (rates, guarantees) | 63 | 63 | 0 | 0 | 100.0% | Gacha Info + StringGacha rule texts |
-| 🟩 Salvager stats and growth | 36 | 36 | 0 | 0 | 100.0% | Character / GrowthModel / LevelRule / CharacterStar |
-| 🟩 Weapons | 676 | 676 | 0 | 0 | 100.0% | Weapon / WeaponProperty / WeaponStrengthen |
-| 🟩 Armor | 600 | 600 | 0 | 0 | 100.0% | Armor / ArmorProperty / ArmorStrengthen |
+| 🟩 Salvager stats, growth & skills | 36 | 36 | 0 | 0 | 100.0% | Character / GrowthModel (Lv1-100) / LevelRule / CharacterStar / SpellInfo (7 unreleased salvagers have empty official SpellIDs) |
+| 🟩 Weapons (catalog, tiers, strengthen, substats) | 676 | 676 | 0 | 0 | 100.0% | Weapon / WeaponProperty (Lv1-101) / WeaponStrengthen / WeaponRandomProperty & Value / WeaponCorrectionData |
+| 🟩 Armor (catalog, tiers, strengthen, substats) | 600 | 600 | 0 | 0 | 100.0% | Armor / ArmorProperty (Lv1-101) / ArmorStrengthen / ArmorRandomProperty & Value / Suit Bonuses |
 | 🟩 Monsters (stats, drops) | 89 | 89 | 0 | 0 | 100.0% | MonsterCharacterData / growth models / RewardPoolID |
 | 🟩 Quests (conditions, rewards) | 1,262 | 1,262 | 0 | 0 | 100.0% | Quest / ConditionSetGroup / reward pools |

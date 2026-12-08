@@ -1,4 +1,4 @@
-"""Build the Rozefield client resource patch (H:\\Backup\\Server\\patch\\).
+"""Build the Rozefield client resource patch (H:\\Backup\\Overfield Archive\\Server\\patch\\).
 
 Applies Rozefield's client-side resource tweaks to copies of the two patched bundles
 (never touching Steam or Bilibili installs) and regenerates the YooAsset manifest:
@@ -682,6 +682,6 @@ def build_patch(patch_dir, new_version='2026-11-28-07-45-00-rz-park'):
 
 
 if __name__ == '__main__':
-    pdir = sys.argv[1] if len(sys.argv) > 1 else r'H:\Backup\Server\patch'
+    pdir = sys.argv[1] if len(sys.argv) > 1 else r'H:\Backup\Overfield Archive\Server\patch'
     ver = sys.argv[2] if len(sys.argv) > 2 else '2026-11-28-07-45-00-rz-park'
     build_patch(pdir, ver)

@@ -4,9 +4,9 @@ The client resolves its dispatch domain through a hard-coded HTTPDNS server (8.1
 servers are up, that answer sends the game to official even with Config.txt pointing here. This swaps the HTTPDNS
 address for 127.0.0.1, so the Rozefield server (HTTPDNS on port 80) answers instead.
 
-    python tools/patch_client_dns.py "H:\\Backup\\OverField"            # patch (keeps global-metadata.dat.orig)
-    python tools/patch_client_dns.py "H:\\Backup\\OverField" 192.168.1.5   # server on another PC (12 characters at most)
-    python tools/patch_client_dns.py "H:\\Backup\\OverField" --revert
+    python tools/patch_client_dns.py "H:\\Backup\\Overfield Archive\\Game"            # patch (keeps global-metadata.dat.orig)
+    python tools/patch_client_dns.py "H:\\Backup\\Overfield Archive\\Game" 192.168.1.5   # server on another PC (12 characters at most)
+    python tools/patch_client_dns.py "H:\\Backup\\Overfield Archive\\Game" --revert
 
 The address must fit in the original 12 characters. For a longer one use a short name, e.g. "rozefield",
 and add a line "<server ip> rozefield" to that PC's hosts file.

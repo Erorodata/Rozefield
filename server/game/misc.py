@@ -382,7 +382,8 @@ def register(H, pack):
         if need and len(e.get('activeBoxIds', [])) < need:
             return ctx.reply({'status': FAIL})
         e['isReward'] = True
-        got, changed = give(ctx, [(STARSTONE, 50)])   # estimate (official page reward not in client tables)
+        pay = A.page_rewards(ctx.d, page) or []
+        got, changed = give(ctx, pay) if pay else ([], [])
         ctx.reply({'status': OK, 'page': page, 'items': got})
         pack(ctx, changed)
     H['AbilityBadgePageRewardReq'] = badge_page_reward

@@ -19,6 +19,7 @@ import random
 import time
 
 from game import quests as Q
+from game.data import pick_entry
 
 OK, FAIL = 'StatusCode_OK', 'StatusCode_FAIL'
 VITALITY, GOLD, MOON, STARSTONE = 10, 101, 124, 102
@@ -101,7 +102,7 @@ def roll_pool(p, pool_id, world_level=None, gold_mult=1.0, drop_mult=1.0, epic_b
             weights = [epic_mult if _item_quality(d, x['ItemID']) >= 3 else 1.0 for x in ents]
             e = random.choices(ents, weights=weights)[0]
         else:
-            e = random.choice(ents)
+            e = pick_entry(ents)
         if is_armor_pool and pity_cap > 0:
             misc = p.s.setdefault('misc', {})
             misc['chest_armor_pity'] = 0 if _item_quality(d, e['ItemID']) >= 3 else misc.get('chest_armor_pity', 0) + 1
@@ -137,9 +138,9 @@ def _merge_stackables(d, pairs):
 
 def roll_explore_chest(p, pool_id, world_level=0, gold_mult=1.0, drop_mult=1.0, epic_bonus_pct=0):
     """Official respawning explore chest roll (1012010..1522010, ShowType=0 ground drop):
-    Each RewardPoolGroup has a server-side drop probability (verified across 117 official field captures:
-    2..5 distinct items, 0 with >=6 items, 0 duplicate itemIds; Gold 100%, Armor ~72%, Weapon ~30%,
-    1-2 distinct Fabrics ~80%). Keeps <=5 distinct items so ShowType=0 drop orbs always spawn & collect."""
+    Each RewardPoolGroup pays with a server-side chance that is NOT in the game files; the chances are
+    capture-supported (117 official field chest opens, Build 148) and live in packs world.json
+    field_chests.explore_group_chance. Keeps <=5 distinct items (official ShowType=0 maximum)."""
     d = p.d
     rp = d.row('reward', 'RewardPool', pool_id)
     if not rp:
@@ -149,6 +150,7 @@ def roll_explore_chest(p, pool_id, world_level=0, gold_mult=1.0, drop_mult=1.0, 
     lvl = p.s.get('level', 1)
     epic_mult = 1.0 + max(0, float(epic_bonus_pct or 0)) / 100.0
     pity_cap = d.config_int('Treasure_Armor_Rarity', 10)
+    gc = (_packs.system('world', 'field_chests', {}) or {}).get('explore_group_chance') or {}
     out = []
     seen_stack = set()
     armor_seen = 0
@@ -167,14 +169,14 @@ def roll_explore_chest(p, pool_id, world_level=0, gold_mult=1.0, drop_mult=1.0, 
             continue   # official 117 field captures: 0 ExpBook drops in respawning explore chests
         if first_tag == 'EBagItemTag_Armor':
             armor_seen += 1
-            if random.random() >= (0.68 if armor_seen == 1 else 0.10):
+            if random.random() >= (gc.get('armor_first', 0.68) if armor_seen == 1 else gc.get('armor_more', 0.10)):
                 continue
         elif first_tag == 'EBagItemTag_Weapon':
-            if random.random() >= 0.30:
+            if random.random() >= gc.get('weapon', 0.30):
                 continue
         elif first_tag == 'EBagItemTag_Material':
             fabric_seen += 1
-            if fabric_seen > 2 or random.random() >= (0.65 if fabric_seen == 1 else 0.25):
+            if fabric_seen > gc.get('material_max', 2) or random.random() >= (gc.get('material_first', 0.65) if fabric_seen == 1 else gc.get('material_more', 0.25)):
                 continue
         is_armor_pool = len(ents) > 1 and first_tag == 'EBagItemTag_Armor'
         if len(ents) == 1:
@@ -189,7 +191,7 @@ def roll_explore_chest(p, pool_id, world_level=0, gold_mult=1.0, drop_mult=1.0, 
             fresh = [x for x in ents if x['ItemID'] not in seen_stack]
             e = random.choice(fresh) if fresh else random.choice(ents)
         else:
-            e = random.choice(ents)
+            e = pick_entry(ents)
         if is_armor_pool and pity_cap > 0:
             misc = p.s.setdefault('misc', {})
             misc['chest_armor_pity'] = 0 if _item_quality(d, e['ItemID']) >= 3 else misc.get('chest_armor_pity', 0) + 1
@@ -242,6 +244,15 @@ def resource_dungeon_pool(d, did):
         return 0
     pid = fam_pre * 100 + (int(did) % 100)
     return pid if d.row('reward', 'RewardPool', pid) else 0
+
+
+def dynamic_chest_pool(kind, box_id):
+    """Reward pool of a chest that appears after a riddle, a challenge or a field battle (encounter / flag).
+    The box id is the chest model (RiddleTreasureBox 2001 first clear / 2002 repeat, EncounterTreasureBox 300000),
+    not a reward pool. Pools: packs world.json reward_pools.dynamic (game files reward.json WorldLevelPool
+    1014010/1014020, 1015010/1015020, 1016010; contents match the official captures)."""
+    dyn = _pools_cfg().get('dynamic') or {}
+    return int(dyn.get('%s:%s' % (kind, int(box_id or 0))) or dyn.get(kind) or 0)
 
 
 def field_hidden_pool(d, box_id):
@@ -653,6 +664,7 @@ def register(H, pack, scene_player):
                 return ctx.reply({'status': FAIL})
             box_id, kind = dyn if isinstance(dyn, tuple) else (dyn, 'encounter')
             wl = p.s.get('world_level', 0)
+            pid = dynamic_chest_pool(kind, box_id)
             if kind == 'riddle':
                 # Official riddle.json -> RIP 2001/2002 = Large Energy Drink (192) x10;
                 # globalconfig ID 1000 RiddleTreasureLimitCountEveryDay = 10, ID 1001 overflow pool = 3 (missing in client).
@@ -663,7 +675,7 @@ def register(H, pack, scene_player):
                 cap = p.d.config_int('RiddleTreasureLimitCountEveryDay', 10)
                 if rd['n'] < cap:
                     rd['n'] += 1
-                    loot = roll_pool(p, box_id)
+                    loot = roll_pool(p, pid) if pid else []
                 else:
                     over_pid = p.d.config_int('RiddleTreasureLimitRewardPoolID', 3)
                     loot = roll_pool(p, over_pid)
@@ -671,9 +683,14 @@ def register(H, pack, scene_player):
                         log.warning('riddle daily limit (%d) reached; overflow pool %s missing in reward.json', cap, over_pid)
                 p.dirty = True
                 items, changed = give(ctx, loot)
-            else:
-                gmult = world_level_cfg(wl).get('gold_mult', 1.0)
-                items, changed = give(ctx, [(GOLD, max(1, int(round(random.randint(60, 120) * gmult))))] + roll_gear(p.d, random.randint(2, 3), wl))
+            else:   # challenge / encounter / flag battle chest: official WorldLevelPool (packs world.json reward_pools.dynamic)
+                chance = (_pools_cfg().get('dynamic_group_chance') or {}).get(kind) or {}
+                skip = {int(g) for g, c in chance.items() if not g.startswith('_') and random.random() >= float(c)}
+                loot = [(i, n) for i, n in p.d.reward_items(pid, level=p.s.get('level', 1), world_level=wl, skip_groups=skip,
+                                                            owned=p.owned)] if pid else []
+                if not loot:
+                    log.warning('dynamic chest %s (%s): no reward pool', box_id, kind)
+                items, changed = give(ctx, loot)
             if random.random() < 0.5:     # field chest Moon Points (official id 1120)
                 _moon(ctx, 1120, 5)
             ctx.reply({'status': OK, 'items': items})

@@ -1,4 +1,6 @@
-# Official capture checklist (until 8 Feb 2027)
+# Official capture checklist (closed 2026-12-08)
+
+> **The official servers closed without notice on 2026-12-08.** No new captures can be made. Rows still "Needed" can only be filled from the game files (client tables / client code) or stay unknown (RULES 8). The last captures are listed at the bottom.
 
 Some Rozefield values are estimates because no official answer was ever recorded. Each row is one thing to do on the
 **official** game while `OverField_Capture.ps1` records (it asks for administrator rights itself; without them the
@@ -9,7 +11,7 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 
 | # | On official, do | Records | Replaces (Rozefield) | Status |
 |---|---|---|---|---|
-| 1 | Astral Atlas: activate boxes not active yet | `AbilityBadgePageBoxActiveReq/Rsp` | What each box gives (estimate: Gold) | Partly: page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40 & page 2 boxes 1, 4 known (2026-11-26 & 11-27) |
+| 1 | Astral Atlas: activate boxes not active yet | `AbilityBadgePageBoxActiveReq/Rsp` | What each box gives (estimate: Gold) | Partly: page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40, page 2 boxes 1, 4 & page 3 box 31 known (2026-11-26, 11-27, 11-30) |
 | 2 | Astral Atlas: claim a page reward | `AbilityBadgePageRewardReq` | Page reward | Needed |
 | 3 | Astral Atlas: claim an Atlas achievement reward | `AbilityBadgeAchieveRewardReq` | Achievement reward | **Captured**: 1 moonstone of that map per achievement |
 | 4 | Level up one field area | `AreaLevelUpReq` | Area level-up reward | **Captured** (`1000 Gold + 300 EXP + 10 StarStone`, 2026-11-29) |
@@ -25,7 +27,7 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 | 14 | Gomoku vs AI: a win and a loss | `GomokuSinglePlayerRewardReq` | Gomoku AI reward | Needed |
 | 15 | Online Gomoku: one game (needs a second player) | online result | Online Gomoku reward | Needed |
 | 16 | Any mini-game reward screen | `GamePlayRewardReq` | Mini-game reward | Needed |
-| 17 | Recruit: get an R and an SSR result | `GachaRsp` extras | Bonus items per result | Partly: SR and SSR captured (new and repeat, including repeat SSR imprint `111 x20 + 107 x500`); R not seen |
+| 17 | Recruit: get an R and an SSR result | `GachaRsp` extras | Bonus items per result | Partly: SR and SSR captured (new and repeat); 270 more results on 2026-12-04 all match `gacha_extras()` (270/270); R never seen, so the R Skin Coupon count (`107 x10`) stays unconfirmed |
 | 18 | Claim every open event reward (gift, invite, recall, regular, quest, sandbag) | `Activity*RewardReq/Rsp` | Event reward amounts | Partly: 7-day quests & regular event (`4008`) captured (table-driven); recall / sandbag needed |
 | 19 | Event: hit the sandbag; Koi: use an item; upload a wish text | `ActivitySandbagHitReq`, `ActivityKoiUseItemReq`, `ActivityUploadWishTxtReq` | These are only acknowledged now | Needed |
 | 20 | Wishing tree: one wish; Moon Points → Wish Stones once | wishing tree answers | Wish Stone income | Needed |
@@ -61,5 +63,8 @@ Status: **Captured** = the official answer is recorded · **Partly** = some of i
 | capture_20261129_183618 (`Overfield Capture.exe v1.2`) | 2,127 | `IntervalRewardReq` (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103`) |
 | capture_20261129_185325 (`Overfield Capture.exe v1.2`, 2h) | 51,043 | `0` unhandled C2S (`178/178` = 100%); official `dungeon_starts.json` & `dungeon_boxes.json` for `31104` & `31108`, `ChangeHeadReq`, `ChangePhoneBackgroundReq`, `DungeonTaskFinishRewardReq`, `OperateMailsReq` |
 | capture_20261129_214912 (`Overfield Capture.exe v1.2`) | read | Official Dye Menu `OutfitColorantSelectRsp` (`401` → `pictureId: 1\|2` + 64 floats `-0.9..0.99`; `402`/`403` → `StatusCode_OK` only) |
+| capture_20261130_114053 (`Overfield Capture.exe v1.2`) | 44,144 | 40 field chest opens (every static chest that maps to a layout box fits its pool), Atlas page 3 box 31 (`100001005`), Atlas achievement `50301100` (1 moonstone `303`), regular event reward `80400801`, sign-in day 4, Battle Pass quest/level rewards, 52 monster kills, coins, supply boxes |
+| capture_20261202_120728 / 135317 / 150738 | 37,219 | 34 field chest opens, `AreaLevelUpRsp` area 1005 Lv 2 (`1000 Gold + 300 EXP + 10 Starstone`, same as area 2008), Treasure handbook info, event data notices, `PlayerOfflineReq` |
+| capture_20261204_004324 (last capture before the closure) | 20,862 | 27 ten-pulls (270 results, extras match the game files 270/270), 22 fishing casts (`FishingRsp` events, `FishingResultNotice`), co-op actions |
 
 When a capture is done, say which rows it covers. Use **`Overfield Capture.exe` v1.2** (standalone EXE on GitHub Releases `capture-v1.2`) for clean `rzcap/2` captures.
