@@ -73,7 +73,9 @@ def _announce(ctx, text, room=None, self_only=False):
     ctx.server.broadcast(ctx, 'ChatMsgNotice', note, include_self=True)
 
 
-def _topup_dice(ctx, pack, target=DICE_TOPUP):
+def _topup_dice(ctx, pack, target=None):
+    if target is None:
+        target = DICE_TOPUP
     p = ctx.p
     have = p.count(DICE_ITEM)
     if have < target:

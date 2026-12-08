@@ -22,7 +22,7 @@
     {
      "name": "Field chests (normal)",
      "measure": "field_normal",
-     "note": "game-file pools found (reward.json 1012010...), not linked yet; amounts now from 13 capture samples"
+     "note": "linked to reward.json WorldLevelPool 1012010..1522010 per scene/tier (world.explore_chest_pool) with CollectionTreasureBox RelateID refresh and Treasure_Armor_Rarity=10 pity"
     },
     {
      "name": "Sequence hidden chests",
@@ -42,7 +42,7 @@
     {
      "name": "Resource dungeon stages",
      "measure": "resource",
-     "note": "game-file pools found (reward.json 40xxxxx), not linked yet; captured stages exact"
+     "note": "linked to reward.json RewardPool 40xxxxx for all 18 live dungeon families (world.resource_dungeon_pool; 18/18 match captures)"
     }
    ]
   },
@@ -57,7 +57,7 @@
     {
      "name": "Astral Atlas boxes",
      "measure": "atlas_boxes",
-     "note": "game/atlas.py: \"Gain [X] xN\" box texts linked to items by name (game files); ability / map / blessing boxes have no game-file link (captures only)"
+     "note": "game/atlas.py: matches canonical string_simplified.json (plus nested brackets and tool aliases) to item/weapon/furniture/avatar names (40/40 Gain boxes); ability / map / blessing boxes have no game-file link (captures only)"
     },
     {
      "name": "Astral Atlas page rewards",
@@ -100,9 +100,9 @@
     {
      "name": "Recruit: R bonus items, repeat SSR at 5 stars",
      "required": 2,
-     "game": 0,
+     "game": 2,
      "capture": 0,
-     "note": "estimate; capture row 17"
+     "note": "globalconfig.json IDs 1500..1514 (112:1 for R/N, 111:40 for repeat 5-star SSR)"
     },
     {
      "name": "Event rewards: recall, sandbag",

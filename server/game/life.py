@@ -502,12 +502,13 @@ def register(H, pack):
 
 
 def daily_energy(p):
-    """Energy (item 11) is refilled to Player_Energy_Max_Count once a day (04:00 UTC+8)."""
+    """Energy (item 11) is refilled to PlayerLevel[lv].PlayerEnergy (600..800) once a day (04:00 UTC+8)."""
     k = Q.day_key()
     if p.s.get('energy_day') == k:
         return
     p.s['energy_day'] = k
-    mx = int((p.d.config('Player_Energy_Max_Count', ['600']) or ['600'])[0])
+    plv = p.d.row('level', 'PlayerLevel', p.s.get('level', 1)) or {}
+    mx = int(plv.get('PlayerEnergy') or (p.d.config('Player_Energy_Max_Count', ['600']) or ['600'])[0])
     if p.count(ENERGY) < mx:
         p.s['items'][str(ENERGY)] = mx
         p.dirty = True

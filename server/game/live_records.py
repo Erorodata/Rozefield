@@ -33,6 +33,25 @@ def register(H, server_brief):
     def base(ctx, name, req):
         return _archived(ctx.p, name, req) or _record_default(ctx, name, req)
 
+    def poster_ill_list(ctx, req):
+        p, d = ctx.p, ctx.d
+        r = base(ctx, 'PosterIllustrationListReq', req)
+        by_id = {}
+        for x in r.get('posterIllustrations', []):
+            pid = x.get('posterIllustrationId')
+            if pid:
+                by_id[int(pid)] = dict(x)
+        for po in (p.s.get('posters') or {}).values():
+            pid = int(po.get('posterId', 0) or 0)
+            row = d.row('poster', 'Poster', pid) or {}
+            ill_id = int(row.get('IllustrationID') or pid)
+            if ill_id and ill_id not in by_id and d.row('poster', 'PosterIllustration', ill_id):
+                by_id[ill_id] = {'posterIllustrationId': ill_id, 'status': 'NotReward'}
+        r['status'] = OK
+        r['posterIllustrations'] = [by_id[k] for k in sorted(by_id)]
+        ctx.reply(r)
+    H['PosterIllustrationListReq'] = poster_ill_list
+
     def treasure(ctx, req):
         r = base(ctx, 'TreasureIllustrationInfoReq', req)
         for key in ctx.p.s.get('misc', {}).get('treasure_ill', []):
@@ -54,9 +73,14 @@ def register(H, server_brief):
     H['GetCharacterAchievementListReq'] = char_ach
 
     def world_level(ctx, req):
+        from game.progression import world_level_achieves
         r = base(ctx, 'WorldLevelAchieveListReq', req)
-        wl = ctx.p.s.get('world_level', 1) or 1
-        r['unlockWorldLevels'] = sorted(set(r.get('unlockWorldLevels', [])) | set(range(1, wl + 1)))
+        wl = int(ctx.p.s.get('world_level', 0) or 0)
+        u = set(r.get('unlockWorldLevels', [])) | set(ctx.p.s.get('unlock_world_levels', []))
+        if wl > 0:
+            u |= set(range(1, wl + 1))
+        r['unlockWorldLevels'] = sorted(x for x in u if x > 0)
+        r['achieves'] = world_level_achieves(ctx.p)
         ctx.reply(r)
     H['WorldLevelAchieveListReq'] = world_level
 
@@ -180,6 +204,12 @@ def register_wishlist(H, pack):
             return ctx.reply({'status': 'StatusCode_FAIL'})
         costs = [(c['CurrencyID'], int(c.get('Price', 0) * entry.get('Discount', 1.0))) for c in entry.get('ShopCurrencyItem', [])
                  if c.get('CurrencyID')]
+        # Official globalconfig IDs 3509 (CommodityGiftIntimacyLimitNumber=100) & 3511 (RhombicStoneGiftIntimacyLimitNumber=1000)
+        intimacy = int((p.s.get('events') or {}).get('intimacy', {}).get(str(tid), 0) or 0)
+        uses_rhombite = any(cid == 108 for cid, _ in costs)
+        min_intimacy = d.config_int('RhombicStoneGiftIntimacyLimitNumber', 1000) if uses_rhombite else d.config_int('CommodityGiftIntimacyLimitNumber', 100)
+        if intimacy < min_intimacy:
+            return ctx.reply({'status': 'StatusCode_FAIL'})
         paid = p.pay(costs)
         if paid is None:
             return ctx.reply({'status': 'StatusCode_FAIL'})

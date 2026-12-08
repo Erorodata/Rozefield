@@ -56,12 +56,13 @@ from devtools import yoo
 from devtools.default_stage import clear_event_themes
 from ofproto import pool
 
-SCENE_DISABLE_GROUPS = ('活动家具', '包围盒v1')
+SCENE_DISABLE_GROUPS = ('活动家具', '包围盒v1', 'PVS')
 
 
 def patch_home_scene(src_bytes):
-    """Switch off each group and every direct child of it. The game turns the 活动家具 group back on at runtime
-    in public channels, so switching off the group alone is not enough: children that are off stay off."""
+    """Switch off each group and every direct child of it, plus disable PVS culling behaviour so
+    buildings outside the disabled 包围盒v1 plaza perimeter (café terrace, outer villas, street)
+    never disappear or render open due to baked PVS empty-cell / out-of-bounds culling."""
     env = UnityPy.load(src_bytes)
     changed = {}
     gos, trs = {}, {}
@@ -70,6 +71,18 @@ def patch_home_scene(src_bytes):
             gos[o.path_id] = o
         elif o.type.name == 'Transform':
             trs[o.path_id] = o.read()
+        elif o.type.name == 'MonoBehaviour':
+            try:
+                tt = o.read_typetree()
+                if 'emptyCellCullBehaviour' in tt and 'outOfBoundsBehaviour' in tt:
+                    if tt.get('m_Enabled', 1) != 0 or tt.get('emptyCellCullBehaviour', 0) != 0 or tt.get('outOfBoundsBehaviour', 0) != 0:
+                        tt['m_Enabled'] = 0
+                        tt['emptyCellCullBehaviour'] = 0
+                        tt['outOfBoundsBehaviour'] = 0
+                        o.save_typetree(tt)
+                        changed['PVS_behaviour'] = changed.get('PVS_behaviour', 0) + 1
+            except Exception:
+                pass
     go_of = {pid: t.m_GameObject.path_id for pid, t in trs.items()}
     reads = {pid: o.read() for pid, o in gos.items()}
     groups = {}   # transform id -> group name
@@ -94,16 +107,25 @@ def patch_home_scene(src_bytes):
     return env.file.save(packer='lz4'), changed
 
 
-def _patch_table(obj, proto_name, fn):
+def _patch_table(obj, proto_name, fn, cache=None):
+    """Patch one protobuf TextAsset inside a UnityPy bundle.
+    `cache` (dict keyed by obj.path_id) preserves modified serialized bytes across multiple passes on the same
+    table (e.g. core QOL/restore + --packs-dir), because UnityPy obj.read() always reads the original raw buffer."""
     t = obj.read()
     cls = message_factory.GetMessageClass(pool.FindMessageTypeByName(proto_name))
     m = cls()
-    m.ParseFromString(t.m_Script.encode('utf-8', 'surrogateescape'))
+    raw = cache.get(obj.path_id) if cache is not None else None
+    if raw is None:
+        raw = t.m_Script.encode('utf-8', 'surrogateescape')
+    m.ParseFromString(raw)
     g = json_format.MessageToDict(m, preserving_proto_field_name=True)
     info = fn(g)
     m2 = cls()
     json_format.ParseDict(g, m2, ignore_unknown_fields=True)
-    t.m_Script = m2.SerializeToString().decode('utf-8', 'surrogateescape')
+    out_bytes = m2.SerializeToString()
+    if cache is not None:
+        cache[obj.path_id] = out_bytes
+    t.m_Script = out_bytes.decode('utf-8', 'surrogateescape')
     t.save()
     return info
 
@@ -181,8 +203,9 @@ def apply_coop_min_players(g, min_players):
 
 
 def apply_umbrella_weapons(g, umbrellas):
-    """Add/update Parasol Etiquette weapons (1070000 + umbrella_id) with dedicated NewWeaponType=23
-    (unused type so zero conflict with Bug Net 7 or Shovel 22; RozefieldPlugin maps 23->7 during equip)."""
+    """Add/update Parasol Etiquette weapons (1070000 + umbrella_id) with dedicated NewWeaponType=23.
+    Every Parasol strictly follows its own Umbrella skin AssetFullName from umbrella.bytes
+    with zero Bug Net origin (no Weapon_InsectNet_01, no Bug Net RollSpellGroupID/NormalSpellID/StrikeCorrection)."""
     rows = g.get('Weapon', {}).get('datas', [])
     by_id = {int(r.get('ID', 0)): r for r in rows}
     changed = 0
@@ -198,12 +221,10 @@ def apply_umbrella_weapons(g, umbrellas):
             'Durability': 100,
             'WeaponPropertyID': 1001001,
             'BaseScore': 1,
-            'RollSpellGroupID': 100400,
-            'NormalSpellID': 1004000,       # Bug Net over-the-shoulder idle holding pose
-            'AssetFullName': 'Model/Weapon/TypeLife/InsectNet/Weapon_InsectNet_01',  # Valid WeaponController host; RozefieldPlugin swaps mesh to Umbrella
+            'NormalSpellID': 1000000,       # Neutral pose (zero Bug Net 1004000/100400 origin)
+            'AssetFullName': asset,         # Strictly follows each umbrella skin ID from umbrella.bytes
             'NewWeaponSystemType': 6,
-            'NewStrikeCorrectionType': 4,   # Matches Bug Net (1004001)
-            'NewWeaponType': 23,            # Dedicated Parasol Etiquette type (no conflict with 7 or 22)
+            'NewWeaponType': 23,            # Dedicated Parasol Etiquette type (zero conflict with Bug Net 7 or Shovel 22)
         }
         cur = by_id.get(tid)
         if cur is None:
@@ -257,8 +278,9 @@ def apply_missing_rod_icons(g):
                 r['AssetFullName'] = want
                 n += 1
     expr_icons = g.get('UIExpressionIcon', {}).get('datas', [])
-    # UIExpressionIcon MUST reference a sprite inside the Dongzuo SpriteAtlas (external paths like Texture/Item/Umbrella/ throw NullReferenceException in UIMainSystem.OnPanelReady)
-    want_expr_icon = 'Texture/Icon/Dongzuo/icon_gongju_02'
+    # UIExpressionIcon MUST reference a sprite inside the Dongzuo SpriteAtlas (external paths like Texture/Item/Umbrella/ throw NullReferenceException in UIMainSystem.OnPanelReady).
+    # icon_gongju_01 is the official unused Umbrella icon inside the Dongzuo atlas (02 is Bug Net, 04 is Water Bottle).
+    want_expr_icon = 'Texture/Icon/Dongzuo/icon_gongju_01'
     has_2009 = False
     for r in expr_icons:
         if int(r.get('ID', 0)) == 2009:
@@ -463,7 +485,7 @@ def _table_protos():
             if m.name.startswith('All') and m.name.endswith('Datas')}
 
 
-def apply_pack_tables(by_base, report):
+def apply_pack_tables(by_base, report, cache=None):
     """Merge every --packs-dir pack's tables/<file>.json rows by ID: new IDs are added; an existing ID is replaced
     only with "_override": true on the row (as on the server)."""
     tops = None
@@ -478,7 +500,7 @@ def apply_pack_tables(by_base, report):
                 continue
             tops = tops or _table_protos()
             proto = tops.get(base.replace('_', '')) or tops.get(base.lower()) or tops.get(base.split('_')[0])
-            rows_by_sheet = json.load(open(os.path.join(d, 'tables', f), encoding='utf-8'))
+            rows_by_sheet = json.load(open(os.path.join(d, 'tables', f), encoding='utf-8-sig'))
 
             def merge(g, rows_by_sheet=rows_by_sheet):
                 added = replaced = 0
@@ -497,15 +519,16 @@ def apply_pack_tables(by_base, report):
                         else:
                             at[rid] = len(datas); datas.append(r); added += 1
                 return f'{added} added, {replaced} replaced'
-            report[f'pack {os.path.basename(d)}/{base}'] = _patch_table(obj, proto, merge)
+            report[f'pack {os.path.basename(d)}/{base}'] = _patch_table(obj, proto, merge, cache)
 
 
 def patch_config_bundle(src_bytes, shops_cfg, min_players):
     env = UnityPy.load(src_bytes)
     report = {}
+    cache = {}
     by_base = {os.path.basename(p): obj for p, obj in env.container.items()}
 
-    # Read umbrella list first so weapon.bytes & item.bytes can register all 240 Shovel-slot Umbrella Tools
+    # Read umbrella list first so weapon.bytes & item.bytes can register all Parasol Etiquette Tools
     umbrellas = []
     if 'umbrella.bytes' in by_base:
         t = by_base['umbrella.bytes'].read()
@@ -516,7 +539,7 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
         umbrellas = ug.get('Umbrella', {}).get('datas', [])
 
     if 'scene.bytes' in by_base:
-        report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', plaza_stage)
+        report['scene_themes_off'] = _patch_table(by_base['scene.bytes'], 'protocol.AllSceneDatas', plaza_stage, cache)
     if 'shop.bytes' in by_base:
         def shops_fn(g):
             out = {'restored': apply_shop_overrides(g, shops_cfg.get('restore') or {})}   # official slots, always
@@ -524,36 +547,36 @@ def patch_config_bundle(src_bytes, shops_cfg, min_players):
             if qol_on('shop_rods_in_chang'):
                 out['rods'] = apply_shop_overrides(g, shops_cfg)
             return out
-        report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', shops_fn)
+        report['shop'] = _patch_table(by_base['shop.bytes'], 'protocol.AllShopDatas', shops_fn, cache)
     if 'npc.bytes' in by_base and WORLD.get('event_dungeons'):
-        report['event_npcs_open'] = _patch_table(by_base['npc.bytes'], 'protocol.AllNPCDatas', open_event_npcs)
+        report['event_npcs_open'] = _patch_table(by_base['npc.bytes'], 'protocol.AllNPCDatas', open_event_npcs, cache)
     if 'blessingtree.bytes' in by_base and qol_on('wishing_trees_open'):
-        report['wishing_trees_open'] = _patch_table(by_base['blessingtree.bytes'], 'protocol.AllBlessingTreeDatas', open_wishing_trees)
+        report['wishing_trees_open'] = _patch_table(by_base['blessingtree.bytes'], 'protocol.AllBlessingTreeDatas', open_wishing_trees, cache)
     if 'teamgameplay.bytes' in by_base:
-        report['coop_min_updated'] = _patch_table(by_base['teamgameplay.bytes'], 'protocol.AllTeamGameplayDatas', lambda g: apply_coop_min_players(g, min_players))
+        report['coop_min_updated'] = _patch_table(by_base['teamgameplay.bytes'], 'protocol.AllTeamGameplayDatas', lambda g: apply_coop_min_players(g, min_players), cache)
     if umbrellas and 'weapon.bytes' in by_base and qol_on('parasol_tool'):
-        report['umbrella_weapons_added'] = _patch_table(by_base['weapon.bytes'], 'protocol.AllWeaponDatas', lambda g: apply_umbrella_weapons(g, umbrellas))
+        report['umbrella_weapons_added'] = _patch_table(by_base['weapon.bytes'], 'protocol.AllWeaponDatas', lambda g: apply_umbrella_weapons(g, umbrellas), cache)
     if umbrellas and 'item.bytes' in by_base and qol_on('parasol_tool'):
-        report['umbrella_items_added'] = _patch_table(by_base['item.bytes'], 'protocol.AllItemDatas', lambda g: apply_umbrella_items(g, umbrellas))
+        report['umbrella_items_added'] = _patch_table(by_base['item.bytes'], 'protocol.AllItemDatas', lambda g: apply_umbrella_items(g, umbrellas), cache)
     if 'ui.bytes' in by_base:
-        report['rod_icons_fixed'] = _patch_table(by_base['ui.bytes'], 'protocol.AllUIDatas', apply_missing_rod_icons)
+        report['rod_icons_fixed'] = _patch_table(by_base['ui.bytes'], 'protocol.AllUIDatas', apply_missing_rod_icons, cache)
     if 'globalconfig.bytes' in by_base:
         report['dye_slots'] = _patch_table(by_base['globalconfig.bytes'], 'protocol.AllGlobalConfigDatas',
-                                           lambda g: apply_dye_slot_count(g, int(qol_value('dye_slots', 10))))
+                                           lambda g: apply_dye_slot_count(g, int(qol_value('dye_slots', 10))), cache)
     if 'expression.bytes' in by_base and qol_on('parasol_tool'):
-        report['umbrella_tool_icon'] = _patch_table(by_base['expression.bytes'], 'protocol.AllExpressionDatas', apply_umbrella_tool_expression)
+        report['umbrella_tool_icon'] = _patch_table(by_base['expression.bytes'], 'protocol.AllExpressionDatas', apply_umbrella_tool_expression, cache)
     if 'string_english.bytes' in by_base and qol_on('parasol_tool'):
-        report['umbrella_tool_label'] = _patch_table(by_base['string_english.bytes'], 'protocol.AllStringDatas', apply_umbrella_tool_string)
+        report['umbrella_tool_label'] = _patch_table(by_base['string_english.bytes'], 'protocol.AllStringDatas', apply_umbrella_tool_string, cache)
     if 'gacha.bytes' in by_base and qol_on('permanent_banners'):
-        report['banners_undated'] = _patch_table(by_base['gacha.bytes'], 'protocol.AllGachaDatas', clear_dates('Info'))
+        report['banners_undated'] = _patch_table(by_base['gacha.bytes'], 'protocol.AllGachaDatas', clear_dates('Info'), cache)
     if 'activity.bytes' in by_base and qol_on('permanent_events'):
         skip = (QOL.get('permanent_events') or {}).get('skip_types', [])
         names = {13: 'EActivityType_ActivityJinli'}
         report['events_undated'] = _patch_table(by_base['activity.bytes'], 'protocol.AllActivityDatas',
-                                                clear_dates('Activity', 'NewActivityType', [names.get(t, t) for t in skip] + skip))
+                                                clear_dates('Activity', 'NewActivityType', [names.get(t, t) for t in skip] + skip), cache)
     if 'fashion.bytes' in by_base and qol_on('outfit_any_gender'):
-        report['outfit_gender_unlocked'] = _patch_table(by_base['fashion.bytes'], 'protocol.AllFashionDatas', apply_remove_outfit_gender)
-    apply_pack_tables(by_base, report)   # --packs-dir: a server instance's own content packs (last, so they win)
+        report['outfit_gender_unlocked'] = _patch_table(by_base['fashion.bytes'], 'protocol.AllFashionDatas', apply_remove_outfit_gender, cache)
+    apply_pack_tables(by_base, report, cache)   # --packs-dir: a server instance's own content packs (last, so they win)
     return env.file.save(packer='lz4'), report
 
 
@@ -645,9 +668,10 @@ def build_patch(patch_dir, new_version='2026-11-28-07-45-00-rz-park'):
         'Co-op min players 2 (teamgameplay config)',
         'Penguin Costume in Toy Costume shop (shop config)',
         'Camellia Moon Memories Shop tab (shop config)',
+        'Official CN Shovel (1007001) & Treasure Maps (5070001/5070002) in Sherry store (shop config)',
         'event dungeon characters open (npc config)',
         'all Wishing Trees open (blessingtree config)',
-        'Umbrella Tool in temporary Shovel slot 22 (weapon + item config)',
+        'Parasol Etiquette tool (NewWeaponType 23, ID 2009; weapon + item + expression config)',
     ]
     open(patch_meta_path, 'w', encoding='utf-8').write(json.dumps(meta, ensure_ascii=False))
 

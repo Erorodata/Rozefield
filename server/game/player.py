@@ -181,7 +181,7 @@ class Player:
         now = int(time.time())
         return {
             'version': 1, 'uid': str(uid), 'player_id': pid, 'player_label': pid, 'name': name or f'Salvager{pid % 100000}',
-            'create_time': now, 'last_login': 0, 'level': 1, 'exp': 0, 'world_level': 1, 'head': _new_look().get('head', 0), 'sign': '',
+            'create_time': now, 'last_login': 0, 'level': 1, 'exp': 0, 'world_level': 0, 'head': _new_look().get('head', 0), 'sign': '',
             'phone_background': _new_look().get('phone_background', 0), 'phone_case': _new_look().get('phone_case', 0), 'birthday': '', 'sex': 0,
             'unlock_functions': [], 'characters': {}, 'team': {},
             'items': {},                     # stackable item id -> count
@@ -245,11 +245,23 @@ class Player:
                 self.dirty = True
                 updated_ap = True
         from game import packs as _pk
-        tool_id = int((_pk.system('progression', 'parasol_tool', {}) or {}).get('base_id', 1070000)) + umb_id
+        base_id = int((_pk.system('progression', 'parasol_tool', {}) or {}).get('base_id', 1070000))
+        tool_id = base_id + umb_id
         inst_id = next((int(w['instanceId']) for w in self.s['weapons'].values() if int(w.get('weaponId', 0)) == tool_id), 0)
         changed = []
         if not inst_id:
             _, changed = self.add_item(tool_id, 1)
+        # Prune stale 107xxxx parasol weapons no longer matching any owned character's equipped umbrellaId
+        wanted_tools = {
+            base_id + int((c.get('characterAppearance') or {}).get('umbrellaId') or umb_id)
+            for c in self.s.get('characters', {}).values()
+        }
+        for k, w in list(self.s.get('weapons', {}).items()):
+            wid = int(w.get('weaponId', 0))
+            if parasol_tool(wid) and wid not in wanted_tools and not w.get('wearerId'):
+                del self.s['weapons'][k]
+                self.dirty = True
+                updated_ap = True
         return changed or updated_ap
 
     _LIFE_TOOL_AP_FIELD = {
@@ -260,6 +272,7 @@ class Player:
         8: 'waterBottleInstanceId',
         18: 'fishingRodInstanceId',
         21: 'vehicleInstanceId',
+        22: 'shovelInstanceId',
     }
 
     def _auto_equip_life_tool(self, weapon_id, inst_id):
@@ -527,39 +540,159 @@ class Player:
         return out
 
     # ------------------------------------------------------------ instances
-    def new_instance(self, tag, item_id):
+    _ARMOR_MAIN_TYPES_BY_SLOT = {
+        0: ('EPropertyType_ExtHp', 'EPropertyType_MaxHPPercent', 'EPropertyType_AttackPercent',
+            'EPropertyType_DefensePercent', 'EPropertyType_CriticalRatio',
+            'EPropertyType_CriticalDamagePercent', 'EPropertyType_RecoverPercent'),
+        1: ('EPropertyType_MaxHPPercent', 'EPropertyType_AttackPercent', 'EPropertyType_DefensePercent',
+            'EPropertyType_CriticalRatio', 'EPropertyType_CriticalDamagePercent', 'EPropertyType_RecoverPercent'),
+        2: ('EPropertyType_ExtHp', 'EPropertyType_MaxHPPercent', 'EPropertyType_AttackPercent',
+            'EPropertyType_DefensePercent', 'EPropertyType_CriticalRatio',
+            'EPropertyType_CriticalDamagePercent', 'EPropertyType_RecoverPercent'),
+    }
+
+    def _gear_drop_level(self, min_lv=1, max_lv=100):
+        """Official World Level max gear level (StringWorldLevel / Table of Infomations):
+        WL 0 (ID 1) <= 39, WL 1 (ID 2) <= 49, WL 2 (ID 3) <= 59,
+        WL 3 (ID 4) <= 69 (Lv 35-38) / 79 (Lv 39+), WL 4 (ID 5) <= 79 (Lv 40-41) / 89 (Lv 42+),
+        WL 5 (ID 6) <= 100."""
+        from game.world import world_level_cfg
+        wl = self.s.get('world_level', 0)
+        cfg = world_level_cfg(wl)
+        cap = int(cfg.get('max_gear_lv', 39) or 39)
+        low = cfg.get('max_gear_lv_low')
+        plv = int(self.s.get('level', 1) or 1)
+        if low and len(low) == 2 and plv <= int(low[0]):
+            cap = int(low[1])
+        hi = max(min_lv, min(max_lv, cap))
+        lo = max(min_lv, min(hi, max(1, hi - 9)))
+        return random.randint(lo, hi)
+
+    def _roll_random_props(self, table_file, table_sheet, group_field, prop_ids):
+        """Roll 1..100 percentile substats independently per slot from WeaponRandomProperty / ArmorRandomProperty
+        (official 1382736 account: 176/814 weapons and 206/1,377 armors roll duplicate substat types)."""
+        out = []
+        for pid in prop_ids:
+            if not pid:
+                continue
+            row = self.d.row(table_file, table_sheet, pid) or {}
+            cands = row.get(group_field) or []
+            if not cands:
+                continue
+            pick = random.choice(cands)
+            pt = self.d.prop_type_name(pick.get('NewPropertyType', 0))
+            out.append({'propertyType': pt, 'value': random.randint(1, 100)})
+        return out
+
+    def new_instance(self, tag, item_id, level=None):
         iid = self._next_iid()
         d = self.d
         if tag == 'EBagItemTag_Weapon':
-            lvl = max(1, self.s.get('level', 1))
-            inst = {'weaponId': item_id, 'instanceId': iid, 'level': lvl, 'star': 1, 'durability': 100, 'propertyIndex': 1}
-            g = self.weapon_group(item_id, lvl)
+            wcfg = d.row('weapon', 'Weapon', item_id) or {}
+            prop = d.row('weapon', 'WeaponProperty', wcfg.get('WeaponPropertyID')) or {}
+            gs = prop.get('WeaponPropertyGroupInfo', [])
+            if gs:
+                lo_t, hi_t = gs[0].get('MinLevel', 1), min(100, gs[-1].get('MaxLevel', 100))
+                lvl = max(lo_t, min(hi_t, int(level))) if level is not None else (
+                    lo_t if hi_t <= 1 else self._gear_drop_level(lo_t, hi_t)
+                )
+            else:
+                lvl = max(1, int(level or 1))
+            g, pidx = self.weapon_group_info(item_id, lvl)
+            # Official WeaponInstance (verified 818/818 official weapons): attack, damageBalance, criticalRatio
+            # are 1..100 integer roll percentiles interpolated client-side against WeaponProperty[propertyIndex]
+            # (GameAssembly.dll WeaponItemModel::GetAttackRange, MinFloatValue 0.85..MaxFloatValue 1.0).
+            inst = {
+                'weaponId': item_id, 'instanceId': iid, 'level': lvl, 'star': 1,
+                'durability': 100, 'propertyIndex': pidx,
+                'attack': random.randint(1, 100),
+                'damageBalance': random.randint(1, 100),
+                'criticalRatio': random.randint(1, 100),
+            }
             if g:
-                inst['attack'] = int(random.uniform(g.get('MinAttack', 20), g.get('MaxAttack', g.get('MinAttack', 20))))
-                inst['criticalRatio'] = int(g.get('MinCriticalRatio', 0.02) * 1000)
-                inst['damageBalance'] = int(g.get('MinDamageBalance', 1.0) * 30)
-            inst.setdefault('attack', 20); inst.setdefault('criticalRatio', 20); inst.setdefault('damageBalance', 30)
+                subs = self._roll_random_props(
+                    'weapon', 'WeaponRandomProperty', 'WeaponRandomPropertyGroupInfo',
+                    (g.get('RandomProperty1ID'), g.get('RandomProperty2ID'), g.get('RandomProperty3ID')),
+                )
+                if subs:
+                    inst['randomProperty'] = subs
         elif tag == 'EBagItemTag_Armor':
-            inst = {'armorId': item_id, 'instanceId': iid, 'level': 1, 'propertyIndex': 1,
-                    'mainPropertyType': 'EPropertyType_ExtHp', 'mainPropertyVal': 50}
+            acfg = d.row('armor', 'Armor', item_id) or {}
+            prop = d.row('armor', 'ArmorProperty', acfg.get('ArmorPropertyID')) or {}
+            gs = prop.get('ArmorPropertyGroupInfo', [])
+            if gs:
+                lo_t, hi_t = gs[0].get('MinLevel', 1), min(100, gs[-1].get('MaxLevel', 100))
+                lvl = max(lo_t, min(hi_t, int(level))) if level is not None else self._gear_drop_level(lo_t, hi_t)
+            else:
+                lvl = max(1, int(level or 1))
+            g, pidx = self.armor_group_info(item_id, lvl)
+            slot = int(acfg.get('NewEquipType', 0) or 0)
+            main_choices = self._ARMOR_MAIN_TYPES_BY_SLOT.get(slot, self._ARMOR_MAIN_TYPES_BY_SLOT[0])
+            # Official ArmorInstance (verified 1,545/1,545 official armors): mainPropertyVal and
+            # randomProperty[*].value are 1..100 roll percentiles interpolated against ArmorProperty[propertyIndex].
+            inst = {
+                'armorId': item_id, 'instanceId': iid, 'level': lvl, 'propertyIndex': pidx,
+                'mainPropertyType': random.choice(main_choices),
+                'mainPropertyVal': random.randint(1, 100),
+            }
+            if g:
+                subs = self._roll_random_props(
+                    'armor', 'ArmorRandomProperty', 'ArmorRandomPropertyGroupInfo',
+                    (g.get('RandomProperty1ID'), g.get('RandomProperty2ID'), g.get('RandomProperty3ID')),
+                )
+                if subs:
+                    inst['randomProperty'] = subs
         elif tag == 'EBagItemTag_Poster':
             inst = {'posterId': item_id, 'instanceId': iid, 'star': 1}
         elif tag == 'EBagItemTag_Pet':
-            inst = {'itemId': item_id, 'instance_id': iid, 'level': 1, 'catch_time': str(int(time.time()))}
+            natures = list(d.table('pet', 'Nature').keys())
+            comps = list(d.table('pet', 'Completeness').keys())
+            attr_pool = ['PetAttribute_Hp', 'PetAttribute_Pow', 'PetAttribute_Str',
+                         'PetAttribute_Int', 'PetAttribute_Dex', 'PetAttribute_Luc']
+            picked_attrs = random.sample(attr_pool, random.randint(2, 4))
+            inst = {
+                'itemId': item_id, 'instance_id': iid, 'level': 1,
+                'natureId': random.choice(natures) if natures else 110,
+                'integrity_id': random.choice(comps) if comps else 100030,
+                'integrity': [{'attr': a, 'value': random.randint(5, 25)} for a in picked_attrs],
+                'catch_scene_id': int(self.s.get('scene_id', 1) or 1),
+                'catch_time': str(int(time.time())),
+                'size': random.randint(80, 220),
+                'weight': random.randint(10000, 50000),
+            }
         else:
             inst = {'instanceId': iid}
         self.s[INSTANCE_TAGS[tag]][str(iid)] = inst
         self.dirty = True
         return inst
 
-    def weapon_group(self, weapon_id, level):
+    def weapon_group_info(self, weapon_id, level):
         w = self.d.row('weapon', 'Weapon', weapon_id) or {}
         prop = self.d.row('weapon', 'WeaponProperty', w.get('WeaponPropertyID')) or {}
         gs = prop.get('WeaponPropertyGroupInfo', [])
-        for g in gs:
+        for idx, g in enumerate(gs, 1):
             if g.get('MinLevel', 1) <= level <= g.get('MaxLevel', 999):
-                return g
-        return gs[-1] if gs else None
+                return g, int(g.get('WeaponLevel', idx) or idx)
+        if gs:
+            return gs[-1], int(gs[-1].get('WeaponLevel', len(gs)) or len(gs))
+        return None, 1
+
+    def weapon_group(self, weapon_id, level):
+        return self.weapon_group_info(weapon_id, level)[0]
+
+    def armor_group_info(self, armor_id, level):
+        a = self.d.row('armor', 'Armor', armor_id) or {}
+        prop = self.d.row('armor', 'ArmorProperty', a.get('ArmorPropertyID')) or {}
+        gs = prop.get('ArmorPropertyGroupInfo', [])
+        for idx, g in enumerate(gs, 1):
+            if g.get('MinLevel', 1) <= level <= g.get('MaxLevel', 999):
+                return g, int(g.get('ArmorLevel', idx) or idx)
+        if gs:
+            return gs[-1], int(gs[-1].get('ArmorLevel', len(gs)) or len(gs))
+        return None, 1
+
+    def armor_group(self, armor_id, level):
+        return self.armor_group_info(armor_id, level)[0]
 
     @staticmethod
     def instance_info(tag, inst):

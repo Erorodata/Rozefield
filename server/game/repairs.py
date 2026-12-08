@@ -39,7 +39,7 @@ def atlas_unlocks(p):
 
 
 KEEP_ONE_TAGS = {'EBagItemTag_Weapon', 'EBagItemTag_UnlockItem', 'EBagItemTag_AbilityItem'}
-GATHER_TOOL_TYPES = (5, 6, 7, 8, 18)   # axe, hammer, bug net, water bottle, fishing rod (not vehicles, not umbrellas)
+GATHER_TOOL_TYPES = (4, 5, 6, 7, 8, 18, 22)   # gloves, axe, hammer, bug net, water bottle, fishing rod, shovel (not vehicles, not umbrellas)
 
 
 def life_tools(p):

@@ -43,9 +43,10 @@ def event_dungeon_open(did, now=None):
 
 
 def vitality(p):
-    """Lazy regen of vitality (item 10)."""
+    """Lazy regen of vitality (item 10); cap follows level.json PlayerLevel[lv].PlayerVitality (120..150)."""
     d = p.d
-    mx = int((d.config('Player_Vitality_Max_Count', ['100']) or ['100'])[0])
+    plv = d.row('level', 'PlayerLevel', p.s.get('level', 1)) or {}
+    mx = int(plv.get('PlayerVitality') or (d.config('Player_Vitality_Max_Count', ['120']) or ['120'])[0])
     step = int((d.config('Player_Recover_Vitality_Second', ['600']) or ['600'])[0]) or 600
     now = int(time.time())
     last = p.s.get('vit_t')
@@ -100,8 +101,23 @@ def dungeon_boxes(p, did):
     Recorded lists first; otherwise the dungeon's chests from the TreasureBox table ('2'+id+nn / nnn, '3'+id)."""
     lst = DUNGEON_BOXES.get(str(did))
     if lst is None:
-        ids = sorted(i for i in p.d.table('treasurebox', 'TreasureBox')
-                     if str(i).startswith(('2' + str(did), '3' + str(did))) and len(str(i)) in (len(str(did)) + 3, len(str(did)) + 4, len(str(did)) + 1))
+        ds = str(did)
+        dungeons = p.d.table('dungeon', 'Dungeon')
+        ids = []
+        for i in sorted(p.d.table('treasurebox', 'TreasureBox')):
+            s = str(i)
+            if s == '3' + ds:
+                ids.append(i)
+            elif s.startswith('2' + ds) and len(s) in (len(ds) + 3, len(ds) + 4):
+                if len(ds) == 5 and len(s) == 9 and s[1:7].isdigit() and int(s[1:7]) in dungeons and s.endswith('01'):
+                    continue
+                ids.append(i)
+            elif not ds.startswith(('1', '2', '3', '4')) and s.startswith(ds) and len(s) in (len(ds) + 2, len(ds) + 3):
+                if len(ds) == 5 and len(s) == 8 and s[:6].isdigit() and int(s[:6]) in dungeons and s.endswith('02'):
+                    continue
+                if len(ds) == 6 and len(s) == 8 and not s.endswith('02') and ds[:5].isdigit() and int(ds[:5]) in dungeons:
+                    continue
+                ids.append(i)
         lst = [{'index': n, 'boxId': i, 'type': 'ETreasureBoxType_Normal'} for n, i in enumerate(ids)]
     opened = set(dstate(p, did).get('openedBoxes', []))
     out = []
@@ -321,7 +337,9 @@ def register(H, pack, enter_scene, scene_player):
         if not ctx.__dict__.get('dungeon_id'):
             ctx.__dict__['kills_since_drop'] = ctx.__dict__.get('kills_since_drop', 0) + 1
         if m.get('RewardPoolID'):
-            items = p.d.reward_items(m['RewardPoolID'], p.s['level'])
+            from game import packs as _pk
+            skip = (_pk.system('world', 'reward_pools', {}) or {}).get('event_only_groups') or []
+            items = p.d.reward_items(m['RewardPoolID'], p.s['level'], owned=p.owned, skip_groups=skip, world_level=p.s.get('world_level', 0))
             if items:
                 # exploration fatigue (official, cap 7): each kill that drops loot lowers the kill drop rate by the
                 # monster's type (normal 1, elite 5, boss 10; floor 10), in the field and in dungeons; the

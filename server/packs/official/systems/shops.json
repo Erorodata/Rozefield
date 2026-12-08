@@ -110,7 +110,7 @@
   }
  },
  "restore": {
-  "_about": "Official shop slots missing from the game's shop grids, always applied (not a QOL). Toy Costume shop 800 slot 7: Penguin Costume (pool 807 is already in the tables: 6026020 for 1 Mascot Suit Coupon 114), shown after Doll Costume Pack.",
+  "_about": "Official shop slots missing from the game's shop grids, always applied (not a QOL). Toy Costume shop 800 slot 7: Penguin Costume (pool 807 is already in the tables: 6026020 for 1 Mascot Suit Coupon 114), shown after Doll Costume Pack. Sherry 15000 slots 35-37 from Official CN v1.1.12.0 (2026-11-07): Ordinary Treasure Shovel 1007001 (pool 15035, 500 Gold, limit 1) + Treasure Maps 5070001/5070002 (pools 15036/15037).",
   "add_grids": {
    "800": [
     {
@@ -118,6 +118,36 @@
      "Index": 9,
      "ShopPoolID": 807,
      "BuyMaxCount": 1
+    }
+   ],
+   "15000": [
+    {
+     "GridID": 35,
+     "Index": 35,
+     "ShopPoolID": 15035,
+     "BuyMaxCount": 1
+    },
+    {
+     "GridID": 36,
+     "Index": 36,
+     "ShopPoolID": 15036,
+     "BuyMaxCount": 20,
+     "NewShopRefreshType": 3,
+     "RefreshTime": [
+      1,
+      0
+     ]
+    },
+    {
+     "GridID": 37,
+     "Index": 37,
+     "ShopPoolID": 15037,
+     "BuyMaxCount": 3,
+     "NewShopRefreshType": 3,
+     "RefreshTime": [
+      1,
+      0
+     ]
     }
    ]
   },

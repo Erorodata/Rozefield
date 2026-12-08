@@ -5,7 +5,7 @@
 | **Playability** (every function works; data may not be accurate yet) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱` | **88.45%** |
 | **Data Sync** (data from the game files, or official captures where the game files hold nothing) | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` | **68.60%** |
 
-At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md).
+At 100% Playability the project is usable; drop rates, stats and rewards reach the official values as Data Sync grows (game files first, then each new official capture). Rules: [docs/RULES.md](docs/RULES.md) · Data standardization & audit guide (mandatory for agents): [docs/data_management.md](docs/data_management.md).
 
 ### Playability
 

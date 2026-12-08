@@ -21,6 +21,7 @@ Rozefield must behave exactly like the official OverField.
 | 9 | **Audit the whole class.** When one value is found wrong, check every value that works the same way (all chests, all dungeons, all banners) against the game files. |
 | 10 | **QOL is separate.** Anything not official is a QOL switch in `packs/official/systems/qol.json`, off unless the owner approves it, documented as not official, and never silently replaces a game-file value. |
 | 11 | **Search everything before "not found".** Search all game tables (reverse lookup by ID and by item) and decode every capture session on the PC (`H:\Backup\Tools\capture_*`, `H:\Backup\Tools\captures\*.rzcap`) before saying a value is unknown. |
+| 12 | **No AI / agent attribution on GitHub or in the repo.** Never credit Claude, Gemini, or any AI agent in commits, `Co-Authored-By:` trailers, PRs, release notes, code comments, or `.md` files. Keep all pushed history and docs strictly attribution-free to protect the game from AI backlash. |
 
 ## How to check a value
 
@@ -52,6 +53,7 @@ Rozefield must behave exactly like the official OverField.
 
 | What | Where |
 |---|---|
+| Data standardization & audit guide (mandatory for agents) | `docs/data_management.md` (cross-checked against `H:\Backup\Table of Infomations`) |
 | Game tables | `server/data/*.json` |
 | Reward pools | `server/data/reward.json` (`RewardPool` -> `RewardItemPool` groups; each group pays one entry the player qualifies for) |
 | Capture sessions | PC `H:\Backup\Tools\capture_*` (`capture.pcapng`, `game_only.pcap`), `H:\Backup\Tools\captures\*.rzcap` |

@@ -91,10 +91,27 @@ def merge_sheets(g, c, string_lang=None, tr=None, cc=None):
             continue
         gv = g.setdefault(sh, {'datas': []})
         have = {rkey(r) for r in gv.get('datas', [])}
+        by_id = {r.get('ID'): r for r in gv.get('datas', []) if isinstance(r, dict) and 'ID' in r}
         keys = {r['Key'] for r in gv.get('datas', []) if isinstance(r.get('Key'), str) and r.get('Key')}
         for r in v['datas']:
             # CN renumbered many rows: same Key under a new ID would shadow the Global (English) row
-            if not r or rkey(r) in have or (isinstance(r.get('Key'), str) and r.get('Key') in keys):
+            if not r:
+                continue
+            if rkey(r) in have:
+                # Replace Global placeholder 999999999 reward/pool entries when Official CN provides real data
+                gr = by_id.get(r.get('ID'))
+                if gr is not None:
+                    if sh == 'WorldLevelPool':
+                        gg = gr.get('WorldLevelPoolGroup') or []
+                        cg = r.get('WorldLevelPoolGroup') or []
+                        if gg and cg and all(x.get('PoolID') == 999999999 for x in gg) and all(x.get('PoolID') not in (None, 999999999) for x in cg):
+                            gr['WorldLevelPoolGroup'] = json.loads(json.dumps(cg))
+                            added += 1
+                    elif gr.get('ShowRewardID') == 999999999 and r.get('ShowRewardID') not in (None, 999999999):
+                        gr['ShowRewardID'] = r['ShowRewardID']
+                        added += 1
+                continue
+            if isinstance(r.get('Key'), str) and r.get('Key') in keys:
                 continue
             r = json.loads(json.dumps(r))
             have.add(rkey(r))

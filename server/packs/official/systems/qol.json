@@ -13,9 +13,9 @@
  },
  "dye_slots": {
   "value": 11,
-  "official": 10,
+  "official": 5,
   "patch": true,
-  "_about": "Dye slots per outfit incl. the original-colour slot 0 (null = official)"
+  "_about": "Dye slots per outfit incl. the original-colour slot 0 (null = official; GlobalConfig ID 23 Fashion_ColoringPlan_Count = 5)"
  },
  "dupe_outfit_unlocks_dye_slot": {
   "enabled": true,

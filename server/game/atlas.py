@@ -15,6 +15,10 @@ import re
 from game import packs
 
 _NAMES = {}
+_CN_NAMES = {}
+# Official game-file alias where StringMoonStoneText calls Mining Hammer (1003001, NewWeaponType=6) "矿镐" / "Mining Pick"
+_TOOL_ALIASES = {'矿镐': 1003001, 'mining pick': 1003001}
+_BRACKET_RE = re.compile(r'\[([^\]]*(?:\[[^\]]*\])?[^\]]*)\]\s*[xX×]\s*([\d,]+)')
 
 
 def box_row(d, page, box_id):
@@ -44,20 +48,71 @@ def _by_name(d):
     return _NAMES[k]
 
 
+def _by_cn_name(d):
+    k = id(d)
+    if k not in _CN_NAMES:
+        txt = d.table('string_simplified', 'StringItemText')
+        out = {}
+        for iid, r in d.table('item', 'Item').items():
+            t = (txt.get(r.get('TextID') or iid) or {}).get('Text') or []
+            if t and t[0]:
+                nm = t[0].strip()
+                out.setdefault(nm, []).append(iid)
+                out.setdefault(nm.replace(' ', ''), []).append(iid)
+        _CN_NAMES[k] = out
+    return _CN_NAMES[k]
+
+
 def text(d, box):
     return (d.table('string_english', 'StringMoonStoneText').get((box or {}).get('StringID')) or {}).get('Text') or []
 
 
+def cn_text(d, box):
+    return (d.table('string_simplified', 'StringMoonStoneText').get((box or {}).get('StringID')) or {}).get('Text') or []
+
+
 def file_rewards(d, page, box_id):
-    """[(item, n)] from the box's own description, or None when it isn't a 'Gain [Name] xN' box with known names."""
-    t = text(d, box_row(d, page, box_id))
+    """[(item, n)] from the box's official game-file description (English StringMoonStoneText first,
+    then canonical Chinese StringMoonStoneText to resolve English localization discrepancies such as
+    'Eco Screen [2]' vs 'Verdant Screen[2]' and 'Starstone' vs 'Starstones')."""
+    box = box_row(d, page, box_id)
+    # 1. Try canonical Chinese master text (resolves 100% of Gain boxes unambiguously, incl. nested brackets [xx[1]])
+    ct = cn_text(d, box)
+    cdesc = ct[3] if len(ct) > 3 else ''
+    cm = _BRACKET_RE.findall(cdesc)
+    if cdesc.strip().startswith('获得') and cm:
+        out = []
+        cn_idx = _by_cn_name(d)
+        ok = True
+        for name, n in cm:
+            nm = name.strip()
+            if nm in _TOOL_ALIASES:
+                out.append((_TOOL_ALIASES[nm], int(n.replace(',', ''))))
+                continue
+            hits = list(dict.fromkeys(cn_idx.get(nm, []) or cn_idx.get(nm.replace(' ', ''), [])))
+            if len(hits) > 1 and '家具' in cdesc:
+                hits = [h for h in hits if d.item_tag(h) == 'EBagItemTag_Furniture']
+            if len(hits) != 1:
+                ok = False
+                break
+            out.append((hits[0], int(n.replace(',', ''))))
+        if ok and out:
+            return out
+    # 2. Fallback: English description
+    t = text(d, box)
     desc = t[3] if len(t) > 3 else ''
-    m = re.findall(r'\[([^\]]+)\]\s*x\s*([\d,]+)', desc)
+    m = _BRACKET_RE.findall(desc)
     if not desc.strip().startswith('Gain') or not m:
         return None
     out = []
     for name, n in m:
-        hits = _by_name(d).get(_norm(name), [])
+        low = _norm(name)
+        if low in _TOOL_ALIASES:
+            out.append((_TOOL_ALIASES[low], int(n.replace(',', ''))))
+            continue
+        hits = _by_name(d).get(low, [])
+        if len(hits) > 1 and 'furniture' in desc.lower():
+            hits = [h for h in hits if d.item_tag(h) == 'EBagItemTag_Furniture']
         if len(hits) != 1:
             return None
         out.append((hits[0], int(n.replace(',', ''))))

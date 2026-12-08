@@ -1,6 +1,8 @@
-# Rozefield Fix Directions & Design Notes (Builds 50–109)
+# Rozefield Fix Directions & Design Notes (Builds 50–148)
 
-This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 110**, so future maintainers and AI sessions (including Claude) have clear context on *why* each change was made and what to inspect next.
+This document explains the architectural direction, reasoning, and technical choices behind the fixes, tools, and gameplay features added through **Build 148**, so future maintainers and development sessions have clear context on *why* each change was made and what to inspect next.
+
+> **Mandatory Data & Engine Guides:** Read [`docs/data_management.md`](data_management.md) before modifying any IDs, rewards, stat formulas, drop pools, or config tables, and [`docs/HIKARI_SPLINE_ROADS.md`](HIKARI_SPLINE_ROADS.md) for the Hikari Engine spline road, intersection merge, railing alignment, and plaza floor-depth standards.
 
 ---
 

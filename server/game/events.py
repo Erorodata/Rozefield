@@ -552,14 +552,19 @@ def register(H, pack, scene_player):
         value = (d.item(item) or {}).get('RelateID', 0)
         if not value or d.item_tag(item) != 'EBagItemTag_IntimacyGift':
             return ctx.reply({'status': FAIL})
+        gd_prev = _ev(p).setdefault('gift_day', {})
+        today_used = gd_prev.get(_day(), 0)
+        if today_used >= d.config_int('IntimacyGiftMaxUseNumber', 999):
+            return ctx.reply({'status': FAIL})
+        im = _ev(p).setdefault('intimacy', {})
+        cap = d.config_int('IntimacyMax', 99999)
+        if im.get(str(fid), 0) >= cap:
+            return ctx.reply({'status': FAIL})
         paid = p.pay([(item, 1)])
         if paid is None:
             return ctx.reply({'status': FAIL})
-        im = _ev(p).setdefault('intimacy', {})
-        im[str(fid)] = im.get(str(fid), 0) + value
-        gd = _ev(p).setdefault('gift_day', {})
-        gd = {_day(): gd.get(_day(), 0) + 1}
-        _ev(p)['gift_day'] = gd
+        im[str(fid)] = min(cap, im.get(str(fid), 0) + value)
+        _ev(p)['gift_day'] = {_day(): today_used + 1}
         from game.friends import edit   # intimacy is shared by both friends (saved even if they're offline)
         me, val = str(p.s['player_id']), im[str(fid)]
         edit(ctx.server, fid, lambda st: st.setdefault('events', {}).setdefault('intimacy', {}).__setitem__(me, val))
@@ -632,27 +637,48 @@ def register(H, pack, scene_player):
         H['GachaReq'] = gacha
 
 
+def _gc_pair(d, key, default):
+    if d is not None:
+        raw = d.config(key)
+        if raw and ':' in str(raw[0]):
+            try:
+                a, b = str(raw[0]).split(':', 1)
+                return (int(a), int(b))
+            except Exception:
+                pass
+    return default
+
+
 def gacha_extras(main, quality, p=None):
-    """Bonus items per recruit result, as official (captures 2026-11-24 to 2026-11-27):
-      imprint SR -> 112 x15 + 107 x50          imprint SSR new -> 107 x500, repeat -> 111 x20 + 107 x500
-      salvager new: SR -> 107 x500, SSR -> 107 x1500
-      salvager repeat: SR -> 111 x3 + 107 x500 (111 x12 once the salvager is at 5 stars), SSR -> 111 x16 + 107 x1500
-    R results and a repeat SSR at 5 stars were never seen: estimates."""
+    """Bonus items per recruit result from official globalconfig.json (IDs 1500..1514) + Skin Coupons (107):
+      - Salvager repeat (star < 5): Gacha_Character_Quality{q}_Reward (Q4=111:16, Q3=111:3, Q0-2=112:1)
+      - Salvager repeat (star == 5): Gacha_Character_FullStarQuality{q}_Reward (Q4=111:40, Q3=111:12, Q0-2=112:1)
+      - Imprint: Gacha_Poster_Quality{q}_Reward (Q4 repeat=111:20, Q3=112:15, Q0-2=112:1)
+      - Skin Coupons (107): Salvager SSR 1500 / SR 500; Imprint SSR 500 / SR 50 / R 10 (captures 2026-11-24..27)."""
+    d = p.d if p is not None else None
+    q = max(0, min(4, int(quality if quality is not None else 3)))
     salvager = bool(main.get('character')) or main.get('itemTag') in ('EBagItemTag_Character', 'EBagItemTag_Card')
     if salvager:
         cid = (main.get('character') or {}).get('characterId') or main.get('itemId')
         repeat = bool(main.get('transformedItem')) or not (main.get('character') or {}).get('level')
-        coupons = 1500 if quality >= 4 else 500
+        coupons = 1500 if q >= 4 else (500 if q == 3 else 10)
         if not repeat:
             return [(107, coupons)]
         star = ((p.s['characters'].get(str(cid)) or {}).get('star', 1) if p else 1)
-        dust = (16 if star < 5 else 64) if quality >= 4 else (3 if star < 5 else 12)
-        return [(111, dust), (107, coupons)]
-    if quality >= 4:
-        return [(107, 500)] if main.get('isNew') else [(111, 20), (107, 500)]
-    if quality == 3:
-        return [(112, 15), (107, 50)]
-    return [(113, 5), (107, 10)]
+        if star >= 5:
+            defaults = {4: (111, 40), 3: (111, 12), 2: (112, 1), 1: (112, 1), 0: (112, 1)}
+            dust = _gc_pair(d, f'Gacha_Character_FullStarQuality{q}_Reward', defaults[q])
+        else:
+            defaults = {4: (111, 16), 3: (111, 3), 2: (112, 1), 1: (112, 1), 0: (112, 1)}
+            dust = _gc_pair(d, f'Gacha_Character_Quality{q}_Reward', defaults[q])
+        return [dust, (107, coupons)]
+    if q >= 4:
+        if main.get('isNew'):
+            return [(107, 500)]
+        return [_gc_pair(d, 'Gacha_Poster_Quality4_Reward', (111, 20)), (107, 500)]
+    if q == 3:
+        return [_gc_pair(d, 'Gacha_Poster_Quality3_Reward', (112, 15)), (107, 50)]
+    return [_gc_pair(d, f'Gacha_Poster_Quality{q}_Reward', (112, 1)), (107, 10)]
 
 
 def _sign(p, act_id):

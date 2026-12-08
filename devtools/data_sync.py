@@ -19,7 +19,7 @@ def _measures():
     D = d.table('dungeon', 'Dungeon')
     rp = lambda pid: bool(pid) and bool(d.row('reward', 'RewardPool', pid))
     m = {}
-    hid = norm = hid_game = 0
+    hid = norm = hid_game = norm_game = 0
     scenes = set()
     for sid, v in L.items():
         if not isinstance(v, dict):
@@ -31,8 +31,9 @@ def _measures():
                 hid_game += bool(world.field_hidden_pool(d, b['boxId']))
             else:
                 norm += 1
+                norm_game += bool(world.explore_chest_pool(d, b['boxId']))
     m['field_hidden'] = (hid, hid_game, 0)
-    m['field_normal'] = (norm, 0, 0)
+    m['field_normal'] = (norm, norm_game, 0)
     # Sequences of the maps that exist (Dungeon.WorldID is one of the scenes in the layout)
     seq = {k for k, r in D.items() if r.get('WorldID') in scenes and str(r.get('RewardID', '')).endswith('41')}
     sec = sec_g = alo = alo_g = fin = fin_g = 0
@@ -60,7 +61,9 @@ def _measures():
     res = [k for k, r in D.items() if 100000 <= k < 400000 and r.get('WorldID') in scenes] or \
           [k for k in D if 100000 <= k < 400000]
     obs = world.observed()
-    m['resource'] = (len(res), 0, sum(1 for k in res if str(k) in obs or k in obs))
+    res_game = sum(1 for k in res if world.resource_dungeon_pool(d, k))
+    res_cap = sum(1 for k in res if not world.resource_dungeon_pool(d, k) and (str(k) in obs or k in obs))
+    m['resource'] = (len(res), res_game, res_cap)
     al = d.table('area', 'AreaLevelData')
     m['area_levels'] = (sum(len(x['AreaLevelDataGroup']) - 1 for x in al.values()),) * 2 + (0,)
     from game import atlas

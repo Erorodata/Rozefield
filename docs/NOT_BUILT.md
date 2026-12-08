@@ -3,6 +3,7 @@
 Everything the game can ask for that Rozefield does not do (yet), or does only with a guess.
 Kept up to date with every build; the capture rows that would fix each line are in
 [OFFICIAL_CAPTURE_CHECKLIST.md](OFFICIAL_CAPTURE_CHECKLIST.md) (`#` column).
+For the full audited list of build-vs-official ID, reward, formula, and config discrepancies against `H:\Backup\Table of Infomations`, agents MUST read [data_management.md](data_management.md).
 
 ## Not built (the game gets "failed" or nothing happens)
 
@@ -18,18 +19,18 @@ Kept up to date with every build; the capture rows that would fix each line are 
 
 | Feature | Estimate now | Capture row |
 |---|---|---|
-| Astral Atlas boxes: 22 "Gain [X]" boxes from the game files (Build 142), 10 more from captures (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40); about 150 ability / map / blessing boxes and 14 "Gain" boxes whose name matches no item exactly (e.g. 1:4 Mining Pick, 3 x "Starstone" where the item is "Starstones") | Nothing (logged `[atlas]`; no estimate) | 1 |
-| Astral Atlas page reward | Starstone | 2 |
+| Astral Atlas boxes: **55/55** "Gain / Obtained [X]" boxes from the game files (Build 148, via canonical `string_simplified.json` + nested-bracket & furniture disambiguation), 10 more from captures (page 1 boxes 5, 24, 28, 29, 31, 34, 35, 38, 39, 40); about 133 ability / map / blessing boxes have no item link in game files | Nothing (logged `[atlas]`; no estimate) | 1 |
+| Astral Atlas page reward | Starstone (now checks `StoneAreaData.UnlockCount`) | 2 |
 | Area level-up | **Official** (game reward pool 3 + map + area + step per level, Build 137; capture area 2008 Lv 2 matches) | 4 |
-| Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83) | 5 |
-| Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98) | 6, 7 |
+| Exploration reward | **Official** (`100×` currency `109` via `ExploreRewardReq`, Build 83; `Explore_ProcessIng_MaxCount = 1` enforced in Build 148) | 5 |
+| Rift (exploration break) reward | **Official** (`150` EXP, `240` currency `109`, `2,288` Gold for 8h `103` scaled by duration + Captain bonus, Build 98; Vitality entry costs enforced in Build 148) | 6, 7 |
 | Treasure handbook rewards | Starstone | 9 |
 | Sequence star / task rewards | Starstone, Gold (task rewards match `RewardID`) | 10 |
-| Digging | **Game files** (Treasure.CollectionID pool: Ordinary map 30 Starstones; Advanced map an Ordinary map + 30 Starstones; Build 137; no capture yet) | 11 |
-| Field chest amounts | Small chests **official** (13 samples, `world.json field_chests.small`); hidden chests and all Sequence chests **official** (game reward pools, Build 136); big chests estimated | 12 |
+| Digging | **Game files** (`Treasure.CollectionID` maps + `Shovel.CollectionID` fallback + equipped shovel success rate `50%/80%/100%` + map consumption, Build 148) | 11 |
+| Field chest amounts | **Official game files** (`1,213/1,213` normal field chests linked to `WorldLevelPool 1012010..1522010` with `CollectionTreasureBox.RelateID` 4h refresh & `Treasure_Armor_Rarity = 10` pity, Build 148; hidden chests & Sequence chests Build 136; `122/122` live resource dungeon stages linked to `40xxxxx` `RewardPool`s, Build 148) | 12 |
 | Gomoku (AI and online) | Gold | 14, 15 |
 | Mini-game rewards | Starstone | 16 |
-| Recruit bonus items for R, and a repeat SSR at 5 stars | Estimate | 17 |
+| Recruit bonus items for R, and a repeat SSR at 5 stars | **Official game files** (`globalconfig.json` IDs `1500..1514`: `111:40` repeat 5★ SSR, `112:1` R/N, Build 148) | 17 |
 | Event rewards (recall, sandbag; regular, invite and gift now read from game tables) | 20 Starstones | 18 |
 | Wish Stone income, Moon Points per activity | **Official** (`MOON_POINTS 5/10/20/25`, `DailyTaskExchangeReq` Wish Stone `125`, Build 83) | 20, 21 |
 

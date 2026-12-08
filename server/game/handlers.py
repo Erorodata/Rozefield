@@ -31,7 +31,7 @@ def handler(name):
 
 
 OK = 'StatusCode_OK'
-GARDEN_LIMIT = 500000  # ornament placement points (official: 150000)
+GARDEN_LIMIT = 500000  # ornament placement points (QOL; official globalconfig: HomeItemPointMax=50000, Public/Private=200000, SpecialPublic=500000)
 FAIL = 'StatusCode_FAIL'
 
 
@@ -799,10 +799,35 @@ def armor_strength(ctx, req):
     a = p.s['armors'].get(str(req.get('armorInstanceId')))
     if not a:
         return ctx.reply({'status': FAIL})
-    a['strengthLevel'] = a.get('strengthLevel', 0) + 1
+    grp = p.armor_group(a['armorId'], a.get('level', 1)) or {}
+    st = ctx.d.row('armor', 'ArmorStrengthen', grp.get('StrengthenID', 0))
+    lvl = a.get('strengthLevel', 0) + 1
+    costs = []
+    if st:
+        g = [x for x in st.get('ArmorStrengthenGroupInfo', []) if x.get('Level') == lvl]
+        if not g:
+            return ctx.reply({'status': FAIL})
+        costs = [(c['NeedItemID'], c['NeedItemCount']) for c in g[0].get('ArmorStrengthNeedItem', [])]
+    elif lvl > 5:
+        return ctx.reply({'status': FAIL})
+    paid = p.pay(costs)
+    if paid is None:
+        return ctx.reply({'status': 'StatusCode_ITEM_NOT_ENOUGH'} if 'StatusCode_ITEM_NOT_ENOUGH' in STATUS else {'status': FAIL})
+    a['strengthLevel'] = lvl
     p.dirty = True
-    ctx.reply({'status': OK, 'armorInstanceId': a['instanceId'], 'strengthLevel': a['strengthLevel']})
-    pack(ctx, [{'mainItem': p.instance_info('EBagItemTag_Armor', a)}])
+    ctx.reply({'status': OK, 'armorInstanceId': a['instanceId'], 'strengthLevel': lvl})
+    pack(ctx, paid + [{'mainItem': p.instance_info('EBagItemTag_Armor', a)}])
+
+
+def _inscription_change_cost(d):
+    raw = d.config('InscriptionChangeItem') or ['101:1000']
+    if raw and ':' in str(raw[0]):
+        try:
+            a, b = str(raw[0]).split(':', 1)
+            return [(int(a), int(b))] if int(b) > 0 else []
+        except Exception:
+            pass
+    return [(101, 1000)]
 
 
 @handler('WeaponInscriptionInlaidReq')
@@ -811,9 +836,21 @@ def inscription(ctx, req):
     w = p.s['weapons'].get(str(req.get('weaponInstanceId')))
     if not w:
         return ctx.reply({'status': FAIL})
-    w['inscription1'] = req.get('inscriptionId', 0)
+    iid = int(req.get('inscriptionId', 0) or 0)
+    if iid and not ctx.d.row('inscription', 'Inscription', iid):
+        return ctx.reply({'status': FAIL})
+    need_star = ctx.d.config_int('InlayUnLockNeedStar', 3)
+    if max(w.get('strengthLevel', 0), w.get('star', 0)) < need_star:
+        return ctx.reply({'status': FAIL})
+    paid = []
+    if w.get('inscription1') and w.get('inscription1') != iid:
+        paid = p.pay(_inscription_change_cost(ctx.d))
+        if paid is None:
+            return ctx.reply({'status': 'StatusCode_ITEM_NOT_ENOUGH'} if 'StatusCode_ITEM_NOT_ENOUGH' in STATUS else {'status': FAIL})
+    w['inscription1'] = iid
     p.dirty = True
-    ctx.reply({'status': OK, 'weaponInstances': [w]})
+    ctx.reply({'status': OK, 'weaponInstances': [w], 'items': paid})
+    pack(ctx, paid + [{'mainItem': p.instance_info('EBagItemTag_Weapon', w)}])
 
 
 # ============================================================ items, food, gifts
@@ -836,9 +873,10 @@ def item_use(ctx, req):
         Q.event(p, Q.C['EatFood'], iid, n)
     gb = d.row('giftbag', 'GiftBag', iid)
     if gb:
+        wl = p.s.get('world_level', 0)
         for _ in range(n):
             for g in gb.get('GiftBagGroup', []):
-                a, b = p.add_items(d.reward_items(g.get('RewardPoolGroupID'), p.s['level']))
+                a, b = p.add_items(d.reward_items(g.get('RewardPoolGroupID'), p.s['level'], owned=p.owned, world_level=wl))
                 got += a; changed += b
     if tag == 'EBagItemTag_Vitality':   # Stamina Potion 30 / 60 / 120 ml: RelateID = Stamina restored (official)
         a, b = p.add_items([(10, (d.item(iid) or {}).get('RelateID', 30) * n)]); got += a; changed += b
@@ -1710,7 +1748,7 @@ def _disassemble_items(ctx, kind, inst):
     g = next((g for g in groups if g.get('MinLevel', 1) <= lvl <= g.get('MaxLevel', 999)), groups[-1] if groups else {})
     out = []
     for it in (d.row(*table, g.get('DisassembleID', 101)) or {}).get(field, []):
-        if random.random() <= it.get('ItemRate', 1.0):
+        if random.random() < it.get('ItemRate', 1.0):
             n = random.randint(it.get('ItemMinCount', 1), max(it.get('ItemMinCount', 1), it.get('ItemMaxCount', 1)))
             if n > 0:
                 out.append((it['ItemID'], n))

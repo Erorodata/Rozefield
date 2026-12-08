@@ -260,6 +260,61 @@ def team_exp(ctx, n):
         ctx.push('TeamCharExpUpdateNotice', {'status': OK, 'charLevels': out})
 
 
+def world_level_achieves(p):
+    """Live WorldLevel unlock condition counts (level.json WorldLevel.WorldLevelInfo -> Achieve 16000201..16000602),
+    merged with any archived official WorldLevelAchieveListReq counts so imported saves keep their progress."""
+    d = p.d
+    ach = d.table('achieve', 'Achieve')
+    rec = ((p.s.get('records') or {}).get('WorldLevelAchieveListReq') or {}).get('{}') or {}
+    arch = {int(x['achieveId']): int(x.get('count', 0) or 0) for x in rec.get('achieves', []) if x.get('achieveId')}
+    dungeons = p.s.get('dungeons') or {}
+    world_flags = set()
+    for w in (p.s.get('world') or {}).values():
+        if not isinstance(w, dict):
+            continue
+        for fl in w.get('flags') or []:
+            if fl.get('flagId') and fl.get('state') in ('Finish', 'Completed', 'Reward'):
+                world_flags.add(int(fl['flagId']))
+        for fid in w.get('flagIds') or []:
+            world_flags.add(int(fid))
+    plv = int(p.s.get('level', 1) or 1)
+    out = []
+    for row in sorted(d.table('level', 'WorldLevel').values(), key=lambda r: int(r.get('ID', 0) or 0)):
+        for inf in row.get('WorldLevelInfo') or []:
+            aid = inf.get('AchieveID')
+            if not aid:
+                continue
+            cfg = ach.get(aid) or {}
+            ctype = cfg.get('NewAchieveCondition')
+            need = int(cfg.get('CountParam', 1) or 1)
+            cur = arch.get(aid, 0)
+            if ctype == 36:   # EAchieveCondition_PlayerLv
+                cur = max(cur, min(need, plv))
+            elif ctype == 6:  # EAchieveCondition_DungeonPass
+                par = cfg.get('Param') or []
+                fid = inf.get('FlagID')
+                passed = any(int((dungeons.get(str(did)) or {}).get('finishTimes', 0) or 0) > 0 for did in par)
+                if passed or (fid and int(fid) in world_flags):
+                    cur = max(cur, need)
+            if cur > 0:
+                out.append({'achieveId': aid, 'count': str(min(need, cur))})
+    return out
+
+
+def _world_level_reqs_met(p, row):
+    """True when every WorldLevelInfo AchieveID requirement on a WorldLevel row is satisfied."""
+    ach = p.d.table('achieve', 'Achieve')
+    counts = {int(x['achieveId']): int(x.get('count', 0) or 0) for x in world_level_achieves(p)}
+    for inf in row.get('WorldLevelInfo') or []:
+        aid = inf.get('AchieveID')
+        if not aid:
+            continue
+        need = int((ach.get(aid) or {}).get('CountParam', 1) or 1)
+        if counts.get(aid, 0) < need:
+            return False
+    return True
+
+
 def register(H, pack, enter_scene, PUBLIC_SCENE):
     d_ok = lambda ctx, extra=None: ctx.reply(dict({'status': OK}, **(extra or {})))
 
@@ -274,17 +329,20 @@ def register(H, pack, enter_scene, PUBLIC_SCENE):
         rows = level_rows(p, ch)
         if ch.get('level', 1) >= ch.get('maxLevel', 20):   # at the cap: needs a level break first, keep the books
             return ctx.reply({'status': FAIL})
-        cost_gold = int(gain * (rows.get(ch.get('level', 1)) or {}).get('ExpToCoin', 0))
-        paid = p.pay(books + ([(101, cost_gold)] if cost_gold else []))
-        if paid is None or not gain:
-            return ctx.reply({'status': FAIL})
-        lvl, exp, cap = ch.get('level', 1), ch.get('exp', 0) + gain, ch.get('maxLevel', 20)
+        lvl0, exp0, cap = ch.get('level', 1), ch.get('exp', 0), ch.get('maxLevel', 20)
+        # Compute exact EXP needed to reach cap so Gold is never overcharged on capped overflow
+        lvl, exp, used_exp = lvl0, exp0 + gain, gain
         while lvl < cap and exp >= (rows.get(lvl) or {}).get('NeedExp', 10 ** 12) and \
                 (rows.get(lvl + 1) or {}).get('NeedPlayerLevel', 1) <= p.s['level']:
             exp -= rows[lvl]['NeedExp']
             lvl += 1
         if lvl >= cap:
-            exp = min(exp, max(0, (rows.get(lvl) or {}).get('NeedExp', 1) - 1))
+            used_exp = max(0, gain - exp)
+            exp = 0
+        cost_gold = int(used_exp * (rows.get(lvl0) or {}).get('ExpToCoin', 0))
+        paid = p.pay(books + ([(101, cost_gold)] if cost_gold else []))
+        if paid is None or not gain:
+            return ctx.reply({'status': FAIL})
         ch['level'], ch['exp'] = lvl, exp
         p.dirty = True
         ctx.reply({'status': OK, 'charId': ch['characterId'], 'level': lvl, 'exp': exp})
@@ -365,13 +423,33 @@ def register(H, pack, enter_scene, PUBLIC_SCENE):
         p = ctx.p
         po = p.s['posters'].get(str(req.get('posterInstanceId')))
         costs = [str(i) for i in req.get('costPosterInstanceId', [])]
-        if not po or not costs or any(c not in p.s['posters'] or c == str(po['instanceId']) for c in costs):
+        if not po or not costs or po.get('star', 1) >= 5 or any(
+                c not in p.s['posters'] or c == str(po['instanceId'])
+                or p.s['posters'][c].get('posterId') != po.get('posterId')
+                or p.s['posters'][c].get('wearerId') or p.s['posters'][c].get('isLock')
+                for c in costs):
             return ctx.reply({'status': FAIL})
-        for c in costs:
+        # Official globalconfig ID 502: UpgradeStarNeedItem = ['101:10000'] (Gold per star upgrade)
+        steps = min(len(costs), 5 - po.get('star', 1))
+        gold_costs = []
+        raw = p.d.config('UpgradeStarNeedItem') or ['101:10000']
+        if raw and ':' in str(raw[0]):
+            try:
+                cid, amt = str(raw[0]).split(':', 1)
+                if int(amt) > 0:
+                    gold_costs = [(int(cid), int(amt) * steps)]
+            except Exception:
+                pass
+        paid = p.pay(gold_costs) if gold_costs else []
+        if paid is None:
+            return ctx.reply({'status': FAIL})
+        used = costs[:steps]
+        for c in used:
             del p.s['posters'][c]
-        po['star'] = min(5, po.get('star', 1) + len(costs))
+        po['star'] = min(5, po.get('star', 1) + len(used))
         p.dirty = True
-        ctx.reply({'status': OK, 'posterInstanceId': po['instanceId'], 'costPosterInstanceId': [int(c) for c in costs], 'star': po['star']})
+        ctx.reply({'status': OK, 'posterInstanceId': po['instanceId'], 'costPosterInstanceId': [int(c) for c in used], 'star': po['star']})
+        pack(ctx, paid + [{'mainItem': p.instance_info('EBagItemTag_Poster', po)}])
         ach_event(p, 'PosterStarUPNum')
     H['PosterStarUpReq'] = poster_star
 
@@ -464,14 +542,25 @@ def register(H, pack, enter_scene, PUBLIC_SCENE):
         pid = m.get('PetID')
         if not pid:
             return ctx.reply({'status': OK, 'success': False})
+        catcher = int(req.get('catcher_id', 0) or 0)
+        paid = []
+        if catcher and p.count(catcher) > 0:
+            paid = p.pay([(catcher, 1)]) or []
         hp, mx = req.get('hp', 1), max(1, req.get('max_hp', 1))
         import random
         ok = random.random() < max(0.2, 1 - hp / mx)
         if not ok:
-            return ctx.reply({'status': OK, 'success': False})
+            ctx.reply({'status': OK, 'success': False})
+            if paid:
+                pack(ctx, paid)
+            return
         got, changed = p.add_items([(pid, 1)])
+        if req.get('catch_area_id') and got:
+            inst_id = (got[0].get('mainItem', {}).get('pet') or {}).get('instance_id')
+            if inst_id and str(inst_id) in p.s.get('pets', {}):
+                p.s['pets'][str(inst_id)]['catch_area_id'] = int(req['catch_area_id'])
         ctx.reply({'status': OK, 'success': True, 'items': got})
-        pack(ctx, changed)
+        pack(ctx, paid + changed)
     H['PetCaptureReq'] = capture_pet
 
     # ---- travel to a friend's garden (Friends list -> Visit)
@@ -511,12 +600,38 @@ def register(H, pack, enter_scene, PUBLIC_SCENE):
         ctx.reply({'status': FAIL})
     H['FriendSearchReq'] = search
 
-    # ---- world level, misc
+    # ---- world level (official level.json WorldLevel: ID 1..6 <-> Level 0..5), misc
     def world(field):
         def f(ctx, req):
-            ctx.p.s['world_level'] = req.get('world_level', ctx.p.s.get('world_level', 1))
-            ctx.p.dirty = True
-            ctx.reply({'status': OK, 'world_level': ctx.p.s['world_level']})
+            p = ctx.p
+            wl_table = p.d.table('level', 'WorldLevel')
+            max_wl = max((int(r.get('Level', 0) or 0) for r in wl_table.values()), default=5)
+            req_wl = int(req.get('world_level', p.s.get('world_level', 0)) or 0)
+            if req_wl < 0 or req_wl > max_wl:
+                return ctx.reply({'status': FAIL})
+            unlocked = set(p.s.setdefault('unlock_world_levels', []))
+            # Backfill from current world_level & archived WorldLevelAchieveListReq
+            cur = int(p.s.get('world_level', 0) or 0)
+            if cur > 0:
+                unlocked |= set(range(1, min(cur, max_wl) + 1))
+            rec = ((p.s.get('records') or {}).get('WorldLevelAchieveListReq') or {}).get('{}') or {}
+            unlocked |= {int(x) for x in rec.get('unlockWorldLevels', []) if 1 <= int(x) <= max_wl}
+            if field == 'unlock':
+                row = next((r for r in wl_table.values() if int(r.get('Level', 0) or 0) == req_wl), None)
+                if not row:
+                    return ctx.reply({'status': FAIL})
+                if req_wl > 0 and req_wl not in unlocked and not _world_level_reqs_met(p, row):
+                    return ctx.reply({'status': FAIL})
+                if req_wl > 0:
+                    unlocked.add(req_wl)
+                p.s['unlock_world_levels'] = sorted(unlocked)
+                p.s['world_level'] = req_wl
+            else:
+                if req_wl > 0 and req_wl not in unlocked:
+                    return ctx.reply({'status': FAIL})
+                p.s['world_level'] = req_wl
+            p.dirty = True
+            ctx.reply({'status': OK, 'world_level': p.s['world_level']})
         return f
     H['UnlockWorldLevelReq'] = world('unlock')
     H['ChangeWorldLevelReq'] = world('change')
@@ -524,12 +639,20 @@ def register(H, pack, enter_scene, PUBLIC_SCENE):
     H['CharacterReviveReq'] = lambda ctx, req: d_ok(ctx)
 
     def insc_remove(ctx, req):
-        w = ctx.p.s['weapons'].get(str(req.get('weaponInstanceId')))
+        p = ctx.p
+        w = p.s['weapons'].get(str(req.get('weaponInstanceId')))
         if not w:
             return ctx.reply({'status': FAIL})
-        w.pop('inscription1', None)
-        ctx.p.dirty = True
+        paid = []
+        if w.get('inscription1'):
+            from game.handlers import _inscription_change_cost
+            paid = p.pay(_inscription_change_cost(p.d))
+            if paid is None:
+                return ctx.reply({'status': FAIL})
+            w.pop('inscription1', None)
+        p.dirty = True
         ctx.reply({'status': OK, 'weaponInstanceId': req.get('weaponInstanceId')})
+        pack(ctx, paid + [{'mainItem': p.instance_info('EBagItemTag_Weapon', w)}])
     H['WeaponInscriptionRemoveReq'] = insc_remove
 
     def mails(ctx, req):

@@ -22,6 +22,14 @@ class Data:
             raise SystemExit(f'No game data in {path}. Run: py tools\\extract_config.py "<game>\\launcher_Data\\yoo"')
         from ofproto import pool
         self._tags = {v.number: v.name for v in pool.FindEnumTypeByName('pb.EBagItemTag').values}
+        self._props = {v.number: v.name for v in pool.FindEnumTypeByName('pb.EPropertyType').values}
+        self._pet_attrs = {v.number: v.name for v in pool.FindEnumTypeByName('pb.PetAttribute').values}
+
+    def prop_type_name(self, num):
+        return self._props.get(int(num or 0), 'EPropertyType_MaxHP')
+
+    def pet_attr_name(self, num):
+        return self._pet_attrs.get(int(num or 0), 'PetAttribute_Hp')
 
     def raw(self, f):
         if f not in self._raw:
@@ -65,27 +73,64 @@ class Data:
         r = self.item(item_id)
         return self._tags.get((r or {}).get('NewBagItemTag', 0), 'EBagItemTag_None')
 
-    def reward_items(self, pool_id, level=1, rng=None):
-        """Expand a RewardPool id into [(item_id, count)] following the table's min/max counts."""
+    def world_level_pool(self, wlp_id, world_level=0):
+        """Resolve reward.json WorldLevelPool[wlp_id] for world_level (0..6) -> PoolID (0 if absent/999999999)."""
+        wlp = self.row('reward', 'WorldLevelPool', wlp_id)
+        if not wlp:
+            return 0
+        groups = wlp.get('WorldLevelPoolGroup', [])
+        if not groups:
+            return 0
+        wl = max(0, int(world_level or 0))
+        exact = next((g.get('PoolID', 0) for g in groups if int(g.get('WorldLevel', 0) or 0) == wl), 0)
+        if exact and exact != 999999999:
+            return exact
+        below = [g for g in groups if int(g.get('WorldLevel', 0) or 0) <= wl and g.get('PoolID') and g.get('PoolID') != 999999999]
+        if below:
+            return max(below, key=lambda g: int(g.get('WorldLevel', 0) or 0))['PoolID']
+        first = groups[0].get('PoolID', 0)
+        return first if first and first != 999999999 else 0
+
+    def reward_items(self, pool_id, level=1, rng=None, owned=None, skip_groups=None, world_level=0):
+        """Expand a RewardPool (or WorldLevelPool / direct RewardItemPool) id into [(item_id, count)].
+        Follows official reward.json schema (Table of Infomations/07_Chests_and_Hidden_Chests/01):
+        each RewardPoolGroup rolls ONE qualifying entry from its RewardItemPool filtered by
+        MinLevelLimit..MaxLevelLimit and NeedItems (when owned callable is supplied)."""
         import random
         rng = rng or random
         out = []
+        if not pool_id or pool_id == 999999999:
+            return out
         rp = self.row('reward', 'RewardPool', pool_id)
         if not rp:
-            return out
-        for g in rp.get('RewardPoolGroup', []):
-            ip = self.row('reward', 'RewardItemPool', g.get('RewardPoolGroupID'))
+            resolved = self.world_level_pool(pool_id, world_level)
+            if resolved:
+                rp = self.row('reward', 'RewardPool', resolved)
+        if not rp:
+            rip = self.row('reward', 'RewardItemPool', pool_id)
+            groups = [{'RewardPoolGroupID': pool_id}] if rip else []
+        else:
+            groups = rp.get('RewardPoolGroup', [])
+        skip = set(skip_groups) if skip_groups is not None else set()
+        for g in groups:
+            gid = g.get('RewardPoolGroupID')
+            if gid in skip:
+                continue
+            ip = self.row('reward', 'RewardItemPool', gid)
             if not ip:
                 continue
-            for it in ip.get('RewardItemPoolGroup', []):
-                if not (it.get('MinLevelLimit', 1) <= level <= it.get('MaxLevelLimit', 999)):
-                    continue
-                rate = it.get('ItemRate', 1.0)
-                if rate < 1.0 and rng.random() > rate:
-                    continue
-                n = rng.randint(it.get('ItemMinCount', 1), max(it.get('ItemMinCount', 1), it.get('ItemMaxCount', 1)))
-                if n > 0:
-                    out.append((it['ItemID'], n))
+            cands = [
+                it for it in ip.get('RewardItemPoolGroup', [])
+                if it.get('MinLevelLimit', 1) <= level <= it.get('MaxLevelLimit', 999)
+                and (not owned or not it.get('NeedItems') or any(owned(i) > 0 for i in it['NeedItems']))
+            ]
+            if not cands:
+                continue
+            it = cands[0] if len(cands) == 1 else rng.choice(cands)
+            lo = it.get('ItemMinCount', 1)
+            n = rng.randint(lo, max(lo, it.get('ItemMaxCount', lo)))
+            if n > 0:
+                out.append((it['ItemID'], n))
         return out
 
 

@@ -22,7 +22,7 @@ STARSTONE, GOLD = 102, 101
 def _qol_dye_slots(d):
     from game import packs as _pk
     v = (_pk.system('qol', 'dye_slots', {}) or {}).get('value')
-    return v or d.config_int('Fashion_ColoringPlan_Count', 10) or 10
+    return v or d.config_int('Fashion_ColoringPlan_Count', 5) or 5
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -162,6 +162,10 @@ def register(H, pack):
         cfg = ex_cfg(d, eid)
         if not cfg:
             return ctx.reply({'status': FAIL})
+        max_active = d.config_int('Explore_ProcessIng_MaxCount', 1)
+        active = sum(1 for x in ex_list(p) if x.get('startTime') and not x.get('collectReward'))
+        if max_active > 0 and active >= max_active:
+            return ctx.reply({'status': FAIL})
         paid = []
         if cfg.get('NeedItem') and p.count(cfg['NeedItem']) <= 0:
             return ctx.reply({'status': FAIL})
@@ -226,7 +230,7 @@ def register(H, pack):
 
     # ------------------------------------------------ handbook / collection rewards
     def reward_pool(ctx, pool):
-        return ctx.d.reward_items(pool, ctx.p.s.get('level', 1)) if pool else []
+        return ctx.d.reward_items(pool, ctx.p.s.get('level', 1), owned=ctx.p.owned, world_level=ctx.p.s.get('world_level', 0)) if pool else []
 
     def manual_flag(ctx, flag_id):
         for m in ctx.d.table('manual', 'Manual').values():
@@ -369,12 +373,17 @@ def register(H, pack):
     H['AbilityBadgePageBoxActiveReq'] = badge_box
 
     def badge_page_reward(ctx, req):
-        e = badge_page(ctx.p, req.get('page'))
+        page = req.get('page')
+        e = badge_page(ctx.p, page)
         if e.get('isReward'):
             return ctx.reply({'status': FAIL})
+        area = ctx.d.row('moonstone', 'StoneAreaData', page) or {}
+        need = int(area.get('UnlockCount', 0) or 0)
+        if need and len(e.get('activeBoxIds', [])) < need:
+            return ctx.reply({'status': FAIL})
         e['isReward'] = True
-        got, changed = give(ctx, [(STARSTONE, 50)])   # estimate
-        ctx.reply({'status': OK, 'page': req.get('page'), 'items': got})
+        got, changed = give(ctx, [(STARSTONE, 50)])   # estimate (official page reward not in client tables)
+        ctx.reply({'status': OK, 'page': page, 'items': got})
         pack(ctx, changed)
     H['AbilityBadgePageRewardReq'] = badge_page_reward
 
@@ -402,17 +411,41 @@ def register(H, pack):
     H['AbilityBadgeAchieveRewardReq'] = badge_achieve
 
     def ability_up(ctx, req):
-        p = ctx.p
+        """Official ability.json -> Ability: checks NeedItemID, exact per-ability max level (3 for 1010/1030/1040,
+        5 for others), charges CostItemID (103 Crystals) x CostCount, and grants RewardItemID (PlayerAbility node)."""
+        p, d = ctx.p, ctx.d
         lst = rec(p, 'PlayerAbilityListReq', {}, {'status': OK, 'abilityList': []}).setdefault('abilityList', [])
         aid = req.get('abilityId')
+        cfg = d.row('ability', 'Ability', aid)
+        if not cfg:
+            return ctx.reply({'status': FAIL})
+        need_item = cfg.get('NeedItemID')
+        if need_item and p.owned(need_item) <= 0 and need_item not in p.s.get('unlock_functions', []):
+            return ctx.reply({'status': FAIL})
         e = next((x for x in lst if x.get('abilityId') == aid), None)
         if not e:
             e = {'abilityId': aid, 'level': 0}
             lst.append(e)
-        if e.get('level', 0) >= 5:
+        nxt_lv = e.get('level', 0) + 1
+        lv_row = next((x for x in cfg.get('LevelInfo', []) if x.get('Level') == nxt_lv), None)
+        if not lv_row:
             return ctx.reply({'status': FAIL})
-        e['level'] = e.get('level', 0) + 1
-        ctx.reply({'status': OK, 'ability': e, 'items': []})
+        costs = [(lv_row['CostItemID'], lv_row.get('CostCount', 1))] if lv_row.get('CostItemID') and lv_row.get('CostCount', 0) > 0 else []
+        paid = p.pay(costs) if costs else []
+        if paid is None:
+            return ctx.reply({'status': FAIL})
+        e['level'] = nxt_lv
+        reward_id = lv_row.get('RewardItemID')
+        got, changed = ([], [])
+        if reward_id:
+            if d.item(reward_id):
+                got, changed = give(ctx, [(reward_id, 1)])
+            elif reward_id not in p.s['unlock_functions']:
+                p.s['unlock_functions'].append(reward_id)
+                p.__dict__.setdefault('_new_unlocks', []).append(reward_id)
+        p.dirty = True
+        ctx.reply({'status': OK, 'ability': e, 'items': paid + got})
+        pack(ctx, paid + changed)
     H['PlayerAbilityLevelUpReq'] = ability_up
 
     def char_achieve_award(ctx, req):
@@ -586,16 +619,38 @@ def register(H, pack):
         pack(ctx, changed)
     H['CollectCoinReq'] = coin
 
+    def _equipped_shovel(p, d):
+        """Official shovel.json -> Shovel (1007001=50%, 1007002=80%, 1007003=100%): read equipped shovelInstanceId
+        from the active team, else highest-rate owned shovel in weapons, else default 1007001."""
+        shovels = d.table('shovel', 'Shovel')
+        team = p.s.get('team') or {}
+        for slot in ('char1', 'char2', 'char3'):
+            ch = (p.s.get('characters') or {}).get(str(team.get(slot)))
+            inst_id = ((ch or {}).get('characterAppearance') or {}).get('shovelInstanceId')
+            if inst_id:
+                w = (p.s.get('weapons') or {}).get(str(inst_id))
+                if w and w.get('weaponId') in shovels:
+                    return shovels[w['weaponId']]
+        owned = [shovels[w['weaponId']] for w in (p.s.get('weapons') or {}).values() if w.get('weaponId') in shovels]
+        if owned:
+            return max(owned, key=lambda r: r.get('SuccessRate', 0))
+        return shovels.get(1007001) or next(iter(shovels.values()), {})
+
     def dig(ctx, req):
         p, d = ctx.p, ctx.d
-        shovel = next(iter(d.table('shovel', 'Shovel').values()), {})
+        tid = int(req.get('treasure_id') or 0)
+        tre = d.row('treasure', 'Treasure', tid) if tid else None
+        paid = []
+        if tre and p.count(tid) > 0:
+            paid = p.pay([(tid, 1)]) or []
+        shovel = _equipped_shovel(p, d)
         ok = random.randint(1, 1000) <= shovel.get('SuccessRate', 500)
-        # game files: Treasure (the dug treasure map) -> CollectionID reward pool (5070001 -> 7000020 = 30 Starstones)
-        tre = d.row('treasure', 'Treasure', req.get('treasure_id') or 0) or {}
-        loot = d.reward_items(tre['CollectionID'], p.s['level']) if ok and tre.get('CollectionID') else []
+        # Official game files: Treasure.CollectionID (5070001->7000020, 5070002->7000070) or Shovel.CollectionID (7000110..7000130)
+        pool_id = (tre or {}).get('CollectionID') or shovel.get('CollectionID') or 0
+        loot = d.reward_items(pool_id, p.s['level'], owned=p.owned, world_level=p.s.get('world_level', 0)) if ok and pool_id else []
         got, changed = give(ctx, loot) if loot else ([], [])
         ctx.reply({'status': OK, 'treasure_id': req.get('treasure_id'), 'rewards': got, 'success': ok})
-        pack(ctx, changed)
+        pack(ctx, paid + changed)
     H['TreasureDigReq'] = dig
 
     def supply(ctx, req):
@@ -672,7 +727,7 @@ def register(H, pack):
             if not pet:
                 continue
             cfg = d.row('pet', 'Pet', pet.get('itemId')) or {}
-            for rid in cfg.get('ReleaseReward', [])[:1]:
+            for rid in cfg.get('ReleaseReward', []):
                 rr = d.row('pet', 'ReleaseReward', rid) or {}
                 lv = min(max(1, pet.get('level', 1)), len(rr.get('ReleaseRewardItem', [])) or 1)
                 row = (rr.get('ReleaseRewardItem') or [{}])[lv - 1]

@@ -108,11 +108,21 @@ def register(H, pack):
         if not rows:
             return ctx.reply({'status': FAIL})
         cfg = random.choice(rows)                      # which rift opens: Torii / Shopping Street / Izakaya
+        paid = []
+        if cfg.get('NeedItemID') and cfg.get('CaptainCount'):
+            if cfg['NeedItemID'] == 10:
+                from game.dungeon import vitality
+                vitality(p)
+            paid = p.pay([(cfg['NeedItemID'], cfg['CaptainCount'])])
+            if paid is None:
+                return ctx.reply({'status': FAIL})
         now = _ms()
         p.s['misc']['rift'] = r = {'id': cfg['ID'], 'create': now, 'finish': now + cfg.get('Time', 14400) * 1000,
                                    'members': [member_of(p.s)]}   # official lists the captain as the first member
         p.dirty = True
         ctx.reply({'status': OK, 'exploreId': r['id'], 'finishTime': str(r['finish'])})
+        if paid:
+            pack(ctx, paid)
     H['IntervalStartReq'] = start
 
     def quick(ctx, req):
@@ -136,6 +146,20 @@ def register(H, pack):
         fid = int(req.get('friendId') or 0)
         if not fid or str(fid) not in (p.s.get('social') or {}).get('friends', {}):
             return ctx.reply({'status': FAIL})
+        st_f = _peek(ctx.server, fid)
+        rf = (_misc(st_f).get('rift') if st_f else None) or {}
+        if not rf or _ms() >= rf['finish'] or rf.get('rewarded'):
+            return ctx.reply({'status': FAIL})
+        cfg = rift_cfg(ctx.d, rf['id'])
+        already = any(m['playerId'] == p.s['player_id'] for m in rf.get('members', []))
+        paid = []
+        if not already and cfg.get('NeedItemID') and cfg.get('MemberCount'):
+            if cfg['NeedItemID'] == 10:
+                from game.dungeon import vitality
+                vitality(p)
+            paid = p.pay([(cfg['NeedItemID'], cfg['MemberCount'])])
+            if paid is None:
+                return ctx.reply({'status': FAIL})
         res = {}
 
         def add(st):
@@ -149,6 +173,8 @@ def register(H, pack):
         if not res:
             return ctx.reply({'status': FAIL})
         ctx.reply({'status': OK, 'friendId': str(fid), 'exploreId': res['id'], 'finishTime': str(res['finish'])})
+        if paid:
+            pack(ctx, paid)
     H['IntervalJoinReq'] = join
 
     def reward(ctx, req):
